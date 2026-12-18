@@ -1,0 +1,52 @@
+name: Release
+
+# Publishing a GitHub release builds the package and uploads it to PyPI through
+# trusted publishing (no API token stored anywhere). One-time setup on pypi.org:
+# a trusted publisher for owner "moglearn", repository "ciada",
+# workflow "release.yml", environment "pypi".
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The release tag is the package version
+        if: github.event_name == 'release'
+        run: |
+          v=$(python -c "import re; print(re.search(r'^version = \"(.+)\"', open('pyproject.toml').read(), re.M).group(1))")
+          i=$(python -c "import re; print(re.search(r'^__version__ = \"(.+)\"', open('ciada/__init__.py').read(), re.M).group(1))")
+          t="${{ github.event.release.tag_name }}"
+          echo "pyproject $v, package $i, tag $t"
+          test "$v" = "$i"
+          test "v$v" = "$t" || test "$v" = "$t"
+      - run: |
+          python -m pip install --upgrade pip build twine pytest
+          pip install -e .
+          pytest -q
+          python -m build
+          twine check dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ciada"
+version = "0.0.1"
+description = "Forced aligner: word and sound timings for speech in many languages"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Bill Sun" }]
+keywords = ["forced alignment", "speech", "phonetics", "word timestamps", "onnx", "on-device"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+
+[project.urls]
+Homepage = "https://github.com/moglearn/ciada"
+Pronunciada = "https://github.com/moglearn/pronunciada"
+
+[tool.setuptools.packages.find]
+include = ["ciada*"]
