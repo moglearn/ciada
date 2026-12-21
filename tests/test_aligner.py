@@ -399,6 +399,9 @@ def test_table_readers_read_what_their_spelling_says():
     assert simple.read("hvid", "da") == ["v", "i", "ð"]
     assert simple.read("bhfuil", "ga") == ["w", "i", "l"]
     assert ciada.aligner.split("مان سنڌ ۾ رهندو", "sd")[2] == "۾"  # a Sindhi word written as one sign is kept
+    assert ciada.aligner.spell(["iphoneду"], "ky") == [["i", "p", "o", "n", "e", "d", "u"]]  # a Latin name with an ending in the language's script
+    assert ciada.aligner.spell(["internet"], "vi") == [["i", "n", "t", "e", "r", "n", "e", "t"]]  # hand-written readers fall back the same way
+    assert simple.read("qoʻngʻiroq", "uz") == ["q", "o", "n", "ɣ", "i", "r", "ɒ", "q"]
     assert simple.read("中文", "de") is None  # letters of another script: not this reader's word
     assert len(simple.LANGUAGES) == len(set(simple.LANGUAGES)) >= 70
 

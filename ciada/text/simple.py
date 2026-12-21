@@ -5,6 +5,7 @@ One small table per language, read by one routine. A table is a string of entrie
 nothing after the `=` means the letters are silent. An entry can ask for what comes next
 (`c/ei=s`: c before e or i) and for the start of the word (`^st=ʃ.t`). In the part after the
 slash `$` is the end of the word, `V` any vowel letter of the language and `C` anything else.
+`C>` in front asks for a consonant letter just before (`C>я=a`: я after a consonant).
 A letter with an accent the table does not list is read as the plain letter.
 
 Three families of script are read by their own routine with one table for the whole family:
@@ -29,7 +30,7 @@ _IBERIAN = "ch=tʃ ll=ʎ ñ=ɲ c/eiéí=s qu/eiéí=k qu=k.w gu/eiéí=g gü=g.w
 _TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "de": ("aeiouyäöü", (_LATIN, "tsch=tʃ sch=ʃ chs=k.s ch=x ck=k ph=f qu=k.v ^sp=ʃ.p ^st=ʃ.t ie=iː ei=aɪ ai=aɪ eu=ɔʏ äu=ɔʏ au=aʊ ä=ɛ ö=ø ü=y ß=s z=ts tz=ts v=f w=v s/V=z ss=s th=t dt=t ng=ŋ nk=ŋ.k "
                          "ah=aː eh=eː ih=iː oh=oː uh=uː äh=ɛː öh=øː üh=yː aa=aː ee=eː oo=oː b/$=p d/$=t g/$=k ig/$=ɪ.ç er/$=ɐ e/$=ə en/$=ə.n el/$=ə.l y=y pf=pf c=k")),
-    "nl": ("aeiouyĳ", (_LATIN, "ij=ɛi ĳ=ɛi ei=ɛi ui=œy ou=ʌu au=ʌu oe=u eu=ø ie=i aa=aː ee=eː oo=oː uu=y u=ʏ sch=s.x ch=x g=ɣ sj=ʃ tj=tʃ nj=ɲ ng=ŋ nk=ŋ.k w=ʋ c/eiy=s d/$=t b/$=p e/$=ə en/$=ə h=ɦ y=i x=k.s")),
+    "nl": ("aeiouyĳ", (_LATIN, "ij=ɛi ĳ=ɛi ei=ɛi ui=œy ou=ʌu au=ʌu oe=u eu=ø ie=i aa=aː ee=eː oo=oː uu=y u=ʏ sch=s.x ch=x g=ɣ sj=ʃ tj=tʃ nj=ɲ ng=ŋ nk=ŋ.k w=ʋ c/eiy=s d/$=t b/$=p e/$=ə en/$=ə.n h=ɦ y=i x=k.s ^en/$=ɛ.n ^een/$=ə.n ^het/$=ə.t ^uh/$=ə ^uhm/$=ə.m ^t/$=ə.t ^n/$=ə.n ^k/$=k ^s/$=s ^m/$=m")),
     "af": ("aeiouyêëôû", (_LATIN, "g=x v=f w=v oe=u ie=i eu=øə ui=œy y=əi tj=c dj=c sj=ʃ ng=ŋ nk=ŋ.k aa=ɑː ee=eə oo=oə ou=œu ê=ɛː ë=ə e/$=ə ch=x c=k d/$=t b/$=p")),
     "sv": ("aeiouyåäö", (_LATIN, "skj=ɧ stj=ɧ sj=ɧ sch=ɧ ch=ɧ sk/eiyäö=ɧ tj=ɕ kj=ɕ k/eiyäö=ɕ g/eiyäö=j ng=ŋ nk=ŋ.k gn=ŋ.n å=o ä=ɛ ö=ø u=ʉ o=u y=y c/eiy=s ck=k z=s w=v rs=ʂ rt=ʈ rd=ɖ rn=ɳ rl=ɭ dj=j gj=j hj=j lj=j")),
     "nb": ("aeiouyåæø", (_LATIN, "skj=ʃ sj=ʃ sk/iy=ʃ kj=ç k/iy=ç tj=ç g/iy=j gj=j hj=j hv=v lj=j rs=ʂ rt=ʈ rd=ɖ rn=ɳ rl=ɭ ng=ŋ nk=ŋ.k å=ɔ æ=æ ø=ø u=ʉ o=u y=y c/eiy=s ck=k z=s w=v")),
@@ -52,7 +53,7 @@ _TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "ast": ("aáeéiíoóuúü", (_LATIN, _IBERIAN, "x=ʃ c/eiéí=θ z=θ")),
     "tr": ("aeıioöuüâîû", (_LATIN, "c=dʒ ç=tʃ ş=ʃ ğ= ı=ɯ ö=ø ü=y j=ʒ y=j")),
     "az": ("aeəıioöuü", (_LATIN, "c=dʒ ç=tʃ ş=ʃ ğ=ɣ x=x q=g ı=ɯ ö=ø ü=y ə=æ j=ʒ y=j")),
-    "uz": ("aeiou", (_LATIN, "ch=tʃ sh=ʃ ng=ŋ oʻ=o o'=o o‘=o gʻ=ɣ g'=ɣ g‘=ɣ o=ɒ x=χ q=q j=dʒ y=j ʼ= '= ’=")),
+    "uz": ("aeiou", (_LATIN, "ch=tʃ sh=ʃ ng=ŋ oʻ=o o'=o o‘=o gʻ=ɣ g'=ɣ g‘=ɣ ngʻ=n.ɣ ng'=n.ɣ ng‘=n.ɣ ʻ= ‘= o=ɒ x=χ q=q j=dʒ y=j ʼ= '= ’=")),
     "id": ("aeiou", (_LATIN, "ngg=ŋ.g ng=ŋ ny=ɲ sy=ʃ kh=x c=tʃ j=dʒ y=j e=ə é=e v=f")),
     "ms": ("aeiou", (_LATIN, "ngg=ŋ.g ng=ŋ ny=ɲ sy=ʃ kh=x gh=ɣ c=tʃ j=dʒ y=j e=ə é=e v=f")),
     "jv": ("aeiouèé", (_LATIN, "ngg=ŋ.g ng=ŋ ny=ɲ dh=ɖ th=ʈ c=tʃ j=dʒ y=j e=ə è=ɛ é=e")),
@@ -81,17 +82,17 @@ _TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "ckb": ("اەێیۆو", ("وو=uː ا=aː ە=a ێ=e ی/V=j ^ی=j ی=iː ۆ=o ^و=w و/V=w و=u ڕ=r ڵ=l ڤ=v پ=p چ=tʃ ژ=ʒ گ=g ک=k ك=k ش=ʃ خ=x غ=ɣ ح=ħ ع=ʕ ق=q ه=h ھ=h ج=dʒ ئ= ز=z س=s ت=t د=d ر=ɾ ل=l م=m ن=n ب=b ف=f ي=iː ى=iː ة=a",)),
 }
 
-_CYRILLIC = "а=a б=b в=v г=g д=d е=e ж=ʒ з=z и=i й=j к=k л=l м=m н=n о=o п=p р=r с=s т=t у=u ф=f х=x ц=ts ч=tʃ ш=ʃ щ=ʃ.tʃ ъ= ы=ɨ ь= э=e ю=j.u я=j.a ё=j.o '= ’= ʼ="
+_CYRILLIC = "а=a б=b в=v г=g д=d е=e ж=ʒ з=z и=i й=j к=k л=l м=m н=n о=o п=p р=r с=s т=t у=u ф=f х=x ц=ts ч=tʃ ш=ʃ щ=ʃ.tʃ ъ= ы=ɨ ь= э=e ю=j.u я=j.a ё=j.o C>ю=u C>я=a C>ё=o '= ’= ʼ="
 _TABLES.update({
-    "uk": ("аеєиіїоуюя", (_CYRILLIC, "г=ɦ ґ=g и=ɪ і=i ї=j.i є=j.e")),
-    "be": ("аеёіоуыэюя", (_CYRILLIC, "г=ɣ ў=w і=i е=j.e дз=dz дж=dʒ шч=ʃ.tʃ")),
+    "uk": ("аеєиіїоуюя", (_CYRILLIC, "г=ɦ ґ=g и=ɪ і=i ї=j.i є=j.e C>є=e")),
+    "be": ("аеёіоуыэюя", (_CYRILLIC, "г=ɣ ў=w і=i е=j.e C>е=e дз=dz дж=dʒ шч=ʃ.tʃ")),
     "bg": ("аеиоуъюя", (_CYRILLIC, "ъ=ɤ щ=ʃ.t")),
     "mk": ("аеиоу", (_CYRILLIC, "ѓ=ɟ ќ=c ѕ=dz џ=dʒ љ=ʎ њ=ɲ ј=j")),
     "sr": ("аеиоуaeiou", (_LATIN, _SLAVIC, "dž=dʒ ć=tɕ đ=dʑ lj=ʎ nj=ɲ", _CYRILLIC, "ђ=dʑ ћ=tɕ џ=dʒ љ=ʎ њ=ɲ ј=j")),
     "kk": ("аәеиоөуұүыіэюя", (_CYRILLIC, "ә=æ ғ=ʁ қ=q ң=ŋ ө=ø ұ=ʊ ү=y һ=h і=ɪ ы=ə у/V=w у=u")),
     "ky": ("аеиоөуүыэюя", (_CYRILLIC, "ң=ŋ ө=ø ү=y ж=dʒ ы=ɯ")),
     "tg": ("аеиӣоуӯэюя", (_CYRILLIC, "ғ=ʁ қ=q ӣ=i ӯ=ɵ ҳ=h ҷ=dʒ ъ=ʔ")),
-    "mn": ("аеиоөуүыэюя", (_CYRILLIC, "ө=ɵ ү=u у=ʊ ж=dʒ з=dz х=x е=j.e")),
+    "mn": ("аеиоөуүыэюя", (_CYRILLIC, "ө=ɵ ү=u у=ʊ ж=dʒ з=dz х=x е=j.e C>е=e")),
 })
 _TABLES["bs"] = _TABLES["hr"]
 _TABLES.update({
@@ -113,18 +114,18 @@ _IPA = set("æçðøħŋœǀǁǂǃɐɑɒɓɔɕɖɗɘəɛɜɞɟɠɢɣɤɥɦɧɨɪ
 @functools.lru_cache(maxsize=None)
 def _table(code: str):
     vowels, parts = _TABLES[code]
-    entries: dict[tuple[bool, str, str | None], list[str]] = {}
+    entries: dict[tuple[bool, bool, str, str | None], list[str]] = {}
     for part in parts:
         for item in part.split():
             left, _, right = item.partition("=")
-            start = left.startswith("^")
-            letters, _, after = left.lstrip("^").partition("/")
-            entries[(start, letters, after or None)] = [s for s in right.split(".") if s]
+            start, after_consonant = left.startswith("^"), left.startswith("C>")
+            letters, _, after = left.lstrip("^").removeprefix("C>").partition("/")
+            entries[(start, after_consonant, letters, after or None)] = [s for s in right.split(".") if s]
     by_first: dict[str, list] = {}
-    for (start, letters, after), sounds in entries.items():
-        by_first.setdefault(letters[0], []).append((letters, start, after, sounds))
+    for (start, after_consonant, letters, after), sounds in entries.items():
+        by_first.setdefault(letters[0], []).append((letters, start, after, sounds, after_consonant))
     for rows in by_first.values():  # longest first; among equals, the ones with a condition first
-        rows.sort(key=lambda r: (-len(r[0]), not r[1], r[2] is None))
+        rows.sort(key=lambda r: (-len(r[0]), not r[1], not r[4], r[2] is None))
     return set(vowels), by_first
 
 
@@ -135,8 +136,10 @@ def _table_read(word: str, code: str) -> list[str] | None:
     i, n, known = 0, len(w), False
 
     def fits(row, at: int, text: str) -> bool:
-        letters, start, after, _ = row
+        letters, start, after, _, after_consonant = row
         if not text.startswith(letters, at) or (start and at != 0):
+            return False
+        if after_consonant and (at == 0 or not text[at - 1].isalpha() or text[at - 1] in vowels or text[at - 1] in "ьъй"):
             return False
         if after is None:
             return True

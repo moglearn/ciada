@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
@@ -176,13 +177,22 @@ def _vowels_by_ear(language: str, words: Sequence[str]) -> bool:
     return bool(letters_) and abjad > len(letters_) / 2
 
 
-def _foreign_name(word: str) -> list[str] | None:
-    """A word in Latin letters inside text of another script, most often a name: its letters at their commonest values.
+def _foreign_name(word: str, own=None) -> list[str] | None:
+    """A word the language's reader could not read because it is in Latin letters, most often a name:
+    its letters at their commonest values. A word that mixes the two (a Latin name with an ending in
+    the language's own script) is read piece by piece, `own` reading the pieces in its script.
     Short all-consonant runs are left alone: they are usually spelled out letter by letter, which the audio fills in better."""
     w = str(word).lower()
-    if len(w) >= 3 and w.isascii() and w.isalpha() and any(c in "aeiouy" for c in w):
+    latin = lambda t: len(t) >= 3 and t.isascii() and t.isalpha() and any(c in "aeiouy" for c in t)
+    if latin(w):
         return simple.read_any(w)
-    return None
+    runs = re.findall(r"[a-z]+|[^a-z]+", w)
+    if own is None or len(runs) < 2:
+        return None
+    out: list[str] = []
+    for t in runs:
+        out += ((simple.read_any(t) if latin(t) else None) if t.isascii() else own(t)) or []
+    return out or None
 
 
 def spell(words: Sequence[str], language: str) -> list:
@@ -194,9 +204,10 @@ def spell(words: Sequence[str], language: str) -> list:
     code = language if language in RULE_LANGUAGES else language.split("-")[0].lower()
     words = [bare(w) for w in words]
     if code in RULE_LANGUAGES:
-        return sounds_for(words, language)
+        own = lambda t: sounds_for([t], language)[0]
+        return [s or _foreign_name(w, own) for w, s in zip(words, sounds_for(words, language))]
     if code in simple.LANGUAGES:
-        return [simple.read(w, code) or _foreign_name(w) for w in words]
+        return [simple.read(w, code) or _foreign_name(w, lambda t: simple.read(t, code)) for w in words]
     if code in letters.LANGUAGES():
         return letters.default().read(words, code)
     if code.isalpha() and 2 <= len(code) <= 3:  # a language without a reader of its own
