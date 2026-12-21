@@ -163,6 +163,18 @@ def bare(word: str) -> str:
     return word[keep[0] : keep[-1] + 1] if keep else word
 
 
+def _vowels_by_ear(language: str, words: Sequence[str]) -> bool:
+    """Arabic and Urdu always; any language without a reader of its own when its text is in Arabic or Hebrew script."""
+    code = language.split("-")[0].lower()
+    if code in VOWELS_BY_EAR:
+        return True
+    if code in RULE_LANGUAGES or code in simple.LANGUAGES or code in letters.LANGUAGES():
+        return False
+    letters_ = [c for w in words for c in str(w) if c.isalpha()]
+    abjad = sum(0x0590 <= ord(c) <= 0x08FF or 0xFB1D <= ord(c) <= 0xFEFC for c in letters_)
+    return bool(letters_) and abjad > len(letters_) / 2
+
+
 def spell(words: Sequence[str], language: str) -> list:
     """The sounds of each word from its spelling alone; None for a word the language's reader cannot read.
 
@@ -232,7 +244,7 @@ def align(
     net = network.default()
     if sounds is None:
         word_sounds = read(words, language, lp)
-    by_ear = sounds is None and language.split("-")[0].lower() in VOWELS_BY_EAR
+    by_ear = sounds is None and _vowels_by_ear(language, words)
 
     if duration <= LONG:
         heard = net.listen(mel, layers, lp)
