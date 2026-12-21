@@ -394,6 +394,10 @@ def test_table_readers_read_what_their_spelling_says():
     assert simple.read("မြန်မာ", "my") == ["m", "j", "a", "n", "m", "a"]
     assert simple.read("ကောင်း", "my") == ["k", "a", "u", "n"]  # the closing consonant is not said; it changes the vowel
     assert simple.read("လက်", "my") == ["l", "ɛ"]
+    assert simple.read("កម្ពុជា", "km") == ["k", "ɑ", "m", "p", "u", "c", "i", "ə"]  # the second-series consonant gives ា its other value
+    assert simple.read("ស្រុក", "km") == ["s", "r", "o", "k"]
+    assert simple.read("hvid", "da") == ["v", "i", "ð"]
+    assert simple.read("bhfuil", "ga") == ["w", "i", "l"]
     assert simple.read("中文", "de") is None  # letters of another script: not this reader's word
     assert len(simple.LANGUAGES) == len(set(simple.LANGUAGES)) >= 70
 

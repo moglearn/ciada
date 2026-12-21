@@ -249,6 +249,21 @@ def _indic_read(word: str, code: str) -> list[str] | None:
     return merged or None
 
 
+# Danish and Irish spell far from how they sound; these tables catch the regular part of it.
+_TABLES.update({
+    "da": ("aeiouyåæø", (_LATIN,
+        "hv=v hj=j gj=j sj=ɕ ch=ɕ ng=ŋ nk=ŋ.k ld=l nd=n dt=t ds=s rd/$=ɐ d/$=ð ck=k c/eiyæø=s z=s w=v x=k.s q=k "
+        "å=ɔ æ=ɛ ø=ø y=y ej=a.j aj=a.j øj=ɔ.j eg/$=a.j ig/$=i av/C=a.w ov/C=ɔ.w v/$=w "
+        "e/$=ə en/$=ə.n er/$=ɐ et/$=ə.ð ede/$=ə.ð.ə r/$=ɐ r/C=ɐ g/$= "
+        "^og/$=ɔ ^jeg/$=j.a.j ^det/$=d.e ^de/$=d.i ^er/$=ɛ.ɐ ^at/$=a ^af/$=a ^med/$=m.ɛ.ð ^mig/$=m.a.j ^dig/$=d.a.j ^sig/$=s.a.j ^ikke/$=e.k.ə ^til/$=t.e ^have/$=h.a")),
+    "ga": ("aeiouáéíóú", (_LATIN,
+        "bhf=w mb=m gc=ɡ nd=n ng=ŋ bp=b dt=d ^ts=t bh=v mh=v ch=x dh=ɣ gh=ɣ fh= ph=f sh=h th=h c=k ll=l nn=n rr=r "
+        "s/eiéí=ʃ dh/$= gh/$= th/$= adh/$=ə eadh/$=ə igh/$=i idh/$=i aigh/$=i aidh/$=i "
+        "adh=a.j agh=a.j amh=a.w abh=a.w omh=o ogh=o.w umh=u "
+        "aoi=i ao=i eoi=o eo=o iai=i.ə ia=i.ə uai=u.ə ua=u.ə ea=a eá=a éa=e ai=a ái=a aí=i ei=e éi=e oi=o ói=o oí=i ui=i úi=u uí=i io=i ío=i iu=u iú=u "
+        "á=a é=e í=i ó=o ú=u")),
+})  # fmt: skip
+
 # ---- Lao: spelled as said, but five vowels are written before the consonant they follow ---------
 
 _LAO_BEFORE = "ເແໂໃໄ"
@@ -365,6 +380,108 @@ def _burmese_read(word: str) -> list[str] | None:
     return merged or None
 
 
+# ---- Khmer: each consonant belongs to one of two series, and the series picks the vowel's value -
+
+_KM_CONS = {  # sound, series (1 or 2)
+    "ក": ("k", 1), "ខ": ("kʰ", 1), "គ": ("k", 2), "ឃ": ("kʰ", 2), "ង": ("ŋ", 2), "ច": ("c", 1), "ឆ": ("cʰ", 1), "ជ": ("c", 2), "ឈ": ("cʰ", 2), "ញ": ("ɲ", 2),
+    "ដ": ("d", 1), "ឋ": ("tʰ", 1), "ឌ": ("d", 2), "ឍ": ("tʰ", 2), "ណ": ("n", 1), "ត": ("t", 1), "ថ": ("tʰ", 1), "ទ": ("t", 2), "ធ": ("tʰ", 2), "ន": ("n", 2),
+    "ប": ("b", 1), "ផ": ("pʰ", 1), "ព": ("p", 2), "ភ": ("pʰ", 2), "ម": ("m", 2), "យ": ("j", 2), "រ": ("r", 2), "ល": ("l", 2), "វ": ("ʋ", 2),
+    "ស": ("s", 1), "ហ": ("h", 1), "ឡ": ("l", 1), "អ": ("ʔ", 1),
+}  # fmt: skip
+_KM_SONORANT = "ងញនមយរលវណ"
+_KM_VOWEL = {  # first-series value, second-series value
+    "": ("ɑ", "ɔ"), "ា": ("a", "i.ə"), "ិ": ("e", "i"), "ី": ("ə.j", "i"), "ឹ": ("ə", "ɨ"), "ឺ": ("ə.ɨ", "ɨ"), "ុ": ("o", "u"), "ូ": ("o.u", "u"), "ួ": ("u.ə", "u.ə"),
+    "ើ": ("a.ə", "ə"), "ឿ": ("ɨ.ə", "ɨ.ə"), "ៀ": ("i.ə", "i.ə"), "េ": ("e", "e"), "ែ": ("a.e", "ɛ"), "ៃ": ("a.j", "ɨ.j"), "ោ": ("a.o", "o"), "ៅ": ("a.w", "ɨ.w"),
+    "ុំ": ("o.m", "u.m"), "ំ": ("ɑ.m", "u.m"), "ាំ": ("a.m", "o.ə.m"), "ះ": ("a.h", "e.ə.h"), "ុះ": ("o.h", "u.h"), "េះ": ("e.h", "i.h"), "ោះ": ("ɑ.h", "u.ə.h"),
+    "ិះ": ("e.h", "i.h"), "ាះ": ("a.h", "e.ə.h"), "ឹះ": ("ə.h", "ɨ.h"), "ែះ": ("a.e.h", "ɛ.h"),
+}  # fmt: skip
+_KM_OWN_VOWEL = {"ឥ": "ʔ.e", "ឦ": "ʔ.ə.j", "ឧ": "ʔ.u", "ឩ": "ʔ.u", "ឪ": "ʔ.ə.w", "ឫ": "r.ɨ", "ឬ": "r.ɨ", "ឭ": "l.ɨ", "ឮ": "l.ɨ", "ឯ": "ʔ.a.e", "ឰ": "ʔ.a.j", "ឱ": "ʔ.a.o", "ឲ": "ʔ.a.o", "ឳ": "ʔ.a.w"}
+_KM_COENG = "\u17d2"
+_KM_LAST = {"s": "h", "r": "", "d": "t", "b": "p", "c": "c", "ʋ": "w"}  # how a closing consonant is said
+
+
+def _khmer_read(word: str) -> list[str] | None:
+    w = [c for c in unicodedata.normalize("NFC", word.strip()) if c not in "\u200b\u200c\u200d\u17cc\u17ce\u17cf\u17d0\u17d1\u17dd"]
+    n = len(w)
+    groups: list[tuple[list[str], int, str | None, bool]] = []  # onset sounds, series, vowel signs (None: none written), marked as closing
+    i, seen = 0, False
+    while i < n:
+        c = w[i]
+        if c in _KM_OWN_VOWEL:
+            groups.append((_KM_OWN_VOWEL[c].split("."), 1, "-", False))
+            seen = True
+            i += 1
+            continue
+        if c not in _KM_CONS:
+            if unicodedata.category(c)[0] == "L" and not "\u1780" <= c <= "\u17ff":
+                return None
+            i += 1
+            continue
+        seen = True
+        sound, series = _KM_CONS[c]
+        onset = [sound]
+        base_sonorant = c in _KM_SONORANT
+        i += 1
+        signs = ""
+        silent = closing = False
+        while i < n:
+            if w[i] == "\u17cb":  # sits on the consonant that closes a syllable
+                closing = True
+                i += 1
+            elif w[i] == _KM_COENG and i + 1 < n and w[i + 1] in _KM_CONS:
+                sub, sub_series = _KM_CONS[w[i + 1]]
+                onset.append(sub)
+                if base_sonorant or w[i + 1] not in _KM_SONORANT:
+                    series = sub_series  # the stop of a cluster decides the series
+                    base_sonorant = w[i + 1] in _KM_SONORANT
+                i += 2
+            elif w[i] == "\u17c9":
+                series = 1
+                i += 1
+            elif w[i] == "\u17ca":
+                series = 2
+                i += 1
+            elif w[i] == "\u17cd":
+                silent = True
+                i += 1
+            elif "\u17b6" <= w[i] <= "\u17c8":
+                signs += w[i]
+                i += 1
+            else:
+                break
+        if silent:
+            continue  # a consonant marked as not said
+        if onset[0] == "b" and len(onset) > 1:
+            onset[0] = "p"
+        groups.append((onset, series, signs or None, closing))
+    if not seen:
+        return None
+    out: list[str] = []
+    open_syllable = written = False
+    for k, (onset, series, signs, closing) in enumerate(groups):
+        if signs == "-":  # a vowel letter of its own
+            out += onset
+            open_syllable = written = True
+            continue
+        nxt = groups[k + 1] if k + 1 < len(groups) else None
+        if signs is None and len(onset) == 1 and open_syllable and (closing or written or nxt is None or nxt[2] is not None):
+            out.append(_KM_LAST.get(onset[0], onset[0]) if nxt is None else onset[0])  # closes the syllable before it
+            open_syllable = False
+            continue
+        value = _KM_VOWEL.get(signs or "")
+        if value is None:  # an unlisted pile of signs: read them one by one
+            value = (".".join(_KM_VOWEL[x][0] for x in signs if x in _KM_VOWEL), ".".join(_KM_VOWEL[x][1] for x in signs if x in _KM_VOWEL))
+        out += onset + [x for x in value[series - 1].split(".") if x]
+        open_syllable = not (signs and signs[-1] in "ំះ")
+        written = signs is not None
+    out = [x for x in out if x]
+    merged: list[str] = []
+    for x in out:
+        if not merged or merged[-1] != x:
+            merged.append(x)
+    return merged or None
+
+
 # ---- Ethiopic: every character is a consonant row and a vowel column ---------------------------
 
 _ETHIOPIC_ROWS = ["h", "l", "h", "m", "s", "r", "s", "ʃ", "k", "k.w", "k", "k.w", "b", "v", "t", "tʃ", "h", "h.w", "n", "ɲ", "", "k", "k.w", "h", "h.w", "w", "", "z", "ʒ", "j", "d", "ɖ",
@@ -391,7 +508,7 @@ def _ethiopic_read(word: str, code: str) -> list[str] | None:
     return out or None
 
 
-LANGUAGES: tuple[str, ...] = tuple(sorted((set(_TABLES) - {"*"}) | set(_INDIC_BASE) | {"am", "my"}))
+LANGUAGES: tuple[str, ...] = tuple(sorted((set(_TABLES) - {"*"}) | set(_INDIC_BASE) | {"am", "my", "km"}))
 _ROMANIZER: list = []
 
 
@@ -419,6 +536,8 @@ def read(word: str, language: str) -> list[str] | None:
         return _lao_read(word)
     if language == "my":
         return _burmese_read(word)
+    if language == "km":
+        return _khmer_read(word)
     if language in _TABLES:
         return _table_read(word, language)
     if language in _INDIC_BASE:
