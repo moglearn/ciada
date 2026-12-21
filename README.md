@@ -6,7 +6,52 @@ It is the timing engine inside [Pronunciada](https://github.com/moglearn/pronunc
 
 ## Status
 
-Not ready yet. Version 0.0.1 holds the package name and has no aligner in it. The first usable release will be 0.1.0. Until then, the same timings are available through `pronunciada.timings`.
+Not released yet. The aligner is in this repository, but its network files are not published, so `pip install ciada` (0.0.1) still gives an empty package. The first usable release will be 0.1.0. Until then, the same timings are available through `pronunciada.timings`.
+
+## What it will look like
+
+```python
+import ciada
+
+result = ciada.align("clip.wav", "¿Dónde está la biblioteca?", "es")
+for word in result.words:
+    print(word.text, word.start, word.end, word.end_margin)
+```
+
+Every word comes back with its start and end in seconds, the sounds inside it, and a margin for each edge: how far off that edge may be. The margins come from recordings with hand-placed edges, where about four real edges in five fell inside them.
+
+Words are read into sounds without a pronunciation dictionary. Most languages have a small reader made of rules: Arabic, Cantonese, French, Greek, Japanese, Korean, Mandarin, Russian, Spanish, Tamil, Thai, Urdu and Vietnamese. English spelling does not follow rules that fit in a table, so English is read by a small letter model that learned from recordings and their text. `ciada.languages()` lists the codes. Characters and kanji need a dictionary for their readings, which comes from an optional package: `pip install ciada[zh]`, `ciada[yue]` or `ciada[ja]`. Thai is written without spaces and is cut into words by another optional package, `ciada[th]`. Punctuation written against a word is ignored.
+
+For any other language, pass the sounds of each word yourself as IPA:
+
+```python
+ciada.align("clip.wav", "guten Morgen", sounds=[["ɡ", "uː", "t", "ə", "n"], ["m", "ɔ", "ɐ", "ɡ", "ə", "n"]])
+```
+
+Two checks are built in:
+
+- `check=True` looks for single words in the text that were never said. They come back with `said=False` and no times.
+- A recording longer than 30 seconds is first lined up roughly against the text. Passages of the text that were never read are marked the same way, and stretches of speech the text does not have are listed in `result.uncovered`. This is also what lets an hour-long recording run in a couple of gigabytes of memory.
+
+Alignment can also run while the audio is still arriving. This part is experimental:
+
+```python
+live = ciada.Live("el gato duerme en la cama", "es")
+for chunk in microphone:            # 16 kHz samples, any chunk size
+    for word in live.feed(chunk):   # words that are now final
+        print(word.text, word.start, word.end)
+rest = live.finish()
+```
+
+A word becomes final about half a second after it was said (`delay=`), and its times do not change afterwards. On short read sentences in fourteen languages, 91.4 % of word edges placed this way were within 25 ms of a hand-placed edge, against 95.9 % when the same clips are aligned whole; on recordings of two to four minutes it was 90.8 %. Noise before the speaker starts is its weak point: about 1 word in 120 was placed more than 0.2 s off, many of them there. It does not flag words that were never said.
+
+`result.to_textgrid()` gives a Praat TextGrid with a words tier and a sounds tier, and `result.to_dict()` plain data for JSON. From a terminal:
+
+```bash
+python -m ciada clip.wav "¿Dónde está la biblioteca?" es --textgrid clip.TextGrid
+```
+
+It needs numpy, onnxruntime, kaldi-native-fbank and soundfile. No PyTorch.
 
 ## License
 

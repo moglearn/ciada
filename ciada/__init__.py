@@ -1,3 +1,7 @@
-"""Ciada: forced aligner. The first usable release is 0.1.0; this version only holds the name."""
+"""Ciada: a forced aligner. Give it a recording and what was said; it returns when each word and each sound starts and ends."""
+
+from .aligner import Alignment, Sound, Word, align, languages
+from .live import Live
 
 __version__ = "0.0.1"
+__all__ = ["align", "languages", "Live", "Alignment", "Word", "Sound", "__version__"]

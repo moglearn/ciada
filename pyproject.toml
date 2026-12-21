@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Bill Sun" }]
-dependencies = ["numpy"]
+dependencies = ["numpy>=1.24", "onnxruntime>=1.23", "kaldi-native-fbank>=1.18", "soundfile>=0.12"]
 keywords = ["forced alignment", "speech", "phonetics", "word timestamps", "onnx", "on-device"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
@@ -21,9 +21,18 @@ classifiers = [
     "Topic :: Multimedia :: Sound/Audio :: Speech",
 ]
 
+[project.optional-dependencies]
+ja = ["pyopenjtalk"]
+th = ["pythainlp"]
+zh = ["pypinyin"]
+yue = ["pycantonese"]
+
 [project.urls]
 Homepage = "https://github.com/moglearn/ciada"
 Pronunciada = "https://github.com/moglearn/pronunciada"
 
 [tool.setuptools.packages.find]
 include = ["ciada*"]
+
+[tool.setuptools.package-data]
+ciada = ["data/*"]

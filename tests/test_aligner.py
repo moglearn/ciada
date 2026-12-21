@@ -1,0 +1,367 @@
+"""The parts of the aligner that need no model files: audio, sounds, the search, the long-recording line-up."""
+
+import numpy as np
+import pytest
+
+import ciada
+from ciada import check, long, search
+from ciada.aligner import _monotone, split
+from ciada.audio import AudioError, load_audio
+from ciada.network import Scores
+from ciada.sounds import describe, symbol, unit_table, units
+from ciada.speech import STEP, add_outputs
+
+
+# ---------------------------------------------------------------- audio
+def test_load_audio_accepts_arrays_and_rates():
+    x = np.sin(np.arange(8000) / 10).astype(np.float32)
+    assert load_audio(x).shape == (8000,)
+    assert len(load_audio((x, 8000))) == 16000  # resampled to 16 kHz
+    assert abs(load_audio((x * 32767).astype(np.int16)).max() - x.max()) < 1e-3
+    assert load_audio(np.stack([x, x], 1)).shape == (8000,)  # stereo to mono
+
+
+def test_load_audio_refuses_nonsense():
+    with pytest.raises(AudioError):
+        load_audio(None)
+    with pytest.raises(AudioError):
+        load_audio((np.zeros(10), 5))
+    with pytest.raises(FileNotFoundError):
+        load_audio("no/such/file.wav")
+
+
+# ---------------------------------------------------------------- sounds
+def test_describe_and_units():
+    assert describe("a").shape == describe(None).shape == describe("tʃ").shape
+    assert describe(None)[-1] == 1 and describe("a")[-1] == 0
+    assert len(units("tʃ")) == 2 and len(units("a")) == 1
+    assert units("ʧ") == units("tʃ")  # one sound written two ways
+    assert describe("aː")[: len(describe("a")) - 16].tolist() == describe("a")[: len(describe("a")) - 16].tolist()  # length is a mark
+    assert not np.array_equal(describe("aː"), describe("a"))
+    assert describe("?")[-2] == 1  # no known symbol in it
+    assert symbol(units("a")[0]) == "a" and symbol(0) is None
+
+
+def test_add_outputs_extends_the_graph_message():
+    graph = b"\x0a\x03abc"  # some field of the graph
+    model = b"\x08\x07" + b"\x3a" + bytes([len(graph)]) + graph + b"\x10\x01"
+    out = add_outputs(model, ["layer"])
+    assert out.startswith(b"\x08\x07\x3a") and out.endswith(b"\x10\x01") and b"layer" in out and len(out) > len(model)
+
+
+# ---------------------------------------------------------------- search
+def _scores(steps, changes, word, pause=0.0):
+    """Scores that put sound k's start at step changes[k], with a free pause before the first sound and after the last."""
+    K = len(changes)
+    s = np.full((K, steps), -20.0)
+    for k, t in enumerate(changes):
+        s[k, t] = 10.0
+    to_pause = np.full((K + 1, steps), -20.0)
+    to_pause[K, steps - 20] = 10.0  # the last sound ends 20 steps before the end
+    from_pause = s.copy()
+    return Scores(s, to_pause, from_pause, np.full(steps, pause))
+
+
+def test_decode_puts_edges_where_the_scores_point():
+    word = [0, 0, 1]
+    s = _scores(200, [20, 60, 110], word)
+    p = search.decode(s, word)
+    assert np.allclose(p.start, np.array([20, 60, 110]) * STEP, atol=1e-3)
+    assert np.allclose(p.end, np.array([60, 110, 180]) * STEP, atol=1e-3)
+    assert (p.sure > 0.99).all() and (p.start_spread < 0.001).all()
+    assert abs(p.total - search.total(s, word)) < 1e-6
+
+
+def test_decode_reports_an_unsure_edge():
+    word = [0, 1]
+    s = _scores(300, [20, 100], word)
+    s.change[1, 100] = s.from_pause[1, 100] = -20.0
+    s.change[1, 80] = s.change[1, 160] = 10.0  # two equally good places for the second sound
+    p = search.decode(s, word)
+    assert p.start_spread[1] > 0.1 and p.sure[1] < 0.6
+    assert check.ranges(p.start_spread[1])[1] > check.ranges(p.start_spread[0])[1]
+
+
+def test_decode_gives_up_when_the_audio_is_too_short():
+    word = list(range(10))
+    assert search.decode(_scores(40, list(range(2, 12)), word), word) is not None
+    s = Scores(np.zeros((10, 6)), np.zeros((11, 6)), np.zeros((10, 6)), np.zeros(6))
+    assert search.decode(s, word) is None
+
+
+def test_open_search_stops_where_the_audio_does():
+    word = [0, 0, 1]
+    s = _scores(200, [20, 60, 110], word)
+    whole = search.decode_open(s, word)
+    assert np.allclose(whole.start, np.array([20, 60, 110]) * STEP, atol=1e-3) and (whole.started > 0.99).all()
+    assert whole.ended[0] > 0.99 and whole.ended[1] > 0.99
+    # the same recording cut off after 90 steps: the third sound has not been said yet
+    cut = Scores(s.change[:, :90].copy(), np.full((4, 90), -20.0), s.from_pause[:, :90].copy(), s.pause[:90].copy())
+    part = search.decode_open(cut, word)
+    assert np.allclose(part.start[:2], np.array([20, 60]) * STEP, atol=1e-3)
+    assert part.started[1] > 0.99 and part.ended[0] > 0.99 and part.started[2] < 0.01 and part.ended[1] < 0.01
+
+
+def test_open_search_does_not_run_ahead_on_scores_that_favor_any_change():
+    word = list(range(6))
+    s = Scores(np.full((6, 16), 1.0), np.full((7, 16), -20.0), np.full((6, 16), 1.0), np.zeros(16))
+    assert search.decode_open(s, word, penalty=0.0).started.sum() > 5  # left alone, every sound is squeezed in
+    assert search.decode_open(s, word).started.sum() < 1.0
+
+
+def test_live_refuses_what_it_cannot_read_before_loading_anything():
+    with pytest.raises(ValueError):
+        ciada.Live("", "es")
+    with pytest.raises(ValueError):
+        ciada.Live("hola mundo")
+    with pytest.raises(ValueError):
+        ciada.Live("hola 123", "es")
+    with pytest.raises(ValueError):
+        ciada.Live("hola", "es", sounds=[["o"], ["l"]])
+    live = ciada.Live("hola mundo", "es")
+    assert live.position == 0 and live.words == [] and live.duration == 0.0
+
+
+def test_monotone_keeps_times_in_order():
+    start, end = _monotone(np.array([0.1, 0.5, 0.4]), np.array([0.6, 0.45, 0.9]))
+    assert (np.diff(start) >= 0).all() and (end >= start).all() and (end[:-1] <= start[1:]).all()
+
+
+def test_ranges_grow_with_spread():
+    r = [check.ranges(x) for x in (0.001, 0.01, 0.05)]
+    assert r[0][1] < r[1][1] < r[2][1] and all(a <= b <= c for a, b, c in r)
+
+
+# ---------------------------------------------------------------- text
+def test_split():
+    assert split("Hola, ¿qué tal?") == ["Hola,", "¿qué", "tal?"]
+    assert split("a - b") == ["a", "b"]
+    assert split("你好，世界", "zh") == ["你", "好", "世", "界"]
+
+
+def test_punctuation_against_a_word_does_not_stop_it_being_read():
+    from ciada.aligner import bare
+    from ciada.text import sounds_for
+
+    assert [bare(w) for w in ["Вас,", "(año)", "l'été.", "«ہے۔", "...", "well-known!"]] == ["Вас", "año", "l'été", "ہے", "...", "well-known"]
+    assert sounds_for([bare("año.")], "es") == sounds_for(["año"], "es") != [None]
+
+
+def test_thai_is_cut_into_words():
+    pytest.importorskip("pythainlp")
+    assert split("เขารู้สึกดูถูกว่าพวกเขาไม่รู้จักเขา", "th") == ["เขา", "รู้สึก", "ดูถูก", "ว่า", "พวกเขา", "ไม่", "รู้จัก", "เขา"]
+    assert split("คุณคิดว่า ฉันฟัง ?", "th") == ["คุณ", "คิด", "ว่า", "ฉัน", "ฟัง"]
+
+
+def test_align_refuses_before_loading_anything():
+    x = np.zeros(16000, np.float32)
+    with pytest.raises(ValueError, match="shorter"):
+        ciada.align(x[:100], "hola", "es")
+    with pytest.raises(ValueError, match="no words"):
+        ciada.align(x, "", "es")
+    with pytest.raises(ValueError, match="language"):
+        ciada.align(x, "hola")
+    with pytest.raises(ValueError, match="one non-empty list"):
+        ciada.align(x, "hola amigo", sounds=[["o", "l", "a"]])
+
+
+# ---------------------------------------------------------------- long recordings
+def _rows(units_in_order, each=3, gap=1):
+    """Log probabilities whose best unit per row spells the given units, with `gap` rows of silence between them."""
+    rows = []
+    for u in units_in_order:
+        rows += [u] * each + [0] * gap
+    lp = np.full((len(rows), 127), -10.0)
+    lp[np.arange(len(rows)), rows] = 0.0
+    return lp
+
+
+def _words(rng, n, lo=3, hi=6):
+    return [list(rng.integers(4, 60, rng.integers(lo, hi))) for _ in range(n)]
+
+
+def test_match_finds_the_common_order():
+    rng = np.random.default_rng(0)
+    a = list(rng.integers(4, 40, 3000))
+    b = a[:1000] + list(rng.integers(4, 40, 200)) + a[1000:]
+    pairs = long.match(a, b)
+    assert len(pairs) > 2900 and all(a[i] == b[j] for i, j in pairs)
+    assert all(x[0] < y[0] and x[1] < y[1] for x, y in zip(pairs, pairs[1:]))
+
+
+def test_one_gap():
+    a = list("abcdefghij")
+    assert long.one_gap(a, list("abcde") + list("XYZWQ") + list("fghij")) == (5, 10)
+
+
+def test_an_exact_text_raises_no_flags():
+    rng = np.random.default_rng(1)
+    words = _words(rng, 300)
+    ev = long.Evidence(_rows([u for w in words for u in w]), words)
+    assert ev.said.all() and not ev.blocks and not ev.extra and ev.matched > 0.99
+    cut = long.pieces(ev)
+    assert [w for _, _, ws in cut for w in ws] == list(range(300))
+    assert all(a < b for a, b, _ in cut) and all(x[1] == y[0] for x, y in zip(cut, cut[1:]))
+
+
+def test_a_passage_never_said_is_found():
+    rng = np.random.default_rng(2)
+    words = _words(rng, 300)
+    text = words[:120] + _words(rng, 30) + words[120:]
+    ev = long.Evidence(_rows([u for w in words for u in w]), text)
+    assert ev.blocks and abs(ev.blocks[0][0] - 120) <= 2 and abs(ev.blocks[0][1] - 150) <= 2
+    assert ev.said[:115].all() and ev.said[155:].all() and not ev.said[123:147].any()
+    assert not ev.extra
+
+
+def test_speech_the_text_does_not_cover_is_found():
+    rng = np.random.default_rng(3)
+    words = _words(rng, 300)
+    text = words[:120] + words[150:]
+    ev = long.Evidence(_rows([u for w in words for u in w]), text)
+    assert ev.said.all() and len(ev.extra) == 1
+    start, end = ev.uncovered()[0]
+    before = sum(len(w) for w in words[:120]) * 4 * 0.02
+    after = sum(len(w) for w in words[:150]) * 4 * 0.02
+    assert abs(start - before) < 1.0 and abs(end - after) < 1.0
+
+
+def test_refine_overrules_a_passage_the_model_wants_kept():
+    rng = np.random.default_rng(2)
+    words = _words(rng, 300)
+    text = words[:120] + _words(rng, 30) + words[120:]
+    sounds = [["a"] * len(w) for w in text]
+    ev = long.Evidence(_rows([u for w in words for u in w]), text)
+    long.refine(ev, sounds, lambda f0, f1, part: -100.0 * abs(sum(map(len, part)) - 1e6))  # a model that wants every word
+    assert ev.said.all()
+
+
+def _misheard(rng, units_in_order, share=0.3, lo=4, hi=24):
+    """The same units with a share of them replaced, as a speech model would on a hard voice."""
+    return [int(rng.integers(lo, hi)) if rng.random() < share else u for u in units_in_order]
+
+
+def test_a_long_passage_is_found_whole_on_a_poorly_recognized_voice():
+    # few different sounds and many recognition errors: the passage finds chance partners in the audio
+    rng = np.random.default_rng(4)
+    words = [list(rng.integers(4, 24, rng.integers(3, 6))) for _ in range(900)]
+    passage = [list(rng.integers(4, 24, rng.integers(3, 6))) for _ in range(200)]
+    text = words[:400] + passage + words[400:]
+    ev = long.Evidence(_rows(_misheard(rng, [u for w in words for u in w])), text)
+    flagged = ~ev.said
+    assert flagged[405:595].all() and flagged[:390].sum() + flagged[610:].sum() <= 5
+    assert not ev.extra
+
+
+def test_a_long_stretch_of_missing_text_is_found_on_a_poorly_recognized_voice():
+    rng = np.random.default_rng(5)
+    words = [list(rng.integers(4, 24, rng.integers(3, 6))) for _ in range(900)]
+    text = words[:400] + words[600:]
+    ev = long.Evidence(_rows(_misheard(rng, [u for w in words for u in w])), text)
+    assert len(ev.extra) == 1 and ev.said.sum() >= len(text) - 5
+    start, end = ev.uncovered()[0]
+    before = sum(len(w) for w in words[:400]) * 4 * 0.02
+    after = sum(len(w) for w in words[:600]) * 4 * 0.02
+    assert abs(start - before) < 3.0 and abs(end - after) < 3.0
+
+
+def test_symbols_the_text_and_the_speech_model_write_differently_are_brought_together():
+    table = unit_table()
+    (wu,), (u,), (a,), (k,) = units("ɯ"), units("u"), units("a"), units("k")
+    heard_units = [k, u, a, k, a, u] * 20
+    text_units = [k, wu, a, k, a, wu] * 20
+    assert long.written_differently(heard_units, text_units, table) == {wu: u}
+    assert long.written_differently(heard_units, heard_units, table) == {}
+    words = [text_units[i : i + 3] for i in range(0, len(text_units), 3)]
+    assert long.Evidence(_rows(heard_units), words, table).matched > 0.99
+
+
+# ---------------------------------------------------------------- letter model
+def test_letters_of_a_word():
+    from ciada.letters import letters
+
+    assert letters("Don't!") == ["d", "o", "n", "t"]
+    assert letters("42") == []
+    assert len(letters("한")) == 3  # a Korean syllable is split into its parts
+
+
+def test_languages_lists_rule_readers_and_the_letter_model():
+    codes = ciada.languages()
+    assert "en" in codes and "es" in codes and "zh" in codes and list(codes) == sorted(codes)
+
+
+def _have(*names):
+    import os
+
+    from ciada import models
+
+    return all(os.path.isfile(os.path.join(models.cache_dir(), models.FILES[n][0])) for n in names)
+
+
+@pytest.mark.skipif(not _have("letters"), reason="letter model file not in the cache")
+def test_letter_model_reads_english():
+    from ciada.letters import default
+
+    read = default().read(["The", "cat", "sat", "7", "times"], "en")
+    assert read[3] is None and read[1] == ["k", "æ", "t"] and all(r for i, r in enumerate(read) if i != 3)
+    with pytest.raises(ValueError):
+        default().read(["hallo"], "de")
+
+
+# ---------------------------------------------------------------- the whole thing, when the model files are here
+@pytest.mark.skipif(not _have("speech", "listen", "pairs"), reason="model files not in the cache")
+def test_align_end_to_end_on_a_made_up_signal():
+    rng = np.random.default_rng(0)
+    wav = (0.01 * rng.standard_normal(32000)).astype(np.float32)  # two seconds of noise: no speech, but the plumbing runs
+    a = ciada.align(wav, "hola mundo", "es")
+    assert [w.text for w in a.words] == ["hola", "mundo"] and abs(a.duration - 2.0) < 1e-6
+    t = [x for w in a.words for s in w.sounds for x in (s.start, s.end)]
+    assert t == sorted(t) and 0 <= t[0] and t[-1] <= 2.0 + 1e-6
+    assert a.words[0].start_margin > 0 and a.to_dict()["words"][1]["text"] == "mundo"
+    b = ciada.align(wav, sounds=[["o", "l", "a"], ["m", "u", "n", "d", "o"]])
+    assert [(w.start, w.end) for w in b.words] == [(w.start, w.end) for w in a.words]
+
+
+@pytest.mark.skipif(not _have("speech", "listen", "pairs"), reason="model files not in the cache")
+def test_live_end_to_end_on_a_made_up_signal():
+    rng = np.random.default_rng(0)
+    wav = (0.01 * rng.standard_normal(48000)).astype(np.float32)
+    live = ciada.Live("hola mundo", "es")
+    got = []
+    for a in range(0, len(wav), 1600):
+        got += live.feed(wav[a : a + 1600])
+    got += live.finish()
+    assert [w.text for w in got] == ["hola", "mundo"] and got == live.words and live.position == 2
+    t = [x for w in got if w.said for s in w.sounds for x in (s.start, s.end)]
+    assert t == sorted(t) and (not t or (0 <= t[0] and t[-1] <= 3.0 + 1e-6)) and abs(live.duration - 3.0) < 1e-6
+    assert live.finish() == []
+    with pytest.raises(ValueError):
+        live.feed(wav[:1600])
+
+
+def test_no_piece_is_longer_than_the_cap_even_when_nothing_matches():
+    rng = np.random.default_rng(5)
+    said = _words(rng, 1500)
+    text = _words(np.random.default_rng(6), 1500)  # a text that has nothing to do with the audio
+    ev = long.Evidence(_rows([u for w in said for u in w]), text)
+    ev.said[:] = True  # whatever the line-up thought, ask for every word
+    cut = long.pieces(ev)
+    assert max(b - a for a, b, _ in cut) <= long.MAX_ROWS
+    assert [w for _, _, ws in cut for w in ws] == list(range(1500))
+    assert cut[0][0] == 0 and all(x[1] == y[0] for x, y in zip(cut, cut[1:]))
+
+
+def test_textgrid_covers_the_whole_recording():
+    from ciada.aligner import Alignment, Sound, Word
+
+    a = Alignment(
+        [Word('say "hi"', 0.5, 0.9, sounds=[Sound("h", 0.5, 0.6), Sound("a", 0.6, 0.9)]), Word("gone", None, None, said=False),
+         Word("you", 1.2, 1.5, sounds=[Sound("j", 1.2, 1.3), Sound("u", 1.3, 1.5)])],
+        [], 2.0,
+    )  # fmt: skip
+    grid = a.to_textgrid()
+    assert 'name = "words"' in grid and 'name = "sounds"' in grid and 'text = "say ""hi"""' in grid and "gone" not in grid
+    words = grid.split('name = "sounds"')[0]
+    assert "intervals: size = 5" in words  # pause, word, pause, word, pause
+    times = [float(x.split("=")[1]) for x in words.splitlines() if "xmin" in x or "xmax" in x][4:]
+    assert times[0] == 0 and times[-1] == 2.0 and all(times[i] == times[i + 1] for i in range(1, len(times) - 1, 2))

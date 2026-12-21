@@ -1,0 +1,486 @@
+"""Long recordings, and transcripts that do not quite match them.
+
+The exact search cannot hold an hour of audio, and it has no way to say "this passage was never
+read" or "there is speech here your text does not have". So a long recording is first lined up
+roughly, using nothing but the speech model's own quick read of it:
+
+1. The sounds it heard are matched to the sounds of the text. Runs of sounds that occur once on
+   each side are found first and anchor the rest, so the cost does not grow with the square of the
+   length; what lies between two anchors is then matched exactly.
+2. Sounds that the recording shows to be one sound written two ways are merged, and the match is
+   made again.
+3. A stretch where little matches is weighed. If the text has more sounds there than the audio,
+   a passage was never said. If the audio has more, there is speech the text does not cover. If
+   both have about as much, the stretch was just poorly recognized, and nothing is flagged.
+4. The exact model places each never-said passage (`refine`), and can overrule it.
+5. What remains is cut at pauses into pieces of about 15 s for the exact search.
+"""
+
+from __future__ import annotations
+
+import bisect
+import collections
+from typing import Callable, Sequence
+
+import numpy as np
+
+from .speech import FIRST_FRAME, FRAME
+
+MIN_SOUNDS = 12  # a flagged passage has at least this many sounds more than the other side
+MIN_EXTRA = 2.0  # seconds of speech before it is reported as not covered
+WEAK = 0.5  # under this share of matched sounds, unmatched speech is not reported
+NEARBY = 0.3  # nor where less than this share is matched in the speech on either side of it
+LONG_EXTRA = 10.0  # seconds it must last where that share is under WEAK
+FULL_TABLE = 25_000_000  # largest gap matched by a full table
+KEEP_LINE = -2.8  # taking a passage out may cost the model at most this much per sound
+DENSE_SPAN, DENSE = 31, 0.35  # a solid match has at least this share matched in the sounds around it
+MAX_ROWS = 3000  # 60 s: the most audio one exact search is given, which bounds memory
+
+
+def heard(log_probs: np.ndarray) -> list[list[int]]:
+    """The speech model's quick read: [unit, first row, last row] for every sound it heard."""
+    best = np.asarray(log_probs).argmax(axis=1)
+    out: list[list[int]] = []
+    for t, u in enumerate(best):
+        if u != 0:
+            if t and u == best[t - 1]:
+                out[-1][2] = t
+            else:
+                out.append([int(u), t, t])
+    return out
+
+
+def _table(a, b) -> np.ndarray:
+    """Edit distance of every prefix of a against every prefix of b."""
+    n, m = len(a), len(b)
+    D = np.zeros((n + 1, m + 1), np.int32)
+    D[0], D[:, 0] = np.arange(m + 1), np.arange(n + 1)
+    bb, J = np.asarray(b), np.arange(m + 1)
+    for i in range(1, n + 1):
+        row = np.minimum(D[i - 1, :-1] + (bb != a[i - 1]), D[i - 1, 1:] + 1)
+        D[i] = np.minimum.accumulate(np.concatenate([[i], row]) - J) + J
+    return D
+
+
+def _pairs(a, b) -> list[tuple[int, int]]:
+    """Equal items of a and b on a best edit path."""
+    if not len(a) or not len(b):
+        return []
+    D = _table(a, b)
+    i, j, out = len(a), len(b), []
+    while i > 0 and j > 0:
+        if a[i - 1] == b[j - 1] and D[i, j] == D[i - 1, j - 1]:
+            out.append((i - 1, j - 1))
+            i, j = i - 1, j - 1
+        elif D[i, j] == D[i - 1, j - 1] + 1:
+            i, j = i - 1, j - 1
+        elif D[i, j] == D[i - 1, j] + 1:
+            i -= 1
+        else:
+            j -= 1
+    return out[::-1]
+
+
+def one_gap(a, b) -> tuple[int, int]:
+    """a is b with one stretch left out: the stretch [start, end) of b whose removal makes the rest fit a best."""
+    front = _table(a, b)
+    back = _table(a[::-1], b[::-1])[::-1, ::-1]
+    best_front = np.minimum.accumulate(front, axis=1)
+    cost = best_front + back
+    i, end = np.unravel_index(int(cost.argmin()), cost.shape)
+    start = int(np.flatnonzero(front[i, : end + 1] == best_front[i, end])[-1])
+    return start, int(end)
+
+
+def _increasing(js: Sequence[int]) -> list[int]:
+    """Positions of a longest increasing run of values."""
+    tails: list[int] = []
+    at: list[int] = []
+    prev = [-1] * len(js)
+    for x, j in enumerate(js):
+        p = bisect.bisect_left(tails, j)
+        if p == len(tails):
+            tails.append(j)
+            at.append(x)
+        else:
+            tails[p], at[p] = j, x
+        prev[x] = at[p - 1] if p else -1
+    out, x = [], at[-1] if at else -1
+    while x >= 0:
+        out.append(x)
+        x = prev[x]
+    return out[::-1]
+
+
+def match(a: Sequence[int], b: Sequence[int], runs=(8, 5, 3), small: int = 8_000_000) -> list[tuple[int, int]]:
+    """Increasing list of (position in a, position in b) holding equal items.
+
+    Stretches whose table has up to `small` cells are matched exactly; anchors are only for what
+    is larger than that. Short anchors inside a wide, poorly recognized stretch are often chance,
+    and one wrong anchor shifts everything between it and the next good one.
+    """
+    out: list[tuple[int, int]] = []
+    todo = [(0, len(a), 0, len(b), 0)]
+    while todo:
+        a0, a1, b0, b1, r = todo.pop()
+        n, m = a1 - a0, b1 - b0
+        if n <= 0 or m <= 0:
+            continue
+        if n * m <= small:
+            out += [(a0 + i, b0 + j) for i, j in _pairs(a[a0:a1], b[b0:b1])]
+            continue
+        anchors: dict[int, int] = {}
+        k = 0
+        while r < len(runs) and not anchors:  # runs of k items that occur once on each side
+            k = runs[r]
+            count = collections.Counter(tuple(a[i : i + k]) for i in range(a0, a1 - k + 1))
+            where: dict[tuple, int] = {}
+            for j in range(b0, b1 - k + 1):
+                g = tuple(b[j : j + k])
+                where[g] = -1 if g in where else j
+            for i in range(a0, a1 - k + 1):
+                g = tuple(a[i : i + k])
+                if count[g] == 1 and where.get(g, -1) >= 0:
+                    anchors[i] = where[g]
+            if not anchors:
+                r += 1
+        if not anchors:
+            if n * m <= FULL_TABLE:
+                out += [(a0 + i, b0 + j) for i, j in _pairs(a[a0:a1], b[b0:b1])]
+            continue
+        order = sorted(anchors)
+        pi, pj = a0, b0
+        for x in _increasing([anchors[i] for i in order]):
+            i, j = order[x], anchors[order[x]]
+            if i < pi or j < pj:
+                continue
+            todo.append((pi, i, pj, j, r))
+            out += [(i + t, j + t) for t in range(k)]
+            pi, pj = i + k, j + k
+        todo.append((pi, a1, pj, b1, r))
+    return sorted(out)
+
+
+def written_differently(a, b, table: np.ndarray, few: float = 0.3, reach: float = 1.0) -> dict[int, int]:
+    """Symbols the text uses and the speech model does not -> the symbol the model uses in their place.
+
+    A text may write a sound with a symbol the speech model hardly ever puts out (Japanese ɯ, ɕ),
+    while the model puts out a neighbouring symbol the text hardly ever has (u, ʃ). Counting both
+    sides shows which symbols are orphans; each orphan of the text goes to the closest orphan of
+    the model, if one is close enough in place, manner and voicing.
+    """
+    ca, cb = collections.Counter(a), collections.Counter(b)
+    spare = [u for u, n in ca.items() if n >= 5 and cb[u] < few * n and 0 <= u < len(table)]
+    out: dict[int, int] = {}
+    for v, n in cb.most_common():
+        if n < 5 or ca[v] >= few * n or not 0 <= v < len(table) or not spare:
+            continue
+        d = [(float(np.abs(table[v] - table[u]).sum()), -(ca[u] - cb[u]), u) for u in spare]
+        best = min(d)
+        if best[0] <= reach:
+            out[v] = best[2]
+    return out
+
+
+def same_sound(a, b, pairs, min_count: int = 5, min_share: float = 0.3) -> dict[int, int]:
+    """Items the recording shows to be one sound written two ways -> item: the item it stands with.
+
+    Where a short unmatched stretch sits between two matches and is as long on both sides, its
+    items are paired off. A pair that accounts for a good share of an item's appearances merges
+    the two.
+    """
+    swaps: collections.Counter = collections.Counter()
+    ca, cb = collections.Counter(a), collections.Counter(b)
+    for (i1, j1), (i2, j2) in zip(pairs, pairs[1:]):
+        if 1 < i2 - i1 == j2 - j1 <= 4:
+            for t in range(1, i2 - i1):
+                if a[i1 + t] != b[j1 + t]:
+                    swaps[a[i1 + t], b[j1 + t]] += 1
+    group: dict[int, int] = {}
+
+    def find(x):
+        while group.get(x, x) != x:
+            x = group[x]
+        return x
+
+    for (u, v), c in swaps.most_common():
+        if c < min_count:
+            break
+        if c >= min_share * min(ca[u], cb[v]) and c == max(n for (x, y), n in swaps.items() if x == u or y == v):
+            group[find(u)] = find(v)
+    return {x: find(x) for x in set(a) | set(b)}
+
+
+def _stretches(low, extend) -> list[tuple[int, int]]:
+    """Stretches where `low` holds, each widened while `extend` holds."""
+    out, i, n = [], 0, len(low)
+    while i < n:
+        if not low[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and low[j]:
+            j += 1
+        a, b = i, j
+        while a > 0 and extend[a - 1]:
+            a -= 1
+        while b < n and extend[b]:
+            b += 1
+        out.append((a, b))
+        i = max(j, b)
+    return out
+
+
+def _cheapest(size, weight, cost, lo: int, hi: int) -> tuple[int, int]:
+    """The block in [lo, hi) whose weights add up to about `size` at the lowest cost per weight."""
+    best = None
+    cw = np.concatenate([[0.0], np.cumsum(weight[lo:hi])])
+    cc = np.concatenate([[0.0], np.cumsum(cost[lo:hi])])
+    for s in range(hi - lo):
+        e = int(np.searchsorted(cw, cw[s] + size - 1e-9))
+        if e > hi - lo:
+            break
+        e = max(e, s + 1)
+        v = (cc[e] - cc[s]) / max(cw[e] - cw[s], 1e-9)
+        if best is None or v < best[0]:
+            best = (v, lo + s, lo + e)
+    return best[1:] if best else (lo, hi)
+
+
+class Evidence:
+    """What the rough line-up found.
+
+    said: one bool per word. blocks: [(first word, end word)] of passages never said.
+    extra: [(first, end)] in `heard` of speech the text does not cover.
+    first, last: for each word, the first and last row matched to it (None when nothing solid matched).
+
+    table: one row of features per unit (`sounds` has it); with it, symbols the text and the
+    speech model write differently are brought together before matching.
+    """
+
+    def __init__(self, log_probs: np.ndarray, word_units: Sequence[Sequence[int]], table: np.ndarray | None = None):
+        H = self.heard = heard(log_probs)
+        self.rows = len(log_probs)
+        a = [h[0] for h in H]
+        b = [u for w in word_units for u in w]
+        of_word = [i for i, w in enumerate(word_units) for _ in w]
+        nw, na, nb = len(word_units), len(a), len(b)
+        size = np.array([max(len(w), 1) for w in word_units], float)
+        begin = np.concatenate([[0], np.cumsum([len(w) for w in word_units])]).astype(int)
+
+        if table is not None:
+            other = written_differently(a, b, table)
+            b = [other.get(x, x) for x in b]
+        P = match(a, b)
+        merged = same_sound(a, b, P)
+        if any(k != v for k, v in merged.items()):
+            a, b = [merged[x] for x in a], [merged[x] for x in b]
+            P = match(a, b)
+        self.matched = len(P) / max(nb, 1)
+        hit = np.zeros(nw)
+        heard_hit = np.zeros(na)
+        for i, j in P:
+            hit[of_word[j]] += 1
+            heard_hit[i] = 1
+        mi = np.array([p[0] for p in P], int)
+        mj = np.array([p[1] for p in P], int)
+        pace = na / max(nb, 1)  # heard sounds per written sound
+        have = set(P)
+        # A match counts as solid when it sits in a run of three and most of what is around it, on
+        # both sides, is matched too. Where one side has a long stretch the other lacks, the few
+        # sounds of the short side always find partners somewhere in it, some of them in runs.
+        text_hit = np.zeros(nb)
+        text_hit[mj] = 1
+        dense_a = np.convolve(heard_hit, np.ones(DENSE_SPAN), "same") / DENSE_SPAN
+        dense_b = np.convolve(text_hit, np.ones(DENSE_SPAN), "same") / DENSE_SPAN
+        solid = np.array(
+            [
+                (
+                    ((i - 1, j - 1) in have and (i + 1, j + 1) in have)
+                    or ((i + 1, j + 1) in have and (i + 2, j + 2) in have)
+                    or ((i - 1, j - 1) in have and (i - 2, j - 2) in have)
+                )
+                and dense_a[i] >= DENSE
+                and dense_b[j] >= DENSE
+                for i, j in P
+            ],
+            bool,
+        )
+
+        def around(lo, hi, key):
+            """The nearest solid matches on either side of [lo, hi)."""
+            left = int(np.searchsorted(key, lo)) - 1
+            right = int(np.searchsorted(key, hi))
+            while left >= 0 and not solid[left]:
+                left -= 1
+            while right < len(P) and not solid[right]:
+                right += 1
+            return ((mi[left], mj[left]) if left >= 0 else (-1, -1)), ((mi[right], mj[right]) if right < len(P) else (na, nb))
+
+        self.said = np.ones(nw, bool)
+        self.blocks: list[tuple[int, int]] = []
+        own = hit / size
+        near = np.convolve(hit, np.ones(5), "same") / np.convolve(size, np.ones(5), "same")
+        for i, j in _stretches(near < 0.3, own < 0.2):
+            (iL, jL), (iR, jR) = around(begin[i], begin[j], mj)
+            surplus = (jR - jL - 1) - (iR - iL - 1) / pace
+            if surplus < MIN_SOUNDS:
+                continue
+            if (jR - jL) * (iR - iL) <= FULL_TABLE:
+                g0, g1 = one_gap(a[iL + 1 : iR], b[jL + 1 : jR])
+                inside = np.zeros(nb, bool)
+                inside[jL + 1 + g0 : jL + 1 + g1] = True
+                ws = [
+                    w
+                    for w in range(of_word[min(jL + 1, nb - 1)], of_word[max(jR - 1, 0)] + 1)
+                    if begin[w + 1] > begin[w] and inside[begin[w] : begin[w + 1]].mean() >= 0.5
+                ]
+                if len(ws) < 2:
+                    continue
+                s, e = ws[0], ws[-1] + 1
+            else:
+                wl = of_word[jL + 1] if jL + 1 < nb else nw - 1
+                wr = of_word[jR - 1] + 1 if jR - 1 >= 0 else 0
+                s, e = _cheapest(surplus, size, hit, max(min(wl, i), 0), min(max(wr, j), nw))
+            if not self.blocks or s >= self.blocks[-1][1]:
+                self.blocks.append((s, e))
+                self.said[s:e] = False
+
+        self.extra: list[tuple[int, int]] = []
+        if na and len(P) >= WEAK * nb:
+            near = np.convolve(heard_hit, np.ones(21), "same") / 21
+            for s, e in _stretches(near < 0.25, heard_hit < 0.5):
+                (iL, jL), (iR, jR) = around(s, e, mi)
+                surplus = (iR - iL - 1) - (jR - jL - 1) * pace
+                if surplus < MIN_SOUNDS:
+                    continue
+                if (jR - jL) * (iR - iL) <= FULL_TABLE:
+                    g0, g1 = one_gap(b[jL + 1 : jR], a[iL + 1 : iR])
+                    s2, e2 = iL + 1 + g0, iL + 1 + g1
+                else:
+                    s2, e2 = _cheapest(surplus, np.ones(na), heard_hit, iL + 1, iR)
+                if e2 - s2 < MIN_SOUNDS:
+                    continue
+                # What is matched outside the two anchors says how well this voice is recognized at
+                # all. Inside them the count is no guide: a short text spreads over a long stretch.
+                around_it = np.concatenate([heard_hit[max(0, iL - 300) : iL + 1], heard_hit[iR : iR + 300]])
+                nearby = around_it.mean() if len(around_it) else 1.0
+                seconds = (H[e2 - 1][2] - H[s2][1]) * FRAME
+                # a poorly recognized voice leaves short unmatched stretches of its own
+                if nearby < NEARBY or seconds < (MIN_EXTRA if nearby >= WEAK else LONG_EXTRA):
+                    continue
+                if not self.extra or s2 >= self.extra[-1][1]:
+                    self.extra.append((s2, e2))
+
+        in_extra = np.zeros(na, bool)
+        for s2, e2 in self.extra:
+            in_extra[s2:e2] = True
+        self.first: list[int | None] = [None] * nw
+        self.last: list[int | None] = [None] * nw
+        for (i, j), ok in zip(P, solid):
+            w = of_word[j]
+            if ok and not in_extra[i] and self.said[w]:
+                self.last[w] = H[i][2]
+                if self.first[w] is None:
+                    self.first[w] = H[i][1]
+
+    def cut_row(self, w: int) -> int | None:
+        """A row between word w - 1 and word w, or None when the matches do not give one."""
+        if w <= 0:
+            return 0
+        if w >= len(self.said):
+            return self.rows
+        a, b = self.last[w - 1], self.first[w]
+        if a is None or b is None or b <= a or not (self.said[w - 1] and self.said[w]):
+            return None
+        return (a + b + 1) // 2
+
+    def uncovered(self) -> list[tuple[float, float]]:
+        """(start, end) in seconds of the speech the text does not cover."""
+        H = self.heard
+        return [(FRAME * H[a][1] + FIRST_FRAME, FRAME * H[b - 1][2] + FIRST_FRAME) for a, b in self.extra]
+
+
+Score = Callable[[int, int, Sequence[Sequence[str]]], float]
+
+
+def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, reach: int = 10, context: int = 12, keep_line: float = KEEP_LINE) -> None:
+    """Let the exact model place each never-said passage, or overrule it.
+
+    score(first row, end row, sounds per word): how well those words fit that stretch of audio.
+    The passage is slid up to `reach` words either way and left where the rest fits best. If
+    taking it out costs more than `keep_line` per sound even there, it was said after all.
+    """
+    said, nw = ev.said, len(ev.said)
+    for n, (s, e) in enumerate(ev.blocks):
+        before = ev.blocks[n - 1][1] if n else 0
+        after = ev.blocks[n + 1][0] if n + 1 < len(ev.blocks) else nw
+        lo, hi = max(0, s - context, before), min(nw, e + context, after)
+        while lo > 0 and ev.cut_row(lo) is None:
+            lo -= 1
+        while hi < nw and ev.cut_row(hi) is None:
+            hi += 1
+        if lo < before or hi > after:
+            continue
+        f0, f1 = ev.cut_row(lo), ev.cut_row(hi)
+        if f1 - f0 > MAX_ROWS:  # too little matched around it to give the model a bounded stretch
+            continue
+        fit = {}
+        for d in range(-min(reach, s - lo - 1), min(reach, hi - e - 1) + 1):
+            try:
+                fit[d] = score(f0, f1, list(word_sounds[lo : s + d]) + list(word_sounds[e + d : hi]))
+            except ValueError:
+                pass
+        if not fit:
+            continue
+        d = max(fit, key=fit.get)
+        try:
+            cost = (fit[d] - score(f0, f1, word_sounds[lo:hi])) / max(sum(len(w) for w in word_sounds[s + d : e + d]), 1)
+        except ValueError:
+            cost = None
+        said[s:e] = True
+        if cost is None or cost >= keep_line:
+            said[s + d : e + d] = False
+            ev.blocks[n] = (s + d, e + d)
+    for w in range(nw):
+        if not said[w]:
+            ev.first[w] = ev.last[w] = None
+
+
+def pieces(ev: Evidence, aim: float = 15.0, shortest: float = 8.0, longest: float = 24.0) -> list[tuple[int, int, list[int]]]:
+    """[(first row, end row, words)]: the words that were said, cut where the matches show a pause."""
+    words = [w for w in range(len(ev.said)) if ev.said[w]]
+    out, start, cur = [], 0, []
+    for x, w in enumerate(words):
+        cur.append(w)
+        if x + 1 == len(words):
+            break
+        nxt = words[x + 1]
+        if ev.last[w] is None or ev.first[nxt] is None or ev.first[nxt] <= ev.last[w]:
+            continue
+        cut = (ev.last[w] + ev.first[nxt] + 1) // 2
+        seconds, gap = (cut - start) * FRAME, ev.first[nxt] - ev.last[w]
+        if seconds >= longest or (seconds >= aim and gap >= 4) or (seconds >= shortest and gap >= 10):
+            out.append((start, cut, cur))
+            start, cur = cut, []
+    if cur:
+        out.append((start, max(ev.rows, start + 1), cur))
+    return [q for p in out for q in _halve(ev, *p)]
+
+
+def _halve(ev: Evidence, f0: int, f1: int, words: list[int]) -> list[tuple[int, int, list[int]]]:
+    """A piece too long for one search, cut near its middle at the longest pause the quick read shows.
+
+    Only happens where nothing matched for a minute, so there is nothing better to go by than
+    sharing the time out by the number of words.
+    """
+    if f1 - f0 <= MAX_ROWS or len(words) < 2:
+        return [(f0, f1, words)]
+    half = len(words) // 2
+    aim = f0 + (f1 - f0) * half // len(words)
+    H, best = ev.heard, (0, aim)
+    for a, b in zip(H, H[1:]):
+        if abs((a[2] + b[1]) // 2 - aim) <= 250 and b[1] - a[2] > best[0]:  # within 5 s of the aim
+            best = (b[1] - a[2], (a[2] + b[1] + 1) // 2)
+    cut = min(max(best[1], f0 + 1), f1 - 1)
+    return _halve(ev, f0, cut, words[:half]) + _halve(ev, cut, f1, words[half:])

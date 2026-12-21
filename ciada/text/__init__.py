@@ -20,6 +20,7 @@ from .greek import read_greek
 from .japanese import read_kana
 from .korean import read_hangul
 from .mandarin import read_pinyin
+from .reader import LANGUAGES, sounds_for
 from .russian import read_russian
 from .spanish import read_spanish
 from .tamil import read_tamil
@@ -27,6 +28,8 @@ from .thai import read_thai
 from .vietnamese import read_vietnamese
 
 __all__ = [
+    "LANGUAGES",
+    "sounds_for",
     "read_arabic_script",
     "read_jyutping",
     "read_pinyin",

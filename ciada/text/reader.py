@@ -1,0 +1,180 @@
+"""One call for every language: written words in, sounds out.
+
+`sounds_for` picks the reader for the language. A word no reader can handle comes back as None,
+ready for `choose.fill_unreadable`. Mandarin and Cantonese are written in characters, so their
+readings come from an optional package first (pypinyin, pycantonese) and the reader does the rest.
+Japanese with kanji is turned into kana by pyopenjtalk, also optional, and then read as kana.
+"""
+
+from __future__ import annotations
+
+import unicodedata
+from typing import Callable, Sequence
+
+from .arabic import read_arabic_script
+from .cantonese import read_jyutping
+from .french import read_french
+from .greek import read_greek
+from .japanese import read_kana
+from .korean import read_hangul
+from .mandarin import read_pinyin
+from .russian import read_russian
+from .spanish import read_spanish
+from .tamil import read_tamil
+from .thai import read_thai
+from .vietnamese import read_vietnamese
+
+Sounds = list[str] | None
+
+
+def _each(read: Callable[[str], Sounds]) -> Callable[[Sequence[str]], list[Sounds]]:
+    return lambda words: [read(w) for w in words]
+
+
+def _vietnamese(words: Sequence[str]) -> list[Sounds]:
+    out: list[Sounds] = []
+    for word in words:  # a "word" may be several written syllables
+        sounds: Sounds = []
+        for syllable in word.split():
+            part = read_vietnamese(syllable)
+            if part is None:
+                sounds = None
+                break
+            sounds += part
+        out.append(sounds or None)
+    return out
+
+
+def _per_character(words: Sequence[str], syllables: Sequence[str | None], read: Callable[[str], Sounds]) -> list[Sounds]:
+    """Share one reading per character out over the words."""
+    out: list[Sounds] = []
+    i = 0
+    for word in words:
+        sounds: Sounds = []
+        for syllable in syllables[i : i + len(word)]:
+            part = read(syllable) if syllable else None
+            if part is None:
+                sounds = None
+                break
+            sounds += part
+        i += len(word)
+        out.append(sounds or None)
+    return out
+
+
+def _mandarin(words: Sequence[str]) -> list[Sounds]:
+    try:
+        from pypinyin import Style, lazy_pinyin
+    except ImportError as e:  # pragma: no cover
+        raise ImportError("Mandarin in characters needs pypinyin: pip install ciada[zh]") from e
+    text = "".join(words)
+    # the whole sentence at once, so characters with two readings are read in context
+    syllables = lazy_pinyin(text, style=Style.TONE3, neutral_tone_with_five=True, errors=lambda run: [None] * len(run))
+    if len(syllables) != len(text):
+        return [None] * len(words)
+    return _per_character(words, syllables, read_pinyin)
+
+
+def _cantonese(words: Sequence[str]) -> list[Sounds]:
+    try:
+        import pycantonese
+    except ImportError as e:  # pragma: no cover
+        raise ImportError("Cantonese in characters needs pycantonese: pip install ciada[yue]") from e
+    text = "".join(words)
+    syllables: list[str | None] = []
+    for chunk, jyutping in pycantonese.characters_to_jyutping(text):
+        parts = _split_jyutping(jyutping) if jyutping else []
+        syllables += parts if len(parts) == len(chunk) else [None] * len(chunk)
+    if len(syllables) != len(text):
+        return [None] * len(words)
+    return _per_character(words, syllables, read_jyutping)
+
+
+def _is_kana(word: str) -> bool:
+    return all(0x3040 <= ord(c) <= 0x30FF or c in "ー・" for c in word)
+
+
+def japanese_morphemes(text: str) -> list[tuple[str, str]]:
+    """A Japanese sentence as (written form, reading in katakana) per word, punctuation dropped.
+
+    Kanji have several readings and the right one depends on the sentence, so this needs a
+    dictionary: Open JTalk, through the optional package pyopenjtalk.
+    """
+    try:
+        import pyopenjtalk
+    except ImportError as e:  # pragma: no cover
+        raise ImportError("Japanese written with kanji needs pyopenjtalk: pip install ciada[ja]") from e
+    out = []
+    for m in pyopenjtalk.run_frontend(text):
+        reading = m["pron"].replace("’", "")
+        if m["pos"] != "記号" and reading and _is_kana(reading):
+            out.append((m["string"], reading))
+    return out
+
+
+def _japanese(words: Sequence[str]) -> list[Sounds]:
+    if all(_is_kana(w) for w in words):
+        return [read_kana(w) for w in words]
+    # read the sentence whole, then hand each reading to the word its first character falls in
+    same = lambda t: unicodedata.normalize("NFKC", t)  # Open JTalk hands digits and Latin letters back full width
+    words = [same(w) for w in words]
+    start, at = [], 0
+    for w in words:
+        start.append(at)
+        at += len(w)
+    text = "".join(words)
+    kana = [""] * len(words)
+    k = pos = 0
+    for written, reading in japanese_morphemes(text):
+        found = text.find(same(written), pos)
+        if found < 0:  # rewritten on the way (digits come back as number words): it belongs where we are
+            found = pos
+        else:
+            pos = found + len(same(written))
+        while k + 1 < len(words) and start[k + 1] <= found:
+            k += 1
+        kana[k] += reading
+    return [read_kana(x) if x else None for x in kana]
+
+
+def _split_jyutping(run: str) -> list[str]:
+    """"jyun4loi4" -> ["jyun4", "loi4"]: each syllable ends in its tone number."""
+    out, cur = [], ""
+    for ch in run.replace(" ", ""):
+        cur += ch
+        if ch.isdigit():
+            out.append(cur)
+            cur = ""
+    return out + ([cur] if cur else [])
+
+
+_READERS: dict[str, Callable[[Sequence[str]], list[Sounds]]] = {
+    "ar": _each(lambda w: read_arabic_script(w, "ar")),
+    "ur": _each(lambda w: read_arabic_script(w, "ur")),
+    "el": _each(read_greek),
+    "es": _each(read_spanish),
+    "fr": _each(read_french),
+    "ja": _japanese,
+    "ko": _each(read_hangul),
+    "ru": _each(read_russian),
+    "ta": _each(read_tamil),
+    "th": _each(read_thai),
+    "vi": _vietnamese,
+    "zh": _mandarin,
+    "yue": _cantonese,
+}
+
+LANGUAGES = tuple(sorted(_READERS))
+
+
+def sounds_for(words: Sequence[str], lang: str) -> list[Sounds]:
+    """The sounds of each word of a sentence, or None for a word the language's reader cannot read.
+
+    lang: a code from `LANGUAGES` ("zh-CN" and the like are read as "zh"). Japanese in kana is
+    read directly; with kanji it goes through pyopenjtalk first. Arabic and Urdu come back without their unwritten short vowels: pass the result
+    through `choose.insert_vowels`.
+    """
+    code = lang if lang in _READERS else lang.split("-")[0].lower()
+    if code not in _READERS:
+        raise ValueError(f"no reader for {lang!r}; have {', '.join(LANGUAGES)}")
+    return _READERS[code]([str(w).strip() for w in words])

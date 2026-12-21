@@ -130,20 +130,38 @@ def _between(left: Sequence[int], right: Sequence[int], heard: Sequence[int]) ->
     return best[1], best[2]
 
 
+def _share(sounds: list[str], weights: Sequence[float], placeholder: str) -> list[list[str]]:
+    """Cut a run of sounds into one piece per token, sized by weight; every piece gets at least one sound."""
+    n = len(weights)
+    if len(sounds) < n:
+        return [[s] for s in sounds] + [[placeholder] for _ in range(n - len(sounds))]
+    total = float(sum(weights)) or float(n)
+    cuts, done = [0], 0.0
+    for k, w in enumerate(weights[:-1]):
+        done += (w if sum(weights) else 1.0) / total
+        cut = round(done * len(sounds))
+        cuts.append(min(max(cut, cuts[-1] + 1), len(sounds) - (n - 1 - k)))
+    cuts.append(len(sounds))
+    return [sounds[a:b] for a, b in zip(cuts, cuts[1:])]
+
+
 def fill_unreadable(
     words: Sequence[Sequence[str] | None],
     log_probs: np.ndarray,
     units: Units,
     symbol: Callable[[int], str | None],
     *,
+    weights: Sequence[float] | None = None,
     placeholder: str = "ə",
 ) -> list[list[str]]:
     """Give sounds to tokens the text side could not read.
 
     words: sounds per word, with None where no reader handled the token (digits, symbols,
     a word in another script). Each run of None tokens is filled from what the model heard
-    between the readable words on either side; the run's first token takes those sounds and
-    any further token in the run takes `placeholder`, so every token still gets a timing.
+    between the readable words on either side. A run of several tokens shares those sounds
+    out by `weights` (one number per word, for example its written length; equal shares when
+    not given), so every token gets a timing. The outer edges of a run are far more reliable
+    than the edges between its tokens.
     symbol: column number to IPA string, or None for columns with no single sound.
     """
     heard = heard_units(log_probs)
@@ -161,8 +179,7 @@ def fill_unreadable(
         right = ids([s for w in words[j:] if w is not None for s in w])
         a, b = _between(left, right, heard)
         sounds = [s for s in (symbol(u) for u in heard[a:b]) if s]
-        out[i] = sounds or [placeholder]
-        for k in range(i + 1, j):
-            out[k] = [placeholder]
+        run = [float(weights[k]) for k in range(i, j)] if weights is not None else [1.0] * (j - i)
+        out[i:j] = _share(sounds, run, placeholder)
         i = j
     return out  # type: ignore[return-value]

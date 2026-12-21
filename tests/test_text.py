@@ -1,6 +1,10 @@
 import numpy as np
 
+import pytest
+
 from ciada.text import (
+    LANGUAGES,
+    sounds_for,
     ctc_log_prob,
     fill_unreadable,
     heard_units,
@@ -97,7 +101,9 @@ def test_fill_unreadable_at_the_edges_and_in_runs():
     lp = frames(["s", "i", "b", "a", "t"])
     assert fill_unreadable([None, ["b", "a", "t"]], lp, units, symbol)[0] == ["s", "i"]
     out = fill_unreadable([["s", "i"], None, None], lp, units, symbol)
-    assert out[1] == ["b", "a", "t"] and out[2] == ["ə"]
+    assert out[1] + out[2] == ["b", "a", "t"] and out[1] and out[2]  # a run shares what was heard
+    out = fill_unreadable([["s", "i"], None, None], lp, units, symbol, weights=[2, 1, 2])
+    assert out[1] == ["b"] and out[2] == ["a", "t"]
 
 
 def test_fill_unreadable_silent_token_still_gets_a_sound():
@@ -300,3 +306,47 @@ def test_russian_stress():
 def test_spanish_russian_reject_other_text():
     assert read_spanish("привет") is None
     assert read_russian("hola") is None
+
+
+def test_sounds_for_picks_the_reader():
+    assert sounds_for(["une", "maison"], "fr") == [["y", "n"], ["m", "ɛ", "z", "ɔ̃"]]
+    assert sounds_for(["người"], "vi") == [["ŋ", "ɯ", "ə", "j"]]
+    assert sounds_for(["đi học"], "vi") == [["d", "i", "h", "ɔ", "k͡p"]]
+    assert len(LANGUAGES) == 13
+
+
+def test_sounds_for_marks_what_it_cannot_read():
+    assert sounds_for(["une", "2024"], "fr") == [["y", "n"], None]
+    with pytest.raises(ValueError):
+        sounds_for(["hallo"], "de")
+
+
+def test_sounds_for_japanese_with_kanji():
+    assert sounds_for(["キョー", "ワ"], "ja") == [["k", "j", "o"], ["w", "a"]]  # kana alone needs no dictionary
+    pytest.importorskip("pyopenjtalk")
+    whole = sounds_for(["きのう教室に", "ハンカチを忘れました。"], "ja")
+    cut = sounds_for(["きのう", "教室", "に", "ハンカチ", "を", "忘れ", "まし", "た"], "ja")
+    assert cut[1] == ["k", "j", "o", "ʃ", "i", "ts", "u"] and cut[4] == ["o"]
+    assert [s for w in whole for s in w] == [s for w in cut for s in w]  # the reading does not depend on how the words were cut
+    assert sounds_for(["2024", "年"], "ja")[0]  # digits are read too
+
+
+def test_sounds_for_mandarin_characters():
+    pytest.importorskip("pypinyin")
+    assert sounds_for(["你好", "世界"], "zh-CN") == [["n", "i", "x", "ɑʊ"], ["ʂ", "ɨ", "tɕ", "j", "ɛ"]]
+    assert sounds_for(["你好", "abc"], "zh") [1] is None
+
+
+def test_sounds_for_cantonese_characters():
+    pytest.importorskip("pycantonese")
+    assert sounds_for(["我", "知道"], "yue")[0] == ["ŋ", "ɔ"]
+
+
+def test_share_cuts_a_run_by_weight():
+    from ciada.text.choose import _share
+
+    assert _share(list("abcdef"), [1, 1], "ə") == [list("abc"), list("def")]
+    assert _share(list("abcdef"), [2, 1], "ə") == [list("abcd"), list("ef")]
+    assert _share(list("ab"), [5, 1, 1], "ə") == [["a"], ["b"], ["ə"]]
+    assert _share(list("abc"), [9, 1, 1], "ə") == [["a"], ["b"], ["c"]]
+    assert _share([], [1], "ə") == [["ə"]]
