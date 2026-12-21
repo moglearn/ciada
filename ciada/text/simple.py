@@ -249,6 +249,38 @@ def _indic_read(word: str, code: str) -> list[str] | None:
     return merged or None
 
 
+# ---- Lao: spelled as said, but five vowels are written before the consonant they follow ---------
+
+_LAO_BEFORE = "ເແໂໃໄ"
+_LAO_SONORANT = "ງຍນມລວ"
+_LAO_SIGNS = "ະັາຳິີຶືຸູົໍຽ"
+_TABLES["lo"] = (_LAO_SIGNS + _LAO_BEFORE, (
+    "ກ=k ຂ=kʰ ຄ=kʰ ງ=ŋ ຈ=tɕ ສ=s ຊ=s ຍ=ɲ ຍ/$=j ດ=d ຕ=t ຖ=tʰ ທ=tʰ ນ=n ບ=b ປ=p ຜ=pʰ ຝ=f ພ=pʰ ຟ=f ມ=m ຢ=j ຣ=r ລ=l ວ=w ຫ=h ຮ=h ໜ=n ໝ=m "
+    "ຫງ=ŋ ຫຍ=ɲ ຫນ=n ຫມ=m ຫລ=l ຫຼ=l ຫວ=w ຼ=l ອ/V= ອ=ɔ "
+    "ເົາ=a.w ເຍ=i.ə ເັຍ=i.ə ເືອ=ɯ.ə ເຶອ=ɯ.ə ເີ=ɤ ເິ=ɤ ເາະ=ɔ ເັ=e ເະ=e ເ=e ແັ=ɛ ແະ=ɛ ແ=ɛ ໂະ=o ໂ=o ໃ=a.j ໄ=a.j "
+    "ົວະ=u.ə ົວ=u.ə ັວ=u.ə ົ=o ັ=a ະ=a າ=a ຳ=a.m ິ=i ີ=i ຶ=ɯ ື=ɯ ຸ=u ູ=u ໍ=ɔ ຽ=i.ə",
+))  # fmt: skip
+
+
+def _lao_read(word: str) -> list[str] | None:
+    w = [c for c in unicodedata.normalize("NFC", word.strip()).replace("ເເ", "ແ") if c not in "່້໊໋໌ໆ"]
+    out: list[str] = []
+    i = 0
+    while i < len(w):
+        if w[i] in _LAO_BEFORE and i + 1 < len(w) and ("ກ" <= w[i + 1] <= "ຮ" or w[i + 1] in "ໜໝ"):
+            k = i + 2  # the consonant the vowel belongs to, with ຫ before a sonorant and a following ຼ
+            if w[i + 1] == "ຫ" and k < len(w) and w[k] in _LAO_SONORANT + "ຼ":
+                k += 1
+            if k < len(w) and w[k] == "ຼ":
+                k += 1
+            out += w[i + 1 : k] + [w[i]]
+            i = k
+        else:
+            out.append(w[i])
+            i += 1
+    return _table_read("".join(out), "lo")
+
+
 # ---- Ethiopic: every character is a consonant row and a vowel column ---------------------------
 
 _ETHIOPIC_ROWS = ["h", "l", "h", "m", "s", "r", "s", "ʃ", "k", "k.w", "k", "k.w", "b", "v", "t", "tʃ", "h", "h.w", "n", "ɲ", "", "k", "k.w", "h", "h.w", "w", "", "z", "ʒ", "j", "d", "ɖ",
@@ -299,6 +331,8 @@ def read_any(word: str) -> list[str] | None:
 
 def read(word: str, language: str) -> list[str] | None:
     """Sounds of one written word, or None when it holds letters the language's table does not know."""
+    if language == "lo":
+        return _lao_read(word)
     if language in _TABLES:
         return _table_read(word, language)
     if language in _INDIC_BASE:

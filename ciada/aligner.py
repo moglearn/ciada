@@ -176,6 +176,15 @@ def _vowels_by_ear(language: str, words: Sequence[str]) -> bool:
     return bool(letters_) and abjad > len(letters_) / 2
 
 
+def _foreign_name(word: str) -> list[str] | None:
+    """A word in Latin letters inside text of another script, most often a name: its letters at their commonest values.
+    Short all-consonant runs are left alone: they are usually spelled out letter by letter, which the audio fills in better."""
+    w = str(word).lower()
+    if len(w) >= 3 and w.isascii() and w.isalpha() and any(c in "aeiouy" for c in w):
+        return simple.read_any(w)
+    return None
+
+
 def spell(words: Sequence[str], language: str) -> list:
     """The sounds of each word from its spelling alone; None for a word the language's reader cannot read.
 
@@ -187,7 +196,7 @@ def spell(words: Sequence[str], language: str) -> list:
     if code in RULE_LANGUAGES:
         return sounds_for(words, language)
     if code in simple.LANGUAGES:
-        return [simple.read(w, code) for w in words]
+        return [simple.read(w, code) or _foreign_name(w) for w in words]
     if code in letters.LANGUAGES():
         return letters.default().read(words, code)
     if code.isalpha() and 2 <= len(code) <= 3:  # a language without a reader of its own

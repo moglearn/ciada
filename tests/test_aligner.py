@@ -389,6 +389,8 @@ def test_table_readers_read_what_their_spelling_says():
     assert simple.read("নাগরিক", "bn") == ["n", "a", "g", "ɔ", "r", "i", "k"]  # Bengali keeps the vowel inside the word; Hindi drops it
     assert simple.read("लड़का", "hi") == ["l", "ə", "ɽ", "k", "aː"]
     assert simple.read("দ্বিতীয়", "bn")[-1] == "j"  # the dotted ya is j, whichever way it is encoded
+    assert simple.read("ປະເທດລາວ", "lo") == ["p", "a", "tʰ", "e", "d", "l", "a", "w"]  # the vowel written before its consonant is read after it
+    assert ciada.aligner.spell(["ປະເທດ", "Haiti", "ii"], "lo")[1:] == [["h", "a", "i", "t", "i"], None]  # a Latin name is read, a spelled-out run is left to the audio
     assert simple.read("中文", "de") is None  # letters of another script: not this reader's word
     assert len(simple.LANGUAGES) == len(set(simple.LANGUAGES)) >= 70
 
