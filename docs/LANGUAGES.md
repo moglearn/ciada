@@ -1,0 +1,31 @@
+# Languages
+
+How Ciada turns text into sounds depends on the language. This page says which way each language is read and how far that reading has been checked. The listening side is one model for every language.
+
+## Readers written by hand and checked against hand-placed word edges (13)
+
+Arabic (`ar`), Cantonese (`yue`), French (`fr`), Greek (`el`), Japanese (`ja`), Korean (`ko`), Mandarin (`zh`), Russian (`ru`), Spanish (`es`), Tamil (`ta`), Thai (`th`), Urdu (`ur`), Vietnamese (`vi`).
+
+Each was tuned on recordings whose word edges were placed by a person, and measured on recordings kept aside. Arabic and Urdu leave short vowels unwritten, so the reader offers the possible vowels and the audio picks.
+
+## English
+
+English (`en`) is read by a small network that learned from recordings and their text. It was measured on hand-placed word edges like the thirteen above.
+
+## Table readers (79)
+
+Afrikaans (`af`), Amharic (`am`), Armenian (`hy`), Assamese (`as`), Asturian (`ast`), Azerbaijani (`az`), Belarusian (`be`), Bengali (`bn`), Bosnian (`bs`), Bulgarian (`bg`), Catalan (`ca`), Cebuano (`ceb`), Chichewa (`ny`), Croatian (`hr`), Czech (`cs`), Dutch (`nl`), Estonian (`et`), Filipino (`fil`), Finnish (`fi`), Fula (`ff`), Galician (`gl`), Ganda (`lg`), Georgian (`ka`), German (`de`), Gujarati (`gu`), Hausa (`ha`), Hindi (`hi`), Hungarian (`hu`), Icelandic (`is`), Igbo (`ig`), Indonesian (`id`), Italian (`it`), Javanese (`jv`), Kabuverdianu (`kea`), Kamba (`kam`), Kannada (`kn`), Kazakh (`kk`), Kyrgyz (`ky`), Latvian (`lv`), Lingala (`ln`), Lithuanian (`lt`), Luo (`luo`), Luxembourgish (`lb`), Macedonian (`mk`), Malay (`ms`), Malayalam (`ml`), Maltese (`mt`), Maori (`mi`), Marathi (`mr`), Mongolian (`mn`), Nepali (`ne`), Northern Sotho (`nso`), Norwegian Bokmål (`nb`), Occitan (`oc`), Odia (`or`), Oromo (`om`), Polish (`pl`), Portuguese (`pt`), Punjabi (`pa`), Romanian (`ro`), Serbian (`sr`), Shona (`sn`), Slovak (`sk`), Slovenian (`sl`), Somali (`so`), Sorani Kurdish (`ckb`), Swahili (`sw`), Swedish (`sv`), Tajik (`tg`), Telugu (`te`), Turkish (`tr`), Ukrainian (`uk`), Umbundu (`umb`), Uzbek (`uz`), Welsh (`cy`), Wolof (`wo`), Xhosa (`xh`), Yoruba (`yo`), Zulu (`zu`).
+
+One table of letter-to-sound entries per language, written from the language's spelling rules. Three were measured on hand-placed word edges after they were written: Brazilian Portuguese, Swedish and German, where the table put 77.0 %, 84.5 % and 86.2 % of word edges within 25 ms, a little ahead of the Epitran rules for the same languages. The others have only been checked for faults against what the speech model hears in read sentences. That check found and fixed two in Bengali and Assamese. It is not a measurement of accuracy.
+
+The tables are broad: one sound per letter group, no stress, no vowel reduction. Welsh and Norwegian score poorly on the fault check with every reader we tried, so treat those two with more caution.
+
+## Any other language
+
+Pass its two- or three-letter code. The text is turned into Latin letters if it is in another script (this needs `pip install ciada[any]`), and each letter is read at its commonest value across the world's spellings. Text in Arabic or Hebrew script gets its unwritten vowels picked by the audio.
+
+Measured on field recordings of 28 languages nobody wrote a reader for, with word times corrected by hand (DoReCo): 83.5 % of word edges within 25 ms, against 84.4 % with the linguists' own phonetic transcription of the same recordings.
+
+It does badly where spelling is far from sound. Pretending not to know the language, it scores 76.5 % on French where the French reader scores 98.1 %, and 65.0 % on Arabic where the Arabic reader scores 76.2 %. Of the 102 languages in the FLEURS set, nine are still read this way: Burmese, Danish, Hebrew, Irish, Khmer, Lao, Pashto, Persian and Sindhi. Danish and Irish have deep spelling, and Burmese, Khmer and Lao have scripts this reader handles roughly, so expect less there.
+
+If you have the sounds of each word, from a dictionary or your own reader, pass them as `sounds=` and none of the above applies.

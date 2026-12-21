@@ -94,6 +94,16 @@ _TABLES.update({
     "mn": ("аеиоөуүыэюя", (_CYRILLIC, "ө=ɵ ү=u у=ʊ ж=dʒ з=dz х=x е=j.e")),
 })
 _TABLES["bs"] = _TABLES["hr"]
+_TABLES.update({
+    "is": ("aáeéiíoóuúyýæö", (_LATIN, "þ=θ ð=ð æ=a.i á=a.u é=j.ɛ í=i ý=i y=ɪ i=ɪ ó=o.u ú=u u=ʏ ö=œ au=œ.i ei=e.i ey=e.i e=ɛ o=ɔ hv=k.v hj=ç hl=l hr=r hn=n ll=t.l fn=p.n fl=p.l pp=h.p tt=h.t kk=h.k ng=ŋ.k nk=ŋ.k x=k.s z=s w=v")),
+    "lb": ("aeiouyäëéöü", (_LATIN, "sch=ʃ ch=x ck=k ^sp=ʃ.p ^st=ʃ.t ë=ə é=e ä=ɛ ö=ø ü=y z=ts tz=ts v=f w=v s/V=z ss=s éi=ɜ.ɪ äi=ɛ.ɪ ei=a.ɪ ai=a.ɪ ou=ə.ʊ au=a.ʊ ie=i.ə ue=u.ə ee=eː aa=aː oo=oː ng=ŋ nk=ŋ.k qu=k.v "
+                           "b/$=p d/$=t g/$=k e/$=ə er/$=ɐ en/$=ə.n y=i")),
+    "oc": ("aàáeèéiíïoòóuúü", (_LATIN, "lh=ʎ nh=ɲ ch=tʃ tg=dʒ tj=dʒ j=dʒ g/eiéèí=dʒ gu/eiéèí=g qu=k ç=s c/eiéèí=s ss=s v=b au=a.w eu=e.w òu=ɔ.w iu=i.w o=u ó=u ò=ɔ è=ɛ u=y a/$=ɔ as/$=ɔ.s h= x=t.s y=i")),
+    "kea": ("aáàâãeéêiíoóôõuú", (_LATIN, "tx=tʃ dj=dʒ x=ʃ j=ʒ nh=ɲ lh=ʎ ñ=ŋ ch=ʃ ç=s c/eiéêí=s qu/eiéêí=k gu/eiéêí=g ss=s h= y=i")),
+    "kam": ("aeiouĩũ", (_LATIN, _BANTU, "ĩ=e ũ=o th=ð ky=tʃ")),
+    "nso": ("aeiouêô", (_LATIN, "tšh=tʃ tš=tʃ tsh=t.s tlh=t.ɬ tl=t.ɬ hl=ɬ kg=k.x ng=ŋ ny=ɲ š=ʃ ê=ɛ ô=ɔ j=dʒ y=j th=t ph=p kh=k g=x")),
+    "umb": ("aeiou", (_LATIN, "ch=tʃ c=tʃ ny=ɲ nh=ɲ ñ=ŋ ng=ŋ.g j=dʒ y=j x=ʃ")),
+})  # fmt: skip
 # any other language: the commonest values of Latin letters across the world's spellings
 _TABLES["*"] = ("aeiouɛɔəɨʉɪʊæøœɑ", (_LATIN, "ch=tʃ sh=ʃ zh=ʒ ng=ŋ ny=ɲ kh=x gh=ɣ th=t ph=p dh=d bh=b c=k j=dʒ y=j q=k '=ʔ ’=ʔ ʼ=ʔ ꞌ=ʔ š=ʃ ž=ʒ č=tʃ ǯ=dʒ ǰ=dʒ ñ=ɲ ʤ=dʒ ʧ=tʃ ʦ=ts ʣ=dz ɡ=g"))
 
