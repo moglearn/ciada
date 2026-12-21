@@ -3,7 +3,7 @@
 Three pieces, each usable on its own:
 
 - script readers (`arabic`, `cantonese`, `french`, `greek`, `japanese`, `korean`, `mandarin`,
-  `tamil`, `thai`, `vietnamese`): letters, romanization or kana to sounds, by table and rule;
+  `russian`, `spanish`, `tamil`, `thai`, `vietnamese`): letters, romanization or kana to sounds, by table and rule;
 - `choose.insert_vowels`: where a script leaves vowels out, the recording picks them;
 - `choose.fill_unreadable`: a token no reader handles (digits, symbols, another script) takes
   the sounds heard between its readable neighbours.
@@ -20,6 +20,8 @@ from .greek import read_greek
 from .japanese import read_kana
 from .korean import read_hangul
 from .mandarin import read_pinyin
+from .russian import read_russian
+from .spanish import read_spanish
 from .tamil import read_tamil
 from .thai import read_thai
 from .vietnamese import read_vietnamese
@@ -35,6 +37,8 @@ __all__ = [
     "read_french",
     "read_greek",
     "read_tamil",
+    "read_russian",
+    "read_spanish",
     "ctc_log_prob",
     "heard_units",
     "insert_vowels",

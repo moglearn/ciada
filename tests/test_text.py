@@ -12,6 +12,8 @@ from ciada.text import (
     read_jyutping,
     read_kana,
     read_pinyin,
+    read_russian,
+    read_spanish,
     read_tamil,
     read_thai,
     read_vietnamese,
@@ -269,3 +271,32 @@ def test_greek_tamil_reject_other_text():
     assert read_tamil("abc") is None
     assert read_greek("") is None
     assert read_tamil("") is None
+
+
+def test_spanish():
+    assert read_spanish("tiempo") == ["t", "j", "e", "m", "p", "o"]
+    assert read_spanish("jugabilidad") == ["x", "u", "ɣ", "a", "β", "i", "l", "i", "ð", "a", "ð"]
+    assert read_spanish("llorando") == ["ʎ", "o", "ɾ", "a", "n", "d", "o"]
+    assert read_spanish("rojos") == ["r", "o", "x", "o", "s"]
+    assert read_spanish("mismo") == ["m", "i", "z", "m", "o"]
+    assert read_spanish("creían") == ["k", "ɾ", "e", "i", "a", "n"]  # accented i stays a vowel
+    assert read_spanish("coche") == ["k", "o", "t", "ʃ", "e"]
+
+
+def test_russian_consonants():
+    assert read_russian("без") == ["bʲ", "e", "s"]  # voiceless at the end of a word
+    assert read_russian("также")[:3] == ["t", "ə", "ɡ"]  # k voiced before the next consonant
+    assert read_russian("что") == ["ʂ", "t", "o"]
+    assert read_russian("его") == ["j", "ɪ", "v", "ə"]
+    assert read_russian("в") == ["v"]
+
+
+def test_russian_stress():
+    assert read_russian("ёлка") == ["j", "o", "ɫ", "k", "ə"]
+    assert read_russian("молоко", stress=2) == ["m", "ə", "ɫ", "ɐ", "k", "o"]
+    assert read_russian("молоко", reduce=False) == ["m", "o", "ɫ", "o", "k", "o"]
+
+
+def test_spanish_russian_reject_other_text():
+    assert read_spanish("привет") is None
+    assert read_russian("hola") is None
