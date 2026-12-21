@@ -1,0 +1,271 @@
+import numpy as np
+
+from ciada.text import (
+    ctc_log_prob,
+    fill_unreadable,
+    heard_units,
+    insert_vowels,
+    read_arabic_script,
+    read_french,
+    read_greek,
+    read_hangul,
+    read_jyutping,
+    read_kana,
+    read_pinyin,
+    read_tamil,
+    read_thai,
+    read_vietnamese,
+)
+
+# a toy model: column 0 is blank, then one column per sound
+SOUNDS = ["b", "t", "k", "l", "m", "a", "i", "u", "s"]
+ID = {s: i + 1 for i, s in enumerate(SOUNDS)}
+units = lambda s: [ID[s]]
+symbol = lambda u: SOUNDS[u - 1] if 1 <= u <= len(SOUNDS) else None
+
+
+def frames(sounds, each=3, gap=1):
+    """Log probabilities for a recording that says `sounds`, `each` frames per sound."""
+    rows = []
+    for s in sounds:
+        rows += [ID[s]] * each + [0] * gap
+    lp = np.full((len(rows), len(SOUNDS) + 1), np.log(0.01))
+    lp[np.arange(len(rows)), rows] = np.log(0.9)
+    return lp
+
+
+def test_arabic_reads_the_consonants():
+    assert read_arabic_script("كتب") == ["k", "t", "b"]
+    assert read_arabic_script("بعد") == ["b", "ʕ", "d"]
+    assert read_arabic_script("تكلّم") == ["t", "k", "l", "l", "m"]  # doubling mark
+    assert read_arabic_script("كَتَبَ") == ["k", "a", "t", "a", "b", "a"]  # written vowels are used
+
+
+def test_arabic_long_vowels_and_glides():
+    assert read_arabic_script("نور") == ["n", "u", "r"]
+    assert read_arabic_script("يوم") == ["j", "u", "m"]
+    assert read_arabic_script("ولد") == ["w", "l", "d"]
+
+
+def test_urdu_letters():
+    assert read_arabic_script("پانی", "ur") == ["p", "a", "n", "i"]
+    assert read_arabic_script("حصہ", "ur")[-1] == "a"  # a final h-letter is a vowel
+
+
+def test_arabic_unknown_character():
+    assert read_arabic_script("abc") is None
+    assert read_arabic_script("١٢٣") is None
+
+
+def test_jyutping():
+    assert read_jyutping("gwong2") == ["ɡ", "w", "ɔ", "ŋ"]
+    assert read_jyutping("m4") == ["m̩"]
+    assert read_jyutping("ngo5") == ["ŋ", "ɔ"]
+    assert read_jyutping("hei2") == ["h", "e", "i"]
+    assert read_jyutping("xyz") is None
+
+
+def test_ctc_prefers_what_was_said():
+    lp = frames(["k", "a", "t"])
+    said = ctc_log_prob(lp, [ID["k"], ID["a"], ID["t"]])
+    assert said > ctc_log_prob(lp, [ID["k"], ID["t"]])
+    assert said > ctc_log_prob(lp, [ID["k"], ID["i"], ID["t"]])
+    assert heard_units(lp) == [ID["k"], ID["a"], ID["t"]]
+
+
+def test_insert_vowels_takes_them_from_the_recording():
+    lp = frames(["k", "a", "t", "a", "b"])
+    span = [(0.0, len(lp) * 0.02 + 0.035)]
+    assert insert_vowels([["k", "t", "b"]], span, lp, units) == [["k", "a", "t", "a", "b"]]
+
+
+def test_insert_vowels_adds_nothing_when_none_was_said():
+    lp = frames(["k", "t", "b"])
+    span = [(0.0, len(lp) * 0.02 + 0.035)]
+    assert insert_vowels([["k", "t", "b"]], span, lp, units) == [["k", "t", "b"]]
+
+
+def test_fill_unreadable_token():
+    lp = frames(["b", "a", "t", "s", "i", "k", "m", "a", "l"])
+    words = [["b", "a", "t"], None, ["m", "a", "l"]]
+    assert fill_unreadable(words, lp, units, symbol) == [["b", "a", "t"], ["s", "i", "k"], ["m", "a", "l"]]
+
+
+def test_fill_unreadable_at_the_edges_and_in_runs():
+    lp = frames(["s", "i", "b", "a", "t"])
+    assert fill_unreadable([None, ["b", "a", "t"]], lp, units, symbol)[0] == ["s", "i"]
+    out = fill_unreadable([["s", "i"], None, None], lp, units, symbol)
+    assert out[1] == ["b", "a", "t"] and out[2] == ["ə"]
+
+
+def test_fill_unreadable_silent_token_still_gets_a_sound():
+    lp = frames(["b", "a", "t"])
+    assert fill_unreadable([["b", "a", "t"], None], lp, units, symbol)[1] == ["ə"]
+
+
+def test_pinyin():
+    assert read_pinyin("zhong1") == ["ʈʂ", "ʊ", "ŋ"]
+    assert read_pinyin("zhōng") == ["ʈʂ", "ʊ", "ŋ"]  # tone marks
+    assert read_pinyin("shi4") == ["ʂ", "ɨ"]
+    assert read_pinyin("si1") == ["s", "ɯ"]
+    assert read_pinyin("xu1") == ["ɕ", "y"]  # u after j, q, x is ü
+    assert read_pinyin("lü4") == read_pinyin("lv4") == read_pinyin("lǜ") == ["l", "y"]
+    assert read_pinyin("yuan2") == ["ɥ", "œ", "n"]
+    assert read_pinyin("gui4") == ["k", "w", "eɪ"]
+    assert read_pinyin("bo1") == ["p", "w", "ɔ"]
+    assert read_pinyin("huar1") == ["x", "w", "a", "ɻ"]
+    assert read_pinyin("er2") == ["ɑɻ"]
+
+
+def test_pinyin_rejects_other_text():
+    assert read_pinyin("hello") is None
+    assert read_pinyin("123") is None
+    assert read_pinyin("") is None
+
+
+def test_kana():
+    assert read_kana("しんぶん") == ["ʃ", "i", "m", "b", "u", "ŋ"]  # ン follows the next sound
+    assert read_kana("がっこう") == ["g", "a", "kk", "o", "u"]  # ッ doubles
+    assert read_kana("きょう") == ["k", "j", "o", "u"]
+    assert read_kana("コーヒー") == ["k", "o", "h", "i"]
+    assert read_kana("コーヒー", keep_length=True) == ["k", "oː", "h", "iː"]
+    assert read_kana("おかあさん") == ["o", "k", "a", "s", "a", "ŋ"]
+    assert read_kana("ふじさん") == ["f", "u", "dʒ", "i", "s", "a", "ŋ"]
+    assert read_kana("まっちゃ") == ["m", "a", "ttʃ", "a"]
+    assert read_kana("あっ") == ["a", "ʔ"]
+    assert read_kana("ティー") == ["t", "i"]
+
+
+def test_kana_hiragana_katakana_and_half_width_agree():
+    assert read_kana("がっこう") == read_kana("ガッコウ") == read_kana("ｶﾞｯｺｳ")
+
+
+def test_kana_rejects_other_text():
+    assert read_kana("hello") is None
+    assert read_kana("学校") is None
+
+
+def test_hangul_plain_words():
+    assert read_hangul("동네") == ["t", "o̞", "ŋ", "n", "e̞"]
+    assert read_hangul("그리고") == ["k", "ɯ", "ɾ", "i", "ɡ", "o̞"]  # stops are voiced between vowels
+
+
+def test_hangul_closing_consonant_moves_onto_a_vowel():
+    assert read_hangul("믿어") == ["m", "i", "d", "ʌ̹"]
+    assert read_hangul("것이다") == ["k", "ʌ̹", "ɕʰ", "i", "d", "a̠"]
+    assert read_hangul("같이") == ["k", "a̠", "t͡ɕʰ", "i"]
+
+
+def test_hangul_sound_changes_between_blocks():
+    assert read_hangul("국물") == ["k", "u", "ŋ", "m", "u", "ɭ"]  # stop turns nasal
+    assert read_hangul("역시") == ["j", "ʌ̹", "k̚", "ɕ͈", "i"]  # tense after a stop
+    assert read_hangul("덕호") == ["t", "ʌ̹", "kʰ", "o̞"]  # stop + h
+    assert read_hangul("신라") == ["ɕʰ", "i", "ɭ", "ɭ", "a̠"]
+    assert read_hangul("닭") == ["t", "a̠", "k̚"]  # two closing letters, one sound
+
+
+def test_hangul_rejects_other_text():
+    assert read_hangul("abc") is None
+    assert read_hangul("한a") is None
+    assert read_hangul("") is None
+
+
+def test_vietnamese():
+    assert read_vietnamese("người") == ["ŋ", "ɯ", "ə", "j"]
+    assert read_vietnamese("quan") == ["k", "w", "a", "n"]
+    assert read_vietnamese("được") == ["d", "ɯ", "ə", "k"]
+    assert read_vietnamese("trong") == ["c", "ɔ", "ŋ͡m"]  # lips close after a rounded vowel
+    assert read_vietnamese("xanh") == ["s", "ɛ", "ŋ"]
+    assert read_vietnamese("hay") == ["h", "ă", "j"]
+    assert read_vietnamese("lại") == ["l", "a", "j", "ʔ"]  # heavy tone
+    assert read_vietnamese("gì") == ["z", "i"]
+
+
+def test_vietnamese_rejects_other_text():
+    assert read_vietnamese("hello") is None
+    assert read_vietnamese("abc") is None
+    assert read_vietnamese("") is None
+
+
+def test_thai_written_vowels():
+    assert read_thai("เขา") == ["kʰ", "a", "w"]
+    assert read_thai("เรื่อง") == ["r", "ɯ", "a̯", "ŋ"]
+    assert read_thai("โรงเรียน") == ["r", "o", "ŋ", "r", "i", "a̯", "n"]
+    assert read_thai("ทำ") == ["tʰ", "a", "m"]
+    assert read_thai("จะ") == ["t͡ɕ", "a", "ʔ"]  # short open vowel at the end of a word
+    assert read_thai("ต้อง") == ["t", "ɔ", "ŋ"]
+
+
+def test_thai_unwritten_vowels():
+    assert read_thai("คน") == ["kʰ", "o", "n"]
+    assert read_thai("ถนน") == ["tʰ", "a", "n", "o", "n"]
+    assert read_thai("พวก") == ["pʰ", "u", "a̯", "k̚"]
+    assert read_thai("ควร") == ["kʰ", "u", "a̯", "n"]
+
+
+def test_thai_clusters_and_silent_letters():
+    assert read_thai("ความ") == ["kʰ", "w", "a", "m"]
+    assert read_thai("ตรง") == ["t", "r", "o", "ŋ"]
+    assert read_thai("หน้า") == ["n", "a"]  # silent ห
+    assert read_thai("จริง") == ["t͡ɕ", "i", "ŋ"]  # silent ร
+    assert read_thai("รถยนต์") == ["r", "o", "t̚", "j", "o", "n"]  # cancelled letter
+
+
+def test_thai_rejects_other_text():
+    assert read_thai("abc") is None
+    assert read_thai("๑๒๓") is None
+    assert read_thai("") is None
+
+
+def test_french_silent_endings():
+    assert read_french("points") == ["p", "w", "ɛ̃"]
+    assert read_french("toutes") == ["t", "u", "t"]
+    assert read_french("prennent") == ["p", "ʁ", "ɛ", "n"]  # verb ending
+    assert read_french("souvent") == ["s", "u", "v", "ɑ̃"]  # not a verb ending
+    assert read_french("ouvriers") == ["u", "v", "ʁ", "i", "j", "e"]
+
+
+def test_french_letter_groups():
+    assert read_french("réservation") == ["ʁ", "e", "z", "ɛ", "ʁ", "v", "a", "s", "j", "ɔ̃"]
+    assert read_french("simplement") == ["s", "ɛ̃", "p", "l", "ə", "m", "ɑ̃"]
+    assert read_french("niçoise") == ["n", "i", "s", "w", "a", "z"]
+    assert read_french("voyage") == ["v", "w", "a", "j", "a", "ʒ"]
+    assert read_french("une") == ["y", "n"]  # no nasal vowel before another vowel
+    assert read_french("l'origine") == ["l", "ɔ", "ʁ", "i", "ʒ", "i", "n"]
+
+
+def test_french_rejects_other_text():
+    assert read_french("123") is None
+    assert read_french("") is None
+
+
+def test_greek():
+    assert read_greek("και") == ["c", "e"]  # k is soft before e and i
+    assert read_greek("έχει") == ["e", "ç", "i"]
+    assert read_greek("αυτής") == ["a", "f", "t", "i", "s"]
+    assert read_greek("μπορούσε") == ["b", "o", "ɾ", "u", "s", "e"]
+    assert read_greek("απέναντι") == ["a", "p", "e", "n", "a", "n", "d", "i"]
+    assert read_greek("φεγγάρι") == ["f", "e", "ŋ", "ɡ", "a", "ɾ", "i"]
+    assert read_greek("σαστισμένο") == ["s", "a", "s", "t", "i", "z", "m", "e", "n", "o"]
+
+
+def test_greek_unstressed_i_softens():
+    assert read_greek("μάτια") == ["m", "a", "t", "ç", "a"]
+    assert read_greek("δουλειά") == ["ð", "u", "ʎ", "a"]
+    assert read_greek("χέρια") == ["ç", "e", "ɾ", "ʝ", "a"]
+    assert read_greek("σημασία") == ["s", "i", "m", "a", "s", "i", "a"]  # stressed: stays a vowel
+
+
+def test_tamil():
+    assert read_tamil("உலகம்") == ["ʔ", "ɯ", "l̪", "ʌ", "ɡ", "ʌ", "m"]  # k is voiced between vowels
+    assert read_tamil("சட்டை") == ["s", "ʌ", "ʈ", "ʌ", "ɪ̯"]  # doubled letter said once
+    assert read_tamil("இந்த") == ["ʔ", "ɨ", "n̪", "d̪", "a"]
+    assert read_tamil("அற்றம்") == ["ʔ", "ʌ", "ʈ", "ɾ", "ʌ", "m"]
+    assert read_tamil("கல்வி") == ["k", "ʌ", "l̪", "ʋ", "i"]
+
+
+def test_greek_tamil_reject_other_text():
+    assert read_greek("abc") is None
+    assert read_tamil("abc") is None
+    assert read_greek("") is None
+    assert read_tamil("") is None

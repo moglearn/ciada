@@ -11,6 +11,7 @@ requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Bill Sun" }]
+dependencies = ["numpy"]
 keywords = ["forced alignment", "speech", "phonetics", "word timestamps", "onnx", "on-device"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
