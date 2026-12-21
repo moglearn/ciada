@@ -1,7 +1,8 @@
 """Where the model files live and how they get there.
 
-Four files: the speech model (ZIPA small with 4-bit weights, 52 MB, CC BY 4.0), the two graphs
-of the aligner itself, and the letter model that reads English spelling. They are kept in one folder, `~/.cache/ciada` unless CIADA_CACHE
+Four files: the speech model (ZIPA small with 8-bit weights, 71 MB, CC BY 4.0), the two graphs
+of the aligner itself, and the letter model that reads English spelling. Setting CIADA_SPEECH=small
+picks a 52 MB copy of the speech model instead: the same word times, about a quarter slower. They are kept in one folder, `~/.cache/ciada` unless CIADA_CACHE
 names another, and fetched on first use. Every download is checked against a recorded SHA-256.
 """
 
@@ -13,6 +14,12 @@ import os
 # name: (file name, address or None while unpublished, SHA-256)
 FILES = {
     "speech": (
+        "zipa-small-int8.onnx",
+        "https://huggingface.co/anyspeech/zipa-small-crctc-500k/resolve/dfe87c97662606fa6db90ad06f627d4363314744/"
+        "model.int8.onnx",
+        "d0e28b68164e8b1fbd6105100c01798828aa0855000ce9bbbd1a2cec233adf13",
+    ),
+    "speech-small": (
         "zipa-small-q4.onnx",
         "https://huggingface.co/kimitonatsu/pronunciada/resolve/5859863ba5b627e5690c5ac707be723af2ea2f7f/"
         "zipa-small-crctc-500k/model.q4.onnx",
@@ -78,6 +85,8 @@ def fetch(url: str, dest: str, digest: str) -> None:
 
 def path(name: str) -> str:
     """The local path of a model file, downloading it first if needed."""
+    if name == "speech" and os.environ.get("CIADA_SPEECH", "").lower() in ("small", "q4"):
+        name = "speech-small"
     file, url, digest = FILES[name]
     dest = os.path.join(cache_dir(), file)
     if os.path.isfile(dest):

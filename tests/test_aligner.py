@@ -432,3 +432,14 @@ def test_an_unknown_language_code_falls_back_and_a_bad_one_is_refused():
     with pytest.raises(ValueError, match="not a language code"):
         ciada.aligner.read(["mata"], "klingon-1", lp)
     assert {"de", "hi", "sw", "es", "en"} <= set(ciada.languages())
+
+
+def test_small_speech_model_is_selectable(monkeypatch, tmp_path):
+    from ciada import models
+
+    monkeypatch.setenv("CIADA_CACHE", str(tmp_path))
+    for name, env in (("zipa-small-int8.onnx", None), ("zipa-small-q4.onnx", "small")):
+        (tmp_path / name).write_bytes(b"x")
+        if env:
+            monkeypatch.setenv("CIADA_SPEECH", env)
+        assert models.path("speech").endswith(name)
