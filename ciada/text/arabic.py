@@ -7,6 +7,8 @@ the recording supply the short vowels. Vowel marks are used when the text has th
 
 from __future__ import annotations
 
+import re
+
 VOWELS = frozenset("aeiouɑɛɪʊəɔæyøɯɤɐɒʌœɵ")
 
 _ARABIC = {
@@ -59,6 +61,23 @@ _HEBREW_HARD_START = {"ב": "b", "כ": "k", "פ": "p"}  # said hard at the start
 _HEBREW_GERESH = {"ɡ": "dʒ", "z": "ʒ", "s": "tʃ"}  # ג׳ ז׳ צ׳
 
 _SHADDA = "\u0651"
+_FATHA, _DAMMA, _KASRA = "\u064e", "\u064f", "\u0650"
+_MARKS = "\u064b-\u0652"
+
+
+def _with_marks(word: str) -> str:
+    """Text that carries its vowel marks, made ready for the letter-by-letter table: a long vowel is
+    written as a mark plus a letter and must be read once, and the l of the article is not said
+    before a doubled letter."""
+    word = re.sub("([\u064b-\u0650])" + _SHADDA, _SHADDA + "\\1", word)  # the doubling mark first, however the text orders them
+    w = word.replace("\u064b\u0627", "\u064b").replace("\u0627\u064b", "\u064b").replace("\u0627" + _FATHA, "\u0627").replace("\u0670", "")
+    w = re.sub("\u0627\u0644(?=." + _SHADDA + ")", "\u0627", w)
+    w = re.sub(_FATHA + "\u0629(?=[" + _MARKS + "])", _FATHA + "\u062a", w).replace(_FATHA + "\u0629", "\u0629")
+    w = re.sub(_FATHA + "(?=[\u0627\u0649](?![" + _MARKS + "]))", "", w)
+    w = re.sub(_KASRA + "(?=\u064a(?![" + _MARKS + "]))", "", w)
+    return re.sub(_DAMMA + "(?=\u0648(?![" + _MARKS + "]))", "", w)
+
+
 _URDU_FINAL_H = "ہۂۃ"
 
 
@@ -74,6 +93,8 @@ def read_arabic_script(word: str, lang: str = "ar") -> list[str] | None:
     """
     table = _TABLES.get(lang, _ARABIC)
     word = str(word)
+    if lang not in _TABLES and re.search("[" + _MARKS + "]", word):
+        word = _with_marks(word)
     if lang == "ur" and len(word) > 2 and word[-1] in _URDU_FINAL_H:
         word = word[:-1] + "ا"  # a final h-letter is a vowel in Urdu
     out: list[str] = []

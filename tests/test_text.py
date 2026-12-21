@@ -364,3 +364,13 @@ def test_persian_and_hebrew_give_the_consonants_and_the_written_vowels():
     assert read_hebrew("צ׳יפס") == ["tʃ", "i", "f", "s"]
     assert read_hebrew("שָׁלוֹם") == ["ʃ", "a", "l", "o", "m"]  # vowel points are used when written
     assert read_hebrew("abc") is None
+
+
+def test_arabic_written_with_its_vowel_marks_reads_long_vowels_once():
+    from ciada.text.arabic import read_arabic_script
+
+    assert read_arabic_script("كِتَاب") == ["k", "i", "t", "a", "b"]
+    assert read_arabic_script("كَرِيمٌ") == ["k", "a", "r", "i", "m", "u", "n"]
+    assert read_arabic_script("يَقُولُ") == ["j", "a", "q", "u", "l", "u"]
+    assert read_arabic_script("الشَّمْس") == ["a", "ʃ", "ʃ", "a", "m", "s"]  # the l of the article is not said here
+    assert read_arabic_script("حَسَنًا") == ["ħ", "a", "s", "a", "n", "a", "n"]
