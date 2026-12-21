@@ -77,11 +77,12 @@ class Network:
 
 _NETWORK: Network | None = None
 _LOCK = threading.Lock()
+THREADS: int | None = None  # threads of the shared session; None lets the runtime decide. Set before first use.
 
 
 def default() -> Network:
     global _NETWORK
     with _LOCK:
         if _NETWORK is None:
-            _NETWORK = Network()
+            _NETWORK = Network(threads=THREADS)
     return _NETWORK

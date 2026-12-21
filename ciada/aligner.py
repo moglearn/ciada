@@ -300,3 +300,41 @@ def align(
         spread_b += list(path.end_spread)
     uncovered = [(round(a, 2), round(b, 2)) for a, b in ev.uncovered()]
     return Alignment(_build(words, word_sounds, ev.said, start, end, np.array(spread_a), np.array(spread_b)), uncovered, duration)
+
+
+def _one(item, language, check):
+    try:
+        audio, text, *own = item
+        return align(audio, text, own[0] if own else language, check=check)
+    except Exception as e:  # noqa: BLE001  (handed back in place of the result)
+        return e
+
+
+def _worker():
+    speech.THREADS = network.THREADS = 1  # one core per process: the processes are the parallelism
+    speech.AT_ONCE = 1
+
+
+def align_many(items, language: str | None = None, *, check: bool = False, workers: int | None = None) -> list:
+    """Align many recordings at once, each in one of `workers` processes (default: half the cores, at most 8).
+
+    items: (audio, text) pairs, or (audio, text, language) to mix languages. Paths are best as
+        audio: arrays are copied to the worker.
+    Returns one result per item, in order: an Alignment, or the exception that item raised (a bad
+    file does not stop the rest). Each process loads its own copy of the models, about 0.3 GB, and
+    a long recording needs its own memory on top (about 2.4 GB for an hour), so keep `workers`
+    small for long recordings. Call it under `if __name__ == "__main__":` in a script.
+    """
+    import multiprocessing
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+    from functools import partial
+
+    items = list(items)
+    if workers is None:
+        workers = max(1, min(8, (os.cpu_count() or 2) // 2))
+    workers = max(1, min(int(workers), len(items)))
+    if workers <= 1:
+        return [_one(item, language, check) for item in items]
+    with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"), initializer=_worker) as pool:
+        return list(pool.map(partial(_one, language=language, check=check), items, chunksize=max(1, len(items) // (workers * 8))))

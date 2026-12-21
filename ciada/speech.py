@@ -235,11 +235,12 @@ class Speech:
 
 _SPEECH: Speech | None = None
 _LOCK = threading.Lock()
+THREADS: int | None = None  # threads of the shared session; None lets the runtime decide. Set before first use.
 
 
 def default() -> Speech:
     global _SPEECH
     with _LOCK:
         if _SPEECH is None:
-            _SPEECH = Speech()
+            _SPEECH = Speech(threads=THREADS)
     return _SPEECH

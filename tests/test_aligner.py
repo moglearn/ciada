@@ -339,6 +339,16 @@ def test_live_end_to_end_on_a_made_up_signal():
         live.feed(wav[:1600])
 
 
+@pytest.mark.skipif(not _have("speech", "listen", "pairs"), reason="model files not in the cache")
+def test_align_many_keeps_the_order_and_hands_back_failures():
+    rng = np.random.default_rng(0)
+    wav = (0.01 * rng.standard_normal(32000)).astype(np.float32)
+    out = ciada.align_many([(wav, "hola mundo"), (wav[:100], "hola"), (wav, "bonjour le monde", "fr")], "es", workers=1)
+    assert [w.text for w in out[0].words] == ["hola", "mundo"] and isinstance(out[1], ValueError)
+    assert [w.text for w in out[2].words] == ["bonjour", "le", "monde"]
+    assert ciada.align_many([]) == []
+
+
 def test_no_piece_is_longer_than_the_cap_even_when_nothing_matches():
     rng = np.random.default_rng(5)
     said = _words(rng, 1500)

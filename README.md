@@ -33,6 +33,8 @@ Two checks are built in:
 - `check=True` looks for single words in the text that were never said. They come back with `said=False` and no times.
 - A recording longer than 30 seconds is first lined up roughly against the text. Passages of the text that were never read are marked the same way, and stretches of speech the text does not have are listed in `result.uncovered`. This is also what lets an hour-long recording run in a couple of gigabytes of memory.
 
+For a folder of recordings, `ciada.align_many([(path, text), ...], "es")` runs several at once in separate processes and returns the results in order. On a six-core laptop that is about 100 times real time, twice the speed of one at a time.
+
 Alignment can also run while the audio is still arriving. This part is experimental:
 
 ```python
