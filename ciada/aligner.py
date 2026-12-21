@@ -94,7 +94,7 @@ def split(text: str, language: str | None = None) -> list[str]:
     words by pyopenjtalk when it has no spaces, and Thai by pythainlp (`pip install ciada[th]`);
     to cut Thai yourself, give its words as a list.
     """
-    lettered = lambda t: any(unicodedata.category(c)[0] in "LN" for c in t)
+    lettered = lambda t: any(unicodedata.category(c)[0] in "LN" or c in "۽۾" for c in t)  # the two Sindhi signs are words
     code = (language or "").split("-")[0].lower()
     if code == "ja" and " " not in text.strip() and "\u3000" not in text:
         from .text.reader import japanese_morphemes
