@@ -169,7 +169,8 @@ _INDIC_CONSONANTS = {
 }  # fmt: skip
 _INDIC_VOWELS = {0x05: None, 0x06: "aː", 0x07: "i", 0x08: "iː", 0x09: "u", 0x0A: "uː", 0x0B: "r.i", 0x0D: "ɛ", 0x0E: "e", 0x0F: "eː", 0x10: "ɛː", 0x11: "ɔ", 0x12: "o", 0x13: "oː", 0x14: "ɔː"}
 _INDIC_SIGNS = {0x3E: "aː", 0x3F: "i", 0x40: "iː", 0x41: "u", 0x42: "uː", 0x43: "r.i", 0x45: "ɛ", 0x46: "e", 0x47: "eː", 0x48: "ɛː", 0x49: "ɔ", 0x4A: "o", 0x4B: "oː", 0x4C: "ɔː"}
-_INDIC_NUKTA = {"k": "q", "kʰ": "x", "g": "ɣ", "dʒ": "z", "ɖ": "ɽ", "ɖʱ": "ɽʱ", "pʰ": "f", "j": "j"}
+_INDIC_NUKTA = {0x15: "q", 0x16: "x", 0x17: "ɣ", 0x1C: "z", 0x21: "ɽ", 0x22: "ɽʱ", 0x2B: "f", 0x2F: "j"}  # by letter, not by sound: the dotted Bengali ya is j
+_INDIC_DROPS_INSIDE = ("hi", "mr", "ne", "gu", "pa")  # Bengali and Assamese keep the carried vowel inside a word
 _INDIC_OWN = {
     "bn": {0x2F: "dʒ", 0x5F: "j", 0x38: "ʃ", 0x37: "ʃ", 0x35: "b", 0x10: "o.i", 0x14: "o.u", 0x48: "o.i", 0x4C: "o.u", 0x0F: "e", 0x13: "o", 0x47: "e", 0x4B: "o", 0x06: "a", 0x3E: "a", 0x4E: "t"},
     "as": {0x2F: "dʒ", 0x5F: "j", 0x38: "x", 0x37: "x", 0x36: "x", 0x1A: "s", 0x1B: "s", 0x70: "r", 0x71: "w", 0x10: "o.i", 0x14: "o.u", 0x48: "o.i", 0x4C: "o.u", 0x0F: "e", 0x13: "o", 0x47: "e", 0x4B: "o", 0x06: "a", 0x3E: "a", 0x4E: "t"},
@@ -188,6 +189,7 @@ def _indic_read(word: str, code: str) -> list[str] | None:
     base, inherent, own = _INDIC_BASE[code], _INDIC_INHERENT[code], _INDIC_OWN.get(code, {})
     out: list[str] = []  # sounds; a carried vowel is marked by a trailing "?" until it is kept or dropped
     seen = False
+    last = -1  # the last consonant letter
     for ch in unicodedata.normalize("NFC", word.strip()):
         k = ord(ch) - base
         if not 0 <= k < 0x80:
@@ -201,6 +203,7 @@ def _indic_read(word: str, code: str) -> list[str] | None:
                 out.append(own[k])
         elif k in _INDIC_CONSONANTS:
             out += [own.get(k, _INDIC_CONSONANTS[k]), inherent + "?"]
+            last = k
         elif k in _INDIC_VOWELS:
             v = own.get(k, _INDIC_VOWELS[k]) or inherent
             out += v.split(".")
@@ -214,7 +217,7 @@ def _indic_read(word: str, code: str) -> list[str] | None:
         elif k == 0x3C:  # a dot under the consonant: a borrowed sound
             j = len(out) - (2 if carried else 1)
             if j >= 0:
-                out[j] = _INDIC_NUKTA.get(out[j], out[j])
+                out[j] = _INDIC_NUKTA.get(last, out[j])
         elif k in (0x01, 0x02):  # nasal signs
             out.append("n")
         elif k == 0x03:
@@ -224,7 +227,7 @@ def _indic_read(word: str, code: str) -> list[str] | None:
     drops = code in _INDIC_DROPS
     if drops and len(out) > 2 and out[-1].endswith("?"):
         out.pop()
-    if drops:  # a carried vowel between two consonants that each have a vowel on the other side is dropped too
+    if code in _INDIC_DROPS_INSIDE:  # a carried vowel between two consonants that each have a vowel on the other side is dropped too
         is_v = lambda s: s.rstrip("?")[:1] in _VOWELISH
         for i in range(len(out) - 3, 1, -1):
             if out[i].endswith("?") and not is_v(out[i - 1]) and is_v(out[i - 2]) and not is_v(out[i + 1]) and i + 2 < len(out) and is_v(out[i + 2]):
