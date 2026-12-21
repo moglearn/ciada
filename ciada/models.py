@@ -20,7 +20,7 @@ FILES = {
     ),
     "listen": ("c6/listen.onnx", None, "69d79b2dcd25bf29d967c7b7040dc8094db5bec409fa701b138f773a0105bade"),
     "pairs": ("c6/pairs.onnx", None, "1f0abe27d36e36883433e8b1fcc3e0c2343c678fd944599ae249b264fca97d00"),
-    "letters": ("letters.onnx", None, "3d04a9b35ae8b947fc45b02c7d28ec87770de5f0f53d3c0875fd8031d2538a2d"),
+    "letters": ("letters.onnx", None, "9bac9629d9a9a635c84397e40b369992ee67f99d48efcc9d1254581c2c18f04e"),
 }
 TRIES = 3
 TIMEOUT = 60.0

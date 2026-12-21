@@ -20,9 +20,9 @@ for word in result.words:
 
 Every word comes back with its start and end in seconds, the sounds inside it, and a margin for each edge: how far off that edge may be. The margins come from recordings with hand-placed edges, where about four real edges in five fell inside them.
 
-Words are read into sounds without a pronunciation dictionary, in three ways:
+Words are read into sounds with no pronunciation dictionary to install or look words up in, in three ways:
 
-- Thirteen languages have a reader written and tuned by hand against recordings with hand-placed word edges: Arabic, Cantonese, French, Greek, Japanese, Korean, Mandarin, Russian, Spanish, Tamil, Thai, Urdu and Vietnamese. Persian, Pashto, Sindhi and Hebrew are read the same way as Arabic and Urdu, with the unwritten vowels picked by the audio, but have not been measured on hand-placed edges. English spelling does not follow rules closely enough, so English is read by a small network that learned from recordings and their text.
+- Thirteen languages have a reader written and tuned by hand against recordings with hand-placed word edges: Arabic, Cantonese, French, Greek, Japanese, Korean, Mandarin, Russian, Spanish, Tamil, Thai, Urdu and Vietnamese. Persian, Pashto, Sindhi and Hebrew are read the same way as Arabic and Urdu, with the unwritten vowels picked by the audio, but have not been measured on hand-placed edges. English spelling does not follow rules closely enough, so English is read by a small network that learned its spelling from the CMU Pronouncing Dictionary. It reads words the dictionary never had the same way.
 - 84 more languages have a small table each, from Afrikaans to Zulu, including eleven languages in the scripts of India, Amharic, Georgian, Armenian, Lao, Burmese and Khmer. Together with the readers above that is every one of the 102 languages in the FLEURS set. `ciada.languages()` lists every code. These tables were written from the spelling rules. Four of them could be checked against hand-placed word edges (Brazilian Portuguese, Swedish, German, Dutch); the others are untested on real marks.
 - Any other language is read letter by letter at the commonest value of each letter, after other scripts are turned into Latin letters (this last step needs `pip install ciada[any]`). Pass the language's two- or three-letter code. On field recordings of 28 languages nobody wrote a reader for, this put 83.5 % of word edges within 25 ms of the hand-corrected ones, against 84.4 % with the linguists' own phonetic transcription. It does badly where spelling is far from sound: on French it scores 77 % where the French reader scores 98 %.
 
@@ -63,7 +63,7 @@ python -m ciada clip.wav "¿Dónde está la biblioteca?" es --textgrid clip.Text
 
 It needs numpy, onnxruntime, kaldi-native-fbank and soundfile. No PyTorch.
 
-The any-language reader uses the universal romanizer software 'uroman' written by Ulf Hermjakob, USC Information Sciences Institute (2015-2020), when it is installed.
+The any-language reader uses the universal romanizer software 'uroman' written by Ulf Hermjakob, USC Information Sciences Institute (2015-2020), when it is installed. The English reader was taught from the CMU Pronouncing Dictionary, copyright Carnegie Mellon University.
 
 ## License
 

@@ -58,6 +58,17 @@ _HEBREW = {
     "\u05b8": "a", "\u05b9": "o", "\u05ba": "o", "\u05bb": "u",
 }  # fmt: skip
 _HEBREW_HARD_START = {"ב": "b", "כ": "k", "פ": "p"}  # said hard at the start of a word
+# The commonest words, whose vowels the letters do not show at all (written without points).
+_HEBREW_WORDS = {w: s.split() for w, s in (pair.split("=") for pair in (
+    "את=e t|לא=l o|אני=a n i|זה=z e|של=ʃ e l|אבל=a v a l|מה=m a|גם=ɡ a m|הוא=h u|היא=h i|כן=k e n|הזה=h a z e|כל=k o l|"
+    "אנחנו=a n a x n u|רק=ʁ a k|על=a l|אז=a z|יש=j e ʃ|אין=e n|מי=m i|כבר=k v a ʁ|עם=i m|אם=i m|שלי=ʃ e l i|שלו=ʃ e l o|"
+    "זאת=z o t|או=o|כי=k i|אתה=a t a|הם=h e m|עוד=o d|כמו=k m o|אחד=e x a d|היה=h a j a|אל=e l|לי=l i|לו=l o|לך=l e x a|"
+    "שלא=ʃ e l o|אותו=o t o|אותם=o t a m|אותה=o t a|איך=e x|למה=l a m a|פה=p o|שם=ʃ a m|כך=k a x|בין=b e n|עד=a d|"
+    "יותר=j o t e ʁ|מאוד=m e o d|אחרי=a x a ʁ e|לפני=l i f n e|שזה=ʃ e z e|וגם=v e ɡ a m|טוב=t o v|היום=h a j o m|"
+    "צריך=t s a ʁ i x|אפשר=e f ʃ a ʁ|האלה=h a e l e|להיות=l i h j o t|יודע=j o d e a|אומר=o m e ʁ|הזאת=h a z o t|"
+    "אלה=e l e|אנשים=a n a ʃ i m|דבר=d a v a ʁ|שהוא=ʃ e h u|שהיא=ʃ e h i|אתם=a t e m|הייתה=h a j t a|היו=h a j u|בזה=b a z e|"
+    "ולא=v e l o|אחת=a x a t|שני=ʃ n e|כדי=k d e|בגלל=b i ɡ l a l|תודה=t o d a|בסדר=b e s e d e ʁ|עכשיו=a x ʃ a v|ככה=k a x a"
+).split("|"))}
 _HEBREW_GERESH = {"ɡ": "dʒ", "z": "ʒ", "s": "tʃ"}  # ג׳ ז׳ צ׳
 
 _SHADDA = "\u0651"
@@ -135,6 +146,8 @@ def read_hebrew(word: str) -> list[str] | None:
     import unicodedata
 
     w = [c for c in unicodedata.normalize("NFD", str(word).strip()) if c not in "\u05bc\u05bd\u05bf\u05c1\u05c2\u05be-\"״"]
+    if "".join(w) in _HEBREW_WORDS:
+        return list(_HEBREW_WORDS["".join(w)])
     out: list[str] = []
     n = len(w)
     letters = [k for k, c in enumerate(w) if "א" <= c <= "ת"]
@@ -164,6 +177,8 @@ def read_hebrew(word: str) -> list[str] | None:
         elif c == "ה" and k == last and k != first:
             if after_consonant:
                 out.append("a")  # a last ה only marks a vowel
+        elif c in "אע" and k == last and k != first and after_consonant:
+            out.append("a")  # a last א or ע after a consonant: the word ends in a vowel, most often a
         elif c in "אע" and k == first and n > 1:
             out.append("ʔ")  # keeps a place for the vowel the word starts with
         elif k == first and c in _HEBREW_HARD_START:

@@ -1,12 +1,11 @@
-"""The letter model: spelling to sounds for languages without a rule reader.
+"""The letter model: spelling to sounds for a language whose spelling is too irregular for a table of rules (English).
 
-A small network reads a word letter by letter, with the six letters before and after it as
-context, and says for each letter which sounds it stands for: none, one, or a few. It was never
-shown a pronunciation dictionary. It learned from recordings and their text alone, by matching
-the letters of each sentence to the sounds the speech model heard in it.
+A small network reads a word letter by letter and says for each letter which sounds it stands
+for: none, one, or a few. It learned English spelling from the CMU Pronouncing Dictionary, so it
+reads a word it has never seen the way similar words are said. No dictionary is needed to run it.
 
-It is used where spelling is too irregular for a table of rules (English), and it knows the
-letters of the languages in `LetterModel.languages`.
+The file format also allows several languages and a few letters of the neighbouring words as
+context; `LetterModel.languages` lists what the loaded model knows.
 """
 
 from __future__ import annotations
@@ -34,12 +33,15 @@ def LANGUAGES() -> tuple[str, ...]:
     return tuple(sorted(_tables()["languages"]))
 
 
-def letters(word: str) -> list[str]:
+def letters(word: str, apostrophe: bool = False) -> list[str]:
     """The letters of a word as the model sees them: lower case, Korean syllables split into their parts,
-    everything that is not a letter or a mark on one dropped."""
+    everything that is not a letter or a mark on one dropped. With `apostrophe`, one inside the word
+    is kept as a letter (we're is not were)."""
     s = unicodedata.normalize("NFC", str(word).lower())
     s = "".join(unicodedata.normalize("NFD", c) if 0xAC00 <= ord(c) <= 0xD7A3 else c for c in s)
-    return [c for c in s if unicodedata.category(c)[0] in "LM"]
+    if apostrophe:
+        s = s.replace("’", "'").strip("'")
+    return [c for c in s if unicodedata.category(c)[0] in "LM" or (apostrophe and c == "'")]
 
 
 class LetterModel:
@@ -65,14 +67,14 @@ class LetterModel:
         code = language if language in self._language else language.split("-")[0].lower()
         if code not in self._language:
             raise ValueError(f"the letter model does not know {language!r}; it knows {', '.join(self.languages)}")
-        spelled = [letters(w) for w in words]
+        spelled = [letters(w, "'" in self._letter) for w in words]
         real = [k for k, s in enumerate(spelled) if s]
         out: list[list[str] | None] = [None] * len(words)
         if not real:
             return out
         rows, own = [], []
         for i, k in enumerate(real):
-            before = spelled[real[i - 1]][-self._context :] if i else []
+            before = spelled[real[i - 1]][-self._context :] if i and self._context else []
             after = spelled[real[i + 1]][: self._context] if i + 1 < len(real) else []
             rows.append(before + [EDGE] + spelled[k] + [EDGE] + after)
             own.append((len(before) + 1, len(before) + 1 + len(spelled[k])))

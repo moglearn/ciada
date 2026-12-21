@@ -281,6 +281,7 @@ def test_letters_of_a_word():
     from ciada.letters import letters
 
     assert letters("Don't!") == ["d", "o", "n", "t"]
+    assert letters("’Don’t!'", apostrophe=True) == ["d", "o", "n", "'", "t"]
     assert letters("42") == []
     assert len(letters("한")) == 3  # a Korean syllable is split into its parts
 
@@ -304,6 +305,8 @@ def test_letter_model_reads_english():
 
     read = default().read(["The", "cat", "sat", "7", "times"], "en")
     assert read[3] is None and read[1] == ["k", "æ", "t"] and all(r for i, r in enumerate(read) if i != 3)
+    read = default().read(["we're", "were", "by", "the"], "en")
+    assert read[0] != read[1] and read[2] == ["b", "a", "ɪ"] and read[3] == ["ð", "ə"]
     with pytest.raises(ValueError):
         default().read(["hallo"], "de")
 
