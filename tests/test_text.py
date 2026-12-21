@@ -312,7 +312,7 @@ def test_sounds_for_picks_the_reader():
     assert sounds_for(["une", "maison"], "fr") == [["y", "n"], ["m", "ɛ", "z", "ɔ̃"]]
     assert sounds_for(["người"], "vi") == [["ŋ", "ɯ", "ə", "j"]]
     assert sounds_for(["đi học"], "vi") == [["d", "i", "h", "ɔ", "k͡p"]]
-    assert len(LANGUAGES) == 13
+    assert len(LANGUAGES) == 17
 
 
 def test_sounds_for_marks_what_it_cannot_read():
@@ -350,3 +350,17 @@ def test_share_cuts_a_run_by_weight():
     assert _share(list("ab"), [5, 1, 1], "ə") == [["a"], ["b"], ["ə"]]
     assert _share(list("abc"), [9, 1, 1], "ə") == [["a"], ["b"], ["c"]]
     assert _share([], [1], "ə") == [["ə"]]
+
+
+def test_persian_and_hebrew_give_the_consonants_and_the_written_vowels():
+    from ciada.text.arabic import read_arabic_script, read_hebrew
+
+    assert read_arabic_script("ایران", "fa") == ["i", "r", "ɒ", "n"]  # a first alef only carries the vowel
+    assert read_arabic_script("خانه", "fa") == ["x", "ɒ", "n", "e"]  # a last h-letter after a consonant is a vowel
+    assert read_arabic_script("ښه", "ps") == ["ʂ", "a"]
+    assert read_arabic_script("سنڌ", "sd") == ["s", "n", "dʱ"]
+    assert read_hebrew("שלום") == ["ʃ", "l", "o", "m"]
+    assert read_hebrew("בית") == ["b", "i", "t"]  # hard at the start of a word
+    assert read_hebrew("צ׳יפס") == ["tʃ", "i", "f", "s"]
+    assert read_hebrew("שָׁלוֹם") == ["ʃ", "a", "l", "o", "m"]  # vowel points are used when written
+    assert read_hebrew("abc") is None

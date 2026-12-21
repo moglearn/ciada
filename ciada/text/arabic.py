@@ -1,6 +1,6 @@
 """Arabic-script reader: one consonant per letter, by table.
 
-Arabic and Urdu are normally written without their short vowels, so this reader returns the
+Arabic, Urdu, Persian, Pashto, Sindhi and Hebrew are normally written without their short vowels, so this reader returns the
 consonant skeleton plus the long vowels the spelling does show. `choose.insert_vowels` then lets
 the recording supply the short vowels. Vowel marks are used when the text has them.
 """
@@ -30,6 +30,34 @@ _URDU.update({
     "ی": "ي", "ى": "ي", "\u0654": "",
 })
 
+# Persian: Urdu's values, long a is a back vowel, و is v, and a final ه is a vowel
+_PERSIAN = dict(_URDU)
+_PERSIAN.update({"ا": "ɒ", "آ": "ɒ", "ك": "k", "ي": "ي", "ۀ": "e", "ة": "e", "ه": "h", "ھ": "h", "ئ": "ʔ", "ء": "ʔ"})
+_PASHTO = dict(_PERSIAN)
+_PASHTO.update({
+    "ا": "ɑ", "آ": "ɑ", "ټ": "ʈ", "ډ": "ɖ", "ړ": "ɽ", "ڼ": "ɳ", "ښ": "ʂ", "ږ": "ʐ", "څ": "t s", "ځ": "d z", "ګ": "ɡ",
+    "ې": "e", "ۍ": "ə j", "ئ": "j", "ۀ": "ə", "ء": "",
+})
+_SINDHI = dict(_URDU)
+_SINDHI.update({
+    "ٻ": "ɓ", "ڀ": "bʱ", "ٺ": "ʈʰ", "ٽ": "ʈ", "ٿ": "tʰ", "ڄ": "ʄ", "ڃ": "ɲ", "ڇ": "tʃʰ", "ڊ": "ɖ", "ڌ": "dʱ", "ڍ": "ɖʱ", "ڏ": "ɗ",
+    "ڙ": "ɽ", "ڦ": "pʰ", "ڪ": "k", "ک": "kʰ", "ڳ": "ɠ", "ڱ": "ŋ", "ڻ": "ɳ", "ه": "h", "ي": "ي", "۾": "m e", "۽": "a i",
+})
+_TABLES = {"ur": _URDU, "fa": _PERSIAN, "ps": _PASHTO, "sd": _SINDHI}
+_O_AFTER_CONSONANT = {"ur": "o", "sd": "o"}  # what و is after a consonant; u elsewhere
+_W = {"fa": "v"}  # what و is as a consonant; w elsewhere
+_LONG = "اوىيیې"
+
+_HEBREW = {
+    "א": "", "ב": "v", "ג": "ɡ", "ד": "d", "ה": "h", "ז": "z", "ח": "x", "ט": "t", "כ": "x", "ך": "x", "ל": "l", "מ": "m", "ם": "m",
+    "נ": "n", "ן": "n", "ס": "s", "ע": "", "פ": "f", "ף": "f", "צ": "t s", "ץ": "t s", "ק": "k", "ר": "ʁ", "ש": "ʃ", "ת": "t",
+    # vowel points, when written
+    "\u05b0": "", "\u05b1": "e", "\u05b2": "a", "\u05b3": "o", "\u05b4": "i", "\u05b5": "e", "\u05b6": "e", "\u05b7": "a",
+    "\u05b8": "a", "\u05b9": "o", "\u05ba": "o", "\u05bb": "u",
+}  # fmt: skip
+_HEBREW_HARD_START = {"ב": "b", "כ": "k", "פ": "p"}  # said hard at the start of a word
+_HEBREW_GERESH = {"ɡ": "dʒ", "z": "ʒ", "s": "tʃ"}  # ג׳ ז׳ צ׳
+
 _SHADDA = "\u0651"
 _URDU_FINAL_H = "ہۂۃ"
 
@@ -42,13 +70,26 @@ def read_arabic_script(word: str, lang: str = "ar") -> list[str] | None:
     """Sounds of one word written in Arabic script, or None if it holds a character the
     table does not know (the caller then treats the word as unreadable).
 
-    lang: "ur" for Urdu; anything else reads as Arabic.
+    lang: "ur" Urdu, "fa" Persian, "ps" Pashto, "sd" Sindhi; anything else reads as Arabic.
     """
-    table = _URDU if lang == "ur" else _ARABIC
+    table = _TABLES.get(lang, _ARABIC)
     word = str(word)
     if lang == "ur" and len(word) > 2 and word[-1] in _URDU_FINAL_H:
         word = word[:-1] + "ا"  # a final h-letter is a vowel in Urdu
     out: list[str] = []
+    if lang in ("fa", "ps"):
+        if word == "و":
+            return ["o" if lang == "fa" else "a", "w"][: 1 if lang == "fa" else 2]
+        if len(word) > 1 and word[0] == "ا":  # a first alef only carries a vowel
+            out.append("i" if word[1] in "یيى" else "u" if word[1] == "و" else "a")
+            word = word[2:] if word[1] in "یيىو" else word[1:]
+        if len(word) > 1 and word[-1] in "هہ" and word[-2] not in _LONG:
+            word = word[:-1]
+            tail = ["e" if lang == "fa" else "a"]  # a final h-letter after a consonant is a vowel
+        else:
+            tail = []
+    else:
+        tail = []
     for ch in word:
         if ch == _SHADDA:  # doubles the consonant before it
             if out:
@@ -59,9 +100,53 @@ def read_arabic_script(word: str, lang: str = "ar") -> list[str] | None:
         if ch == "ي" or sound == "ي":  # long vowel after a consonant, glide elsewhere
             out.append("i" if after_consonant else "j")
         elif ch == "و":
-            out.append(("o" if lang == "ur" else "u") if after_consonant else "w")
+            out.append(_O_AFTER_CONSONANT.get(lang, "u") if after_consonant else _W.get(lang, "w"))
         elif sound is None:
             return None
         else:
             out.extend(sound.split())
+    return (out + tail) or None
+
+
+def read_hebrew(word: str) -> list[str] | None:
+    """Sounds of one word in Hebrew letters: the consonants, the vowels the letters do show (ו י and a
+    final ה), and vowel points when the text has them. `choose.insert_vowels` supplies the rest."""
+    import unicodedata
+
+    w = [c for c in unicodedata.normalize("NFD", str(word).strip()) if c not in "\u05bc\u05bd\u05bf\u05c1\u05c2\u05be-\"״"]
+    out: list[str] = []
+    n = len(w)
+    letters = [k for k, c in enumerate(w) if "א" <= c <= "ת"]
+    if not letters:
+        return None
+    first, last = letters[0], letters[-1]
+    for k, c in enumerate(w):
+        after_consonant = bool(out) and not is_vowel(out[-1])
+        if k and w[k - 1] == "ו" and c in "\u05b9\u05ba":
+            continue  # the point on a vowel ו, already read
+        if c in "׳'’":
+            if out and out[-1] in _HEBREW_GERESH:
+                out[-1] = _HEBREW_GERESH[out[-1]]
+                if out[-1] == "tʃ" and len(out) > 1 and out[-2] == "t":
+                    del out[-2]
+            continue
+        if c not in _HEBREW and c not in "וי":
+            return None
+        if c == "ו":
+            if k + 1 < n and w[k + 1] == "ו":
+                continue  # doubled: one v
+            pointed = k + 1 < n and w[k + 1] in "\u05b9\u05ba"
+            out.append("o" if after_consonant or pointed else "v")
+        elif c == "י":
+            if not (k + 1 < n and w[k + 1] == "י" and after_consonant):
+                out.append("i" if after_consonant else "j")
+        elif c == "ה" and k == last and k != first:
+            if after_consonant:
+                out.append("a")  # a last ה only marks a vowel
+        elif c in "אע" and k == first and n > 1:
+            out.append("ʔ")  # keeps a place for the vowel the word starts with
+        elif k == first and c in _HEBREW_HARD_START:
+            out.append(_HEBREW_HARD_START[c])
+        else:
+            out.extend(_HEBREW[c].split())
     return out or None

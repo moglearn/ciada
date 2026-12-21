@@ -8,6 +8,10 @@ Arabic (`ar`), Cantonese (`yue`), French (`fr`), Greek (`el`), Japanese (`ja`), 
 
 Each was tuned on recordings whose word edges were placed by a person, and measured on recordings kept aside. Arabic and Urdu leave short vowels unwritten, so the reader offers the possible vowels and the audio picks.
 
+## Persian, Pashto, Sindhi, Hebrew (4)
+
+Persian (`fa`), Pashto (`ps`), Sindhi (`sd`) and Hebrew (`he`) are read the way Arabic and Urdu are: the letters give the consonants and the long vowels, and the audio picks the short vowels the script leaves out. These four were written from the spelling rules and have not been measured on hand-placed word edges. On the fault check they make the same step up from the any-language reader that the Arabic and Urdu readers do.
+
 ## English
 
 English (`en`) is read by a small network that learned from recordings and their text. It was measured on hand-placed word edges like the thirteen above.
@@ -26,6 +30,6 @@ Pass its two- or three-letter code. The text is turned into Latin letters if it 
 
 Measured on field recordings of 28 languages nobody wrote a reader for, with word times corrected by hand (DoReCo): 83.5 % of word edges within 25 ms, against 84.4 % with the linguists' own phonetic transcription of the same recordings.
 
-It does badly where spelling is far from sound. Pretending not to know the language, it scores 76.5 % on French where the French reader scores 98.1 %, and 65.0 % on Arabic where the Arabic reader scores 76.2 %. Of the 102 languages in the FLEURS set, nine are still read this way: Burmese, Danish, Hebrew, Irish, Khmer, Lao, Pashto, Persian and Sindhi. Danish and Irish have deep spelling, and Burmese, Khmer and Lao have scripts this reader handles roughly, so expect less there.
+It does badly where spelling is far from sound. Pretending not to know the language, it scores 76.5 % on French where the French reader scores 98.1 %, and 65.0 % on Arabic where the Arabic reader scores 76.2 %. Of the 102 languages in the FLEURS set, five are still read this way: Burmese, Danish, Irish, Khmer and Lao. Danish and Irish have deep spelling, and Burmese, Khmer and Lao have scripts this reader handles roughly, so expect less there.
 
 If you have the sounds of each word, from a dictionary or your own reader, pass them as `sounds=` and none of the above applies.

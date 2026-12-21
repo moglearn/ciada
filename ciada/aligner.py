@@ -17,7 +17,8 @@ from .text import LANGUAGES as RULE_LANGUAGES
 from .text import fill_unreadable, insert_vowels, sounds_for, simple
 
 LONG = 30.0  # seconds; a longer recording is lined up roughly first and searched in pieces
-VOWELS_BY_EAR = ("ar", "ur")  # scripts that leave short vowels out
+VOWELS_BY_EAR = ("ar", "ur", "fa", "ps", "sd", "he")  # scripts that leave short vowels out
+VOWELS_TRIED = {"fa": ("a", "e", "o"), "he": ("a", "e", "i", "o", "u"), "ps": ("a", "ə", "i", "u")}  # a, i, u elsewhere
 
 
 @dataclass
@@ -245,6 +246,7 @@ def align(
     if sounds is None:
         word_sounds = read(words, language, lp)
     by_ear = sounds is None and _vowels_by_ear(language, words)
+    tried = VOWELS_TRIED.get(str(language).split("-")[0].lower(), ("a", "i", "u"))
 
     if duration <= LONG:
         heard = net.listen(mel, layers, lp)
@@ -252,7 +254,7 @@ def align(
             flat, word = _flat(word_sounds)
             first = search.decode(net.pairs(heard, flat, word), word)
             if first is not None:
-                word_sounds = insert_vowels(word_sounds, _spans(word_sounds, first), lp, units)
+                word_sounds = insert_vowels(word_sounds, _spans(word_sounds, first), lp, units, candidates=tried)
         said = np.ones(len(words), bool)
         if check:
             said, path = checks.unsaid(net, heard, lp, word_sounds)
@@ -282,7 +284,7 @@ def align(
             flat, word = _flat(part)
             path = search.decode(net.pairs(listen(f0, f1), flat, word), word)
             if path is not None:
-                for w, with_vowels in zip(ws, insert_vowels(part, _spans(part, path), lp[f0:f1], units)):
+                for w, with_vowels in zip(ws, insert_vowels(part, _spans(part, path), lp[f0:f1], units, candidates=tried)):
                     word_sounds[w] = with_vowels
         ev = line_up()
 

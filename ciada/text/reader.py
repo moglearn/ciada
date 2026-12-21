@@ -11,7 +11,7 @@ from __future__ import annotations
 import unicodedata
 from typing import Callable, Sequence
 
-from .arabic import read_arabic_script
+from .arabic import read_arabic_script, read_hebrew
 from .cantonese import read_jyutping
 from .french import read_french
 from .greek import read_greek
@@ -151,6 +151,10 @@ def _split_jyutping(run: str) -> list[str]:
 _READERS: dict[str, Callable[[Sequence[str]], list[Sounds]]] = {
     "ar": _each(lambda w: read_arabic_script(w, "ar")),
     "ur": _each(lambda w: read_arabic_script(w, "ur")),
+    "fa": _each(lambda w: read_arabic_script(w, "fa")),
+    "ps": _each(lambda w: read_arabic_script(w, "ps")),
+    "sd": _each(lambda w: read_arabic_script(w, "sd")),
+    "he": _each(read_hebrew),
     "el": _each(read_greek),
     "es": _each(read_spanish),
     "fr": _each(read_french),
