@@ -283,6 +283,9 @@ def align(
             path = search.decode(net.pairs(heard, flat, word), word)
         if path is None:
             raise ValueError("the recording is too short for this text")
+        if path.sure.mean() < search.UNSURE:
+            flat, word = _flat([w for w, here in zip(word_sounds, said) if here])
+            path = search.with_lengths(net.pairs(heard, flat, word), word, flat, path)
         return Alignment(_build(words, word_sounds, said, path.start, path.end, path.start_spread, path.end_spread), [], duration)
 
     # a long recording: line it up roughly, then search it piece by piece

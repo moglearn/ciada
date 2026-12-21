@@ -12,6 +12,10 @@ before they get here.
 
 from __future__ import annotations
 
+import functools
+import json
+import unicodedata
+from importlib import resources
 from typing import NamedTuple, Sequence
 
 import numpy as np
@@ -21,6 +25,8 @@ from .speech import STEP
 
 NEG = -1e9
 REACH = 4  # an edge collects the weight within +- 4 steps (20 ms)
+UNSURE = 0.85  # below this mean sureness, sound lengths help place the edges
+LONGEST = 300  # steps (1.5 s) a sound may last when its length counts
 OPEN_PENALTY = 5.0  # what entering a sound costs when the audio may stop before the text does
 
 
@@ -135,6 +141,93 @@ def decode(s: Scores, word: Sequence[int]) -> Path | None:
         out[0, k], out[2, k], out[3, k] = place(entering(j, False) + entering(j, True), 0.0)
         out[1, k], _, out[4, k] = place(entering(j + 1, False) + entering(j + 2, True), T * STEP)  # into a pause, or over it
     return Path(out[0], out[1], out[2], out[3], out[4], Z)
+
+
+@functools.lru_cache(maxsize=None)
+def _lengths() -> dict:
+    return json.loads(resources.files("ciada").joinpath("data/lengths.json").read_text(encoding="utf-8"))
+
+
+def length_scores(sounds: Sequence[str], path: Path) -> np.ndarray:
+    """[K, LONGEST] log weight of every length of every sound, relative to the middle sound length in this recording."""
+    t = _lengths()
+
+    def usual(p: str):
+        p = p.replace("ˈ", "").replace("ˌ", "")
+        plain = "".join(c for c in unicodedata.normalize("NFD", p) if unicodedata.category(c)[0] == "L" and c not in "ʰʲʷˠˤ")
+        return t["sounds"].get(p) or t["sounds"].get(plain) or t["sounds"].get(plain[:1]) or t["other"]
+
+    middle = np.log(np.median(np.maximum(path.end - path.start, STEP)))
+    x = np.log(np.arange(1, LONGEST + 1) * STEP) - middle
+    m, sd = np.array([usual(p) for p in sounds]).T[:, :, None]
+    return -0.5 * t["weight"] * ((x - m) / sd) ** 2
+
+
+def with_lengths(s: Scores, word: Sequence[int], sounds: Sequence[str], path: Path) -> Path:
+    """Place the edges again, this time also weighing how long each sound usually lasts.
+
+    For noisy audio, where the changes between sounds are hard to hear. The margins stay those of the plain search."""
+    K, T = s.change.shape
+    G = np.exp(length_scores(sounds, path))
+    la = np.logaddexp
+    never = np.full(T + 1, NEG)
+    pad = lambda a: np.append(a, 0.0)  # noqa: E731 - time T is the end of the audio
+    first = [k == 0 or word[k] != word[k - 1] for k in range(K)] + [True]
+    silent = np.concatenate([[0.0], np.cumsum(np.broadcast_to(s.pause, T), dtype=float)])
+
+    def last(e, g):  # entering at t - d and lasting d steps, summed over d
+        top = e.max()
+        x = np.convolve(np.exp(np.maximum(e - top, -650)), g)[: T + 1]
+        o = never.copy()
+        o[1:] = np.log(np.maximum(x[:-1], 1e-290)) + top
+        return o
+
+    a_in, a_out = np.full((2, K, T + 1), NEG)
+    a_pause = np.full((K + 1, T + 1), NEG)
+    a_pause[0, 0] = 0.0
+    for k in range(K):
+        if k:
+            a_in[k] = a_out[k - 1] + pad(s.change[k])
+        else:
+            a_in[k, 0] = 0.0
+        if first[k]:
+            q = la.accumulate(a_pause[k] - silent)
+            a_in[k] = la(a_in[k], np.append(NEG, q[:-1]) + silent + pad(s.from_pause[k]))
+        a_in[k, T] = NEG
+        a_out[k] = last(a_in[k], G[k])
+        if first[k + 1]:
+            a_pause[k + 1] = a_out[k] + pad(s.to_pause[k + 1])
+            a_pause[k + 1, T] = NEG
+    Z = la(a_out[-1, T], la.reduce(a_pause[K, :T] + silent[T] - silent[:T]))
+    if not Z > NEG / 2:
+        return path
+
+    b_in, b_out = np.full((2, K, T + 1), NEG)
+    b_pause = never.copy()
+    b_pause[:T] = silent[T] - silent[:T]
+    for k in range(K - 1, -1, -1):
+        if k == K - 1:
+            b_out[k, T] = 0.0
+        else:
+            b_out[k] = pad(s.change[k + 1]) + b_in[k + 1]
+        if first[k + 1]:
+            into = pad(s.to_pause[k + 1]) + b_pause
+            into[T] = NEG
+            b_out[k] = la(b_out[k], into)
+        b_in[k] = last(b_out[k][::-1], G[k])[::-1]
+        if first[k]:
+            c = la.accumulate((pad(s.from_pause[k]) + b_in[k] + silent)[::-1])[::-1]
+            b_pause = np.append(c[1:], NEG) - silent
+
+    def place(q):
+        q = np.exp(np.minimum(q - Z, 0))
+        g = int(np.convolve(q, np.ones(2 * REACH + 1), "same").argmax())
+        a, b = max(0, g - REACH), min(T + 1, g + REACH + 1)
+        return float((q[a:b] * np.arange(a, b)).sum() / max(q[a:b].sum(), 1e-9)) * STEP
+
+    start = np.array([place(a_in[k] + b_in[k]) for k in range(K)])
+    end = np.array([place(a_out[k] + b_out[k]) for k in range(K)])
+    return path._replace(start=start, end=end)
 
 
 class Partial(NamedTuple):

@@ -82,6 +82,23 @@ def test_decode_reports_an_unsure_edge():
     assert check.ranges(p.start_spread[1])[1] > check.ranges(p.start_spread[0])[1]
 
 
+def test_sound_lengths_leave_clear_edges_alone_and_settle_unclear_ones():
+    word, sounds = [0, 0, 1], ["m", "a", "s"]
+    s = _scores(200, [20, 40, 60], word)
+    p = search.decode(s, word)
+    q = search.with_lengths(s, word, sounds, p)
+    assert np.allclose(p.start, q.start, atol=2e-3)
+
+    word, sounds = [0, 0, 0], ["m", "a", "n"]
+    s = _scores(120, [20, 40, 60], word)
+    s.change[2, 60] = -20.0
+    s.change[2, 57] = s.change[2, 95] = 10.0  # equally good, but one leaves a very long vowel and a very short "n"
+    p = search.decode(s, word)
+    q = search.with_lengths(s, word, sounds, p)
+    assert abs(q.start[2] - 57 * STEP) < 0.01
+    assert (q.start_spread == p.start_spread).all()  # margins stay those of the plain search
+
+
 def test_decode_gives_up_when_the_audio_is_too_short():
     word = list(range(10))
     assert search.decode(_scores(40, list(range(2, 12)), word), word) is not None
