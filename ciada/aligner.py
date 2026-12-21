@@ -14,7 +14,7 @@ from . import letters, long, network, search, speech
 from .audio import SAMPLE_RATE, load_audio
 from .sounds import symbol, unit_table, units
 from .text import LANGUAGES as RULE_LANGUAGES
-from .text import fill_unreadable, insert_vowels, sounds_for
+from .text import fill_unreadable, insert_vowels, sounds_for, simple
 
 LONG = 30.0  # seconds; a longer recording is lined up roughly first and searched in pieces
 VOWELS_BY_EAR = ("ar", "ur")  # scripts that leave short vowels out
@@ -143,8 +143,9 @@ def _flat(word_sounds):
 
 
 def languages() -> tuple[str, ...]:
-    """Codes `align` can read text in. Any other language works with `sounds=`."""
-    return tuple(sorted(set(RULE_LANGUAGES) | set(letters.LANGUAGES())))
+    """Languages with a reader of their own. Text in any other language is read letter by letter
+    at the commonest value of each letter (see `ciada.text.simple.read_any`), or pass `sounds=`."""
+    return tuple(sorted(set(RULE_LANGUAGES) | set(simple.LANGUAGES) | set(letters.LANGUAGES())))
 
 
 def _spans(word_sounds, path) -> list[tuple[float, float]]:
@@ -162,23 +163,31 @@ def bare(word: str) -> str:
     return word[keep[0] : keep[-1] + 1] if keep else word
 
 
-def read(words: Sequence[str], language: str, log_probs: np.ndarray) -> list[list[str]]:
-    """The sounds of each word, from its spelling; a word no reader can read takes the sounds heard in its place.
+def spell(words: Sequence[str], language: str) -> list:
+    """The sounds of each word from its spelling alone; None for a word the language's reader cannot read.
 
-    A language with a rule reader is read by its rules. English, whose spelling follows no small
-    set of rules, is read by the letter model.
+    Hand-written readers first, then the table readers, then the letter model (English); a code
+    none of them knows is read by the any-language reader.
     """
     code = language if language in RULE_LANGUAGES else language.split("-")[0].lower()
     words = [bare(w) for w in words]
     if code in RULE_LANGUAGES:
-        sounds = sounds_for(words, language)
-    elif code in letters.LANGUAGES():
-        sounds = letters.default().read(words, code)
-    else:
-        raise ValueError(f"cannot read text in {language!r} (can read {', '.join(languages())}); pass the sounds of each word as sounds=")
+        return sounds_for(words, language)
+    if code in simple.LANGUAGES:
+        return [simple.read(w, code) for w in words]
+    if code in letters.LANGUAGES():
+        return letters.default().read(words, code)
+    if code.isalpha() and 2 <= len(code) <= 3:  # a language without a reader of its own
+        return [simple.read_any(w) for w in words]
+    raise ValueError(f"{language!r} is not a language code; use one from ciada.languages(), any other two- or three-letter code, or pass sounds=")
+
+
+def read(words: Sequence[str], language: str, log_probs: np.ndarray) -> list[list[str]]:
+    """The sounds of each word, from its spelling; a word no reader can read takes the sounds heard in its place."""
+    sounds = spell(words, language)
     if all(s is None for s in sounds):
         raise ValueError(f"none of the words could be read as {language!r}: check the language code, or pass sounds=")
-    return fill_unreadable(sounds, log_probs, units, symbol, weights=[max(len(w), 1) for w in words])
+    return fill_unreadable(sounds, log_probs, units, symbol, weights=[max(len(bare(w)), 1) for w in words])
 
 
 def align(
@@ -195,7 +204,7 @@ def align(
     audio: a path, file bytes, an array of samples or (array, rate); see `audio.load_audio`.
     text: the words that were said, as one string or a list of words.
     language: a code from `ciada.languages()`; the words are read into sounds by that language's
-        reader.
+        reader. Any other two- or three-letter code is read by the any-language reader.
     sounds: instead of `language`, the sounds of each word yourself, as lists of IPA strings (any
         language; `text` is then only used to label the words).
     check: also look for single words of the text that were never said (one extra pass per word).

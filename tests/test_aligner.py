@@ -375,3 +375,41 @@ def test_textgrid_covers_the_whole_recording():
     assert "intervals: size = 5" in words  # pause, word, pause, word, pause
     times = [float(x.split("=")[1]) for x in words.splitlines() if "xmin" in x or "xmax" in x][4:]
     assert times[0] == 0 and times[-1] == 2.0 and all(times[i] == times[i + 1] for i in range(1, len(times) - 1, 2))
+
+
+def test_table_readers_read_what_their_spelling_says():
+    from ciada.text import simple
+
+    cases = {
+        ("de", "Zeitung"): "tsaɪtuŋ", ("it", "famiglia"): "famiʎa", ("pt", "noite"): "noitʃi", ("pl", "cześć"): "tʃɛɕtɕ", ("tr", "çocuk"): "tʃodʒuk",
+        ("sw", "ng'ombe"): "ŋombe", ("uk", "їжа"): "jiʒa", ("ka", "გამარჯობა"): "gamardʒɔba", ("hi", "भारत"): "bʱaːrət", ("am", "ሰላም"): "səlam",
+    }  # fmt: skip
+    for (language, word), sounds in cases.items():
+        assert "".join(simple.read(word, language)) == sounds, (language, word)
+    assert simple.read("中文", "de") is None  # letters of another script: not this reader's word
+    assert len(simple.LANGUAGES) == len(set(simple.LANGUAGES)) >= 70
+
+
+def test_every_table_reads_its_own_vowels_and_parses():
+    from ciada.text import simple
+
+    for code in simple.LANGUAGES:
+        if code in simple._TABLES:
+            vowels = simple._TABLES[code][0]
+            assert simple.read(vowels[0] + vowels[-1], code), code
+
+
+def test_any_language_reader_takes_letters_at_their_commonest_value():
+    from ciada.text import simple
+
+    assert simple.read_any("shanyu") == ["ʃ", "a", "ɲ", "u"]
+    assert simple.read_any("ɲɔ́ɔ") == ["ɲ", "ɔ"]  # phonetic letters mean themselves, tone marks are dropped, a long vowel is one sound
+    assert simple.read_any("123") is None
+
+
+def test_an_unknown_language_code_falls_back_and_a_bad_one_is_refused():
+    lp = np.zeros((40, 127), np.float32)
+    assert ciada.aligner.read(["mata", "sepla"], "xx", lp) == [["m", "a", "t", "a"], ["s", "e", "p", "l", "a"]]
+    with pytest.raises(ValueError, match="not a language code"):
+        ciada.aligner.read(["mata"], "klingon-1", lp)
+    assert {"de", "hi", "sw", "es", "en"} <= set(ciada.languages())

@@ -17,6 +17,7 @@ from .cantonese import read_jyutping
 from .choose import ctc_log_prob, fill_unreadable, heard_units, insert_vowels
 from .french import read_french
 from .greek import read_greek
+from . import simple
 from .japanese import read_kana
 from .korean import read_hangul
 from .mandarin import read_pinyin

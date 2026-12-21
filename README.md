@@ -20,9 +20,15 @@ for word in result.words:
 
 Every word comes back with its start and end in seconds, the sounds inside it, and a margin for each edge: how far off that edge may be. The margins come from recordings with hand-placed edges, where about four real edges in five fell inside them.
 
-Words are read into sounds without a pronunciation dictionary. Most languages have a small reader made of rules: Arabic, Cantonese, French, Greek, Japanese, Korean, Mandarin, Russian, Spanish, Tamil, Thai, Urdu and Vietnamese. English spelling does not follow rules that fit in a table, so English is read by a small letter model that learned from recordings and their text. `ciada.languages()` lists the codes. Characters and kanji need a dictionary for their readings, which comes from an optional package: `pip install ciada[zh]`, `ciada[yue]` or `ciada[ja]`. Thai is written without spaces and is cut into words by another optional package, `ciada[th]`. Punctuation written against a word is ignored.
+Words are read into sounds without a pronunciation dictionary, in three ways:
 
-For any other language, pass the sounds of each word yourself as IPA:
+- Thirteen languages have a reader written and tuned by hand against recordings with hand-placed word edges: Arabic, Cantonese, French, Greek, Japanese, Korean, Mandarin, Russian, Spanish, Tamil, Thai, Urdu and Vietnamese. English spelling does not follow rules closely enough, so English is read by a small network that learned from recordings and their text.
+- 72 more languages whose spelling gives the sounds almost letter by letter have a one-line table each, from Afrikaans to Zulu, including eleven languages in the scripts of India, Amharic, Georgian and Armenian. `ciada.languages()` lists every code. These tables were written from the spelling rules. Three of them could be checked against hand-placed word edges (Brazilian Portuguese, Swedish, German); the others are untested on real marks.
+- Any other language is read letter by letter at the commonest value of each letter, after other scripts are turned into Latin letters (this last step needs `pip install ciada[any]`). Pass the language's two- or three-letter code. On field recordings of fifteen languages nobody wrote a reader for, this put 83 % of word edges within 25 ms of the hand-corrected ones, against 85 % with the linguists' own phonetic transcription. It does badly where spelling is far from sound: on French it scores 77 % where the French reader scores 98 %.
+
+Characters and kanji need a dictionary for their readings, which comes from an optional package: `pip install ciada[zh]`, `ciada[yue]` or `ciada[ja]`. Thai is written without spaces and is cut into words by another optional package, `ciada[th]`. Punctuation written against a word is ignored.
+
+You can always pass the sounds of each word yourself as IPA instead:
 
 ```python
 ciada.align("clip.wav", "guten Morgen", sounds=[["ɡ", "uː", "t", "ə", "n"], ["m", "ɔ", "ɐ", "ɡ", "ə", "n"]])
@@ -54,6 +60,8 @@ python -m ciada clip.wav "¿Dónde está la biblioteca?" es --textgrid clip.Text
 ```
 
 It needs numpy, onnxruntime, kaldi-native-fbank and soundfile. No PyTorch.
+
+The any-language reader uses the universal romanizer software 'uroman' written by Ulf Hermjakob, USC Information Sciences Institute (2015-2020), when it is installed.
 
 ## License
 

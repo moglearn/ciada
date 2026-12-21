@@ -1,0 +1,295 @@
+"""Readers for languages whose spelling gives the sounds almost letter by letter.
+
+One small table per language, read by one routine. A table is a string of entries
+`letters=sounds`: the longest entry that fits is taken, sounds are separated by dots, and
+nothing after the `=` means the letters are silent. An entry can ask for what comes next
+(`c/ei=s`: c before e or i) and for the start of the word (`^st=ʃ.t`). In the part after the
+slash `$` is the end of the word, `V` any vowel letter of the language and `C` anything else.
+A letter with an accent the table does not list is read as the plain letter.
+
+Three families of script are read by their own routine with one table for the whole family:
+the scripts of India (a consonant carries a vowel unless a sign says otherwise), Ethiopic
+(each character is a consonant and a vowel) and Cyrillic.
+
+These tables are broad: one sound per letter group, no stress, no vowel reduction. That is
+enough to line words up with audio, which is all the aligner asks of them.
+"""
+
+from __future__ import annotations
+
+import functools
+import unicodedata
+
+_LATIN = "a=a b=b c=k d=d e=e f=f g=g h=h i=i j=j k=k l=l m=m n=n o=o p=p q=k r=r s=s t=t u=u v=v w=w x=k.s y=j z=z"
+_SLAVIC = "c=ts č=tʃ š=ʃ ž=ʒ j=j h=x w=v x=k.s y=i q=k"
+_BANTU = "ch=tʃ sh=ʃ ny=ɲ ng'=ŋ ng=ŋ.g j=dʒ y=j c=tʃ"
+_IBERIAN = "ch=tʃ ll=ʎ ñ=ɲ c/eiéí=s qu/eiéí=k qu=k.w gu/eiéí=g gü=g.w h= v=b y=ʝ rr=r z=s x=k.s j=x g/eiéí=x"
+
+# code: (vowel letters, tables in the order they apply, later ones override)
+_TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
+    "de": ("aeiouyäöü", (_LATIN, "tsch=tʃ sch=ʃ chs=k.s ch=x ck=k ph=f qu=k.v ^sp=ʃ.p ^st=ʃ.t ie=iː ei=aɪ ai=aɪ eu=ɔʏ äu=ɔʏ au=aʊ ä=ɛ ö=ø ü=y ß=s z=ts tz=ts v=f w=v s/V=z ss=s th=t dt=t ng=ŋ nk=ŋ.k "
+                         "ah=aː eh=eː ih=iː oh=oː uh=uː äh=ɛː öh=øː üh=yː aa=aː ee=eː oo=oː b/$=p d/$=t g/$=k ig/$=ɪ.ç er/$=ɐ e/$=ə en/$=ə.n el/$=ə.l y=y pf=pf c=k")),
+    "nl": ("aeiouyĳ", (_LATIN, "ij=ɛi ĳ=ɛi ei=ɛi ui=œy ou=ʌu au=ʌu oe=u eu=ø ie=i aa=aː ee=eː oo=oː uu=y u=ʏ sch=s.x ch=x g=ɣ sj=ʃ tj=tʃ nj=ɲ ng=ŋ nk=ŋ.k w=ʋ c/eiy=s d/$=t b/$=p e/$=ə en/$=ə h=ɦ y=i x=k.s")),
+    "af": ("aeiouyêëôû", (_LATIN, "g=x v=f w=v oe=u ie=i eu=øə ui=œy y=əi tj=c dj=c sj=ʃ ng=ŋ nk=ŋ.k aa=ɑː ee=eə oo=oə ou=œu ê=ɛː ë=ə e/$=ə ch=x c=k d/$=t b/$=p")),
+    "sv": ("aeiouyåäö", (_LATIN, "skj=ɧ stj=ɧ sj=ɧ sch=ɧ ch=ɧ sk/eiyäö=ɧ tj=ɕ kj=ɕ k/eiyäö=ɕ g/eiyäö=j ng=ŋ nk=ŋ.k gn=ŋ.n å=o ä=ɛ ö=ø u=ʉ o=u y=y c/eiy=s ck=k z=s w=v rs=ʂ rt=ʈ rd=ɖ rn=ɳ rl=ɭ dj=j gj=j hj=j lj=j")),
+    "nb": ("aeiouyåæø", (_LATIN, "skj=ʃ sj=ʃ sk/iy=ʃ kj=ç k/iy=ç tj=ç g/iy=j gj=j hj=j hv=v lj=j rs=ʂ rt=ʈ rd=ɖ rn=ɳ rl=ɭ ng=ŋ nk=ŋ.k å=ɔ æ=æ ø=ø u=ʉ o=u y=y c/eiy=s ck=k z=s w=v")),
+    "fi": ("aeiouyäö", (_LATIN, "ä=æ ö=ø y=y a=ɑ ng=ŋ nk=ŋ.k c=k z=ts w=v")),
+    "et": ("aeiouõäöü", (_LATIN, "õ=ɤ ä=æ ö=ø ü=y š=ʃ ž=ʒ c=ts w=v y=i")),
+    "hu": ("aáeéiíoóöőuúüű", (_LATIN, "dzs=dʒ cs=tʃ dz=dz gy=ɟ ly=j ny=ɲ sz=s zs=ʒ ty=c s=ʃ c=ts a=ɒ á=aː e=ɛ é=eː í=iː ó=oː ö=ø ő=øː ú=uː ü=y ű=yː w=v y=i")),
+    "pl": ("aąeęioóuy", (_LATIN, "dzi/V=dʑ dzi=dʑ.i ci/V=tɕ ci=tɕ.i si/V=ɕ si=ɕ.i zi/V=ʑ zi=ʑ.i ni/V=ɲ ni=ɲ.i ch=x cz=tʃ dz=dz dź=dʑ dż=dʒ rz=ʒ sz=ʃ ć=tɕ ś=ɕ ź=ʑ ż=ʒ ł=w ń=ɲ w=v c=ts ą=ɔ.n ę=ɛ.n ę/$=ɛ ó=u y=ɨ e=ɛ o=ɔ h=x "
+                         "b/$=p d/$=t g/$=k w/$=f z/$=s ż/$=ʃ")),
+    "cs": ("aáeéěiíoóuúůyý", (_LATIN, _SLAVIC, "ch=x ř=r ď=ɟ ť=c ň=ɲ dě=ɟ.ɛ tě=c.ɛ ně=ɲ.ɛ mě=m.ɲ.ɛ ě=j.ɛ di=ɟ.i ti=c.i ni=ɲ.i dí=ɟ.iː tí=c.iː ní=ɲ.iː e=ɛ é=ɛː á=aː í=iː ý=iː ó=oː ú=uː ů=uː ou=oʊ h=ɦ")),
+    "sk": ("aáäeéiíoóôuúyý", (_LATIN, _SLAVIC, "ch=x dž=dʒ dz=dz ď=ɟ ť=c ň=ɲ ľ=ʎ ĺ=l ŕ=r ô=u.o ä=ɛ de=ɟ.ɛ te=c.ɛ ne=ɲ.ɛ di=ɟ.i ti=c.i ni=ɲ.i e=ɛ á=aː é=ɛː í=iː ý=iː ó=oː ú=uː h=ɦ")),
+    "sl": ("aeiou", (_LATIN, _SLAVIC, "e=ɛ o=ɔ lj=l.j nj=n.j")),
+    "hr": ("aeiou", (_LATIN, _SLAVIC, "dž=dʒ ć=tɕ đ=dʑ lj=ʎ nj=ɲ")),
+    "lt": ("aąeęėiįyouųū", (_LATIN, _SLAVIC, "ch=x dž=dʒ dz=dz ą=aː ę=eː ė=eː į=iː ų=uː ū=uː y=iː e=ɛ o=oː h=ɣ")),
+    "lv": ("aāeēiīouū", (_LATIN, _SLAVIC, "dž=dʒ dz=dz ģ=ɟ ķ=c ļ=ʎ ņ=ɲ ā=aː ē=eː ī=iː ū=uː o=u.o")),
+    "ro": ("aăâeiîou", (_LATIN, "ă=ə â=ɨ î=ɨ ș=ʃ ş=ʃ ț=ts ţ=ts che=k.e chi=k.i ghe=g.e ghi=g.i c/ei=tʃ g/ei=dʒ j=ʒ y=i w=v")),
+    "it": ("aeiouàèéìòù", (_LATIN, "gli/V=ʎ gli=ʎ.i gn=ɲ sci/aou=ʃ sc/ei=ʃ ci/aou=tʃ gi/aou=dʒ c/eièéì=tʃ g/eièéì=dʒ ch=k gh=g qu=k.w gu/V=g.w h= z=ts y=i w=v")),
+    "pt": ("aáàâãeéêiíoóôõuú", (_LATIN, "ch=ʃ lh=ʎ nh=ɲ ç=s c/eiéêí=s qu/eiéêí=k qu=k.w gu/eiéêí=g g/eiéêí=ʒ j=ʒ x=ʃ ss=s rr=ʁ ^r=ʁ r=ɾ ão=ɐ̃.w ã=ɐ̃ õ=õ am/$=ɐ̃.w em/$=ẽ o/$=u os/$=u.s e/$=i es/$=i.s te/$=tʃ.i de/$=dʒ.i ti=tʃ.i di=dʒ.i l/$=w h= z/$=s ou=o y=i w=v")),
+    "ca": ("aàeèéiíïoòóuúü", (_LATIN, _IBERIAN, "l·l=l ny=ɲ ç=s g/eiéèí=ʒ j=ʒ x=ʃ tx=tʃ ig/$=tʃ ss=s y=i z=z è=ɛ ò=ɔ")),
+    "gl": ("aáeéiíoóuúü", (_LATIN, _IBERIAN, "x=ʃ nh=ŋ c/eiéí=θ z=θ g/eiéí=x j=ʃ")),
+    "ast": ("aáeéiíoóuúü", (_LATIN, _IBERIAN, "x=ʃ c/eiéí=θ z=θ")),
+    "tr": ("aeıioöuüâîû", (_LATIN, "c=dʒ ç=tʃ ş=ʃ ğ= ı=ɯ ö=ø ü=y j=ʒ y=j")),
+    "az": ("aeəıioöuü", (_LATIN, "c=dʒ ç=tʃ ş=ʃ ğ=ɣ x=x q=g ı=ɯ ö=ø ü=y ə=æ j=ʒ y=j")),
+    "uz": ("aeiou", (_LATIN, "ch=tʃ sh=ʃ ng=ŋ oʻ=o o'=o o‘=o gʻ=ɣ g'=ɣ g‘=ɣ o=ɒ x=χ q=q j=dʒ y=j ʼ= '= ’=")),
+    "id": ("aeiou", (_LATIN, "ngg=ŋ.g ng=ŋ ny=ɲ sy=ʃ kh=x c=tʃ j=dʒ y=j e=ə é=e v=f")),
+    "ms": ("aeiou", (_LATIN, "ngg=ŋ.g ng=ŋ ny=ɲ sy=ʃ kh=x gh=ɣ c=tʃ j=dʒ y=j e=ə é=e v=f")),
+    "jv": ("aeiouèé", (_LATIN, "ngg=ŋ.g ng=ŋ ny=ɲ dh=ɖ th=ʈ c=tʃ j=dʒ y=j e=ə è=ɛ é=e")),
+    "fil": ("aeiou", (_LATIN, "ng=ŋ ts=tʃ dy=dʒ sy=ʃ ñ=ɲ y=j j=dʒ c/ei=s z=s v=b f=p")),
+    "ceb": ("aeiou", (_LATIN, "ng=ŋ ts=tʃ dy=dʒ sy=ʃ ñ=ɲ y=j j=dʒ c/ei=s z=s v=b f=p e=i o=u")),
+    "mi": ("aeiouāēīōū", (_LATIN, "wh=f ng=ŋ r=ɾ ā=aː ē=eː ī=iː ō=oː ū=uː")),
+    "sw": ("aeiou", (_LATIN, _BANTU, "dh=ð th=θ gh=ɣ kh=x")),
+    "sn": ("aeiou", (_LATIN, _BANTU, "zh=ʒ n'=ŋ bh=b dh=d ph=p th=t kh=k sv=s zv=z ts=ts dz=dz v=v")),
+    "ny": ("aeiou", (_LATIN, _BANTU, "ŵ=w ph=p th=t kh=k ts=ts dz=dz zy=ʒ")),
+    "lg": ("aeiou", (_LATIN, _BANTU, "ŋ=ŋ")),
+    "ln": ("aeiouɛɔ", (_LATIN, _BANTU, "ɛ=ɛ ɔ=ɔ")),
+    "zu": ("aeiou", (_LATIN, _BANTU, "tsh=tʃ hl=ɬ dl=ɮ gc=ǀ gq=ǃ gx=ǁ nc=ǀ nq=ǃ nx=ǁ ch=ǀ qh=ǃ xh=ǁ c=ǀ q=ǃ x=ǁ ph=p th=t kh=k bh=b ng=ŋ.g")),
+    "xh": ("aeiou", (_LATIN, _BANTU, "tsh=tʃ hl=ɬ dl=ɮ gc=ǀ gq=ǃ gx=ǁ nc=ǀ nq=ǃ nx=ǁ ch=ǀ qh=ǃ xh=ǁ c=ǀ q=ǃ x=ǁ ph=p th=t kh=k bh=b rh=x ty=c dy=ɟ ng=ŋ.g")),
+    "luo": ("aeiou", (_LATIN, _BANTU, "dh=ð th=θ ng=ŋ.g")),
+    "ff": ("aeiou", (_LATIN, "c=tʃ j=dʒ ny=ɲ ñ=ɲ ŋ=ŋ ɓ=ɓ ɗ=ɗ ƴ=j y=j mb=m.b nd=n.d ng=ŋ.g nj=n.dʒ")),
+    "wo": ("aeiouàéëó", (_LATIN, "c=c j=ɟ ñ=ɲ ŋ=ŋ x=x q=q é=e ë=ə ó=o y=j")),
+    "om": ("aeiou", (_LATIN, "ch=tʃ sh=ʃ ny=ɲ dh=ɗ ph=p c=tʃ q=k x=t j=dʒ y=j '=ʔ ’=ʔ")),
+    "so": ("aeiou", (_LATIN, "c=ʕ x=ħ q=q dh=ɖ sh=ʃ kh=χ j=dʒ y=j '=ʔ ’=ʔ")),
+    "ha": ("aeiou", (_LATIN, "c=tʃ j=dʒ sh=ʃ ts=ts ƙ=k ɗ=ɗ ɓ=ɓ y=j '=ʔ ’=ʔ")),
+    "yo": ("aeẹioọu", (_LATIN, "ẹ=ɛ ọ=ɔ ṣ=ʃ gb=gb p=kp j=dʒ y=j")),
+    "ig": ("aeiịoọuụ", (_LATIN, "ị=ɪ ọ=ɔ ụ=ʊ ṅ=ŋ ch=tʃ gb=gb kp=kp gh=ɣ gw=g.w kw=k.w nw=ŋ.w ny=ɲ sh=ʃ j=dʒ y=j")),
+    "mt": ("aeiouàèìòù", (_LATIN, "ċ=tʃ ġ=dʒ għ= h= ħ=ħ q=ʔ x=ʃ ż=z z=ts ie=iː w=w")),
+    "cy": ("aeiouwyâêîôûŵŷ", (_LATIN, "ch=χ dd=ð ff=f f=v ll=ɬ ng=ŋ ph=f rh=r th=θ w=u y=ə u=i c=k")),
+    "ka": ("აეიოუ", ("ა=a ბ=b გ=g დ=d ე=ɛ ვ=v ზ=z თ=t ი=i კ=k ლ=l მ=m ნ=n ო=ɔ პ=p ჟ=ʒ რ=r ს=s ტ=t უ=u ფ=p ქ=k ღ=ɣ ყ=q შ=ʃ ჩ=tʃ ც=ts ძ=dz წ=ts ჭ=tʃ ხ=x ჯ=dʒ ჰ=h",)),
+    "hy": ("աեէըիոօ", ("ու=u և=e.v ^ե=j.e ^ո=v.o ա=ɑ բ=b գ=g դ=d ե=e զ=z է=e ը=ə թ=t ժ=ʒ ի=i լ=l խ=χ ծ=ts կ=k հ=h ձ=dz ղ=ʁ ճ=tʃ մ=m յ=j ն=n շ=ʃ ո=o չ=tʃ պ=p ջ=dʒ ռ=r ս=s վ=v տ=t ր=ɾ ց=ts ւ=v փ=p ք=k օ=o ֆ=f",)),
+    "ckb": ("اەێیۆو", ("وو=uː ا=aː ە=a ێ=e ی/V=j ^ی=j ی=iː ۆ=o ^و=w و/V=w و=u ڕ=r ڵ=l ڤ=v پ=p چ=tʃ ژ=ʒ گ=g ک=k ك=k ش=ʃ خ=x غ=ɣ ح=ħ ع=ʕ ق=q ه=h ھ=h ج=dʒ ئ= ز=z س=s ت=t د=d ر=ɾ ل=l م=m ن=n ب=b ف=f ي=iː ى=iː ة=a",)),
+}
+
+_CYRILLIC = "а=a б=b в=v г=g д=d е=e ж=ʒ з=z и=i й=j к=k л=l м=m н=n о=o п=p р=r с=s т=t у=u ф=f х=x ц=ts ч=tʃ ш=ʃ щ=ʃ.tʃ ъ= ы=ɨ ь= э=e ю=j.u я=j.a ё=j.o '= ’= ʼ="
+_TABLES.update({
+    "uk": ("аеєиіїоуюя", (_CYRILLIC, "г=ɦ ґ=g и=ɪ і=i ї=j.i є=j.e")),
+    "be": ("аеёіоуыэюя", (_CYRILLIC, "г=ɣ ў=w і=i е=j.e дз=dz дж=dʒ шч=ʃ.tʃ")),
+    "bg": ("аеиоуъюя", (_CYRILLIC, "ъ=ɤ щ=ʃ.t")),
+    "mk": ("аеиоу", (_CYRILLIC, "ѓ=ɟ ќ=c ѕ=dz џ=dʒ љ=ʎ њ=ɲ ј=j")),
+    "sr": ("аеиоуaeiou", (_LATIN, _SLAVIC, "dž=dʒ ć=tɕ đ=dʑ lj=ʎ nj=ɲ", _CYRILLIC, "ђ=dʑ ћ=tɕ џ=dʒ љ=ʎ њ=ɲ ј=j")),
+    "kk": ("аәеиоөуұүыіэюя", (_CYRILLIC, "ә=æ ғ=ʁ қ=q ң=ŋ ө=ø ұ=ʊ ү=y һ=h і=ɪ ы=ə у/V=w у=u")),
+    "ky": ("аеиоөуүыэюя", (_CYRILLIC, "ң=ŋ ө=ø ү=y ж=dʒ ы=ɯ")),
+    "tg": ("аеиӣоуӯэюя", (_CYRILLIC, "ғ=ʁ қ=q ӣ=i ӯ=ɵ ҳ=h ҷ=dʒ ъ=ʔ")),
+    "mn": ("аеиоөуүыэюя", (_CYRILLIC, "ө=ɵ ү=u у=ʊ ж=dʒ з=dz х=x е=j.e")),
+})
+_TABLES["bs"] = _TABLES["hr"]
+# any other language: the commonest values of Latin letters across the world's spellings
+_TABLES["*"] = ("aeiouɛɔəɨʉɪʊæøœɑ", (_LATIN, "ch=tʃ sh=ʃ zh=ʒ ng=ŋ ny=ɲ kh=x gh=ɣ th=t ph=p dh=d bh=b c=k j=dʒ y=j q=k '=ʔ ’=ʔ ʼ=ʔ ꞌ=ʔ š=ʃ ž=ʒ č=tʃ ǯ=dʒ ǰ=dʒ ñ=ɲ ʤ=dʒ ʧ=tʃ ʦ=ts ʣ=dz ɡ=g"))
+
+_IPA = set("æçðøħŋœǀǁǂǃɐɑɒɓɔɕɖɗɘəɛɜɞɟɠɢɣɤɥɦɧɨɪɬɭɮɯɰɱɲɳɴɵɶɸɹɺɻɽɾʀʁʂʃʄʈʉʊʋʌʍʎʏʐʑʒʔʕʘʙʛʜʝʟʡʢβθχ")
+
+
+@functools.lru_cache(maxsize=None)
+def _table(code: str):
+    vowels, parts = _TABLES[code]
+    entries: dict[tuple[bool, str, str | None], list[str]] = {}
+    for part in parts:
+        for item in part.split():
+            left, _, right = item.partition("=")
+            start = left.startswith("^")
+            letters, _, after = left.lstrip("^").partition("/")
+            entries[(start, letters, after or None)] = [s for s in right.split(".") if s]
+    by_first: dict[str, list] = {}
+    for (start, letters, after), sounds in entries.items():
+        by_first.setdefault(letters[0], []).append((letters, start, after, sounds))
+    for rows in by_first.values():  # longest first; among equals, the ones with a condition first
+        rows.sort(key=lambda r: (-len(r[0]), not r[1], r[2] is None))
+    return set(vowels), by_first
+
+
+def _table_read(word: str, code: str) -> list[str] | None:
+    vowels, by_first = _table(code)
+    w = unicodedata.normalize("NFC", word.strip().lower())
+    out: list[str] = []
+    i, n, known = 0, len(w), False
+
+    def fits(row, at: int, text: str) -> bool:
+        letters, start, after, _ = row
+        if not text.startswith(letters, at) or (start and at != 0):
+            return False
+        if after is None:
+            return True
+        k = at + len(letters)
+        nxt = text[k] if k < len(text) else "$"
+        return nxt in after or ("V" in after and nxt in vowels) or ("C" in after and nxt != "$" and nxt not in vowels)
+
+    while i < n:
+        row = next((r for r in by_first.get(w[i], ()) if fits(r, i, w)), None)
+        if row is None:  # an accent the table does not list: read the plain letter
+            plain = unicodedata.normalize("NFD", w[i])[0]
+            if plain != w[i] and plain in by_first:
+                swapped = w[:i] + plain + w[i + 1 :]
+                row = next((r for r in by_first[plain] if fits(r, i, swapped)), None)
+        if row is None and code == "*" and w[i] in _IPA:
+            row = (w[i], False, None, [w[i]])  # many spellings borrow phonetic letters; they mean themselves
+        if row is None:
+            if unicodedata.category(w[i])[0] == "L" and code != "*":
+                return None  # a letter of another script
+            i += 1
+            continue
+        known = True
+        for s in row[3]:
+            if not out or out[-1] != s:
+                out.append(s)
+        i += len(row[0])
+    return out if known and out else None
+
+
+# ---- the scripts of India: one layout, shifted per script -------------------------------------
+
+_INDIC_BASE = {"hi": 0x0900, "mr": 0x0900, "ne": 0x0900, "bn": 0x0980, "as": 0x0980, "pa": 0x0A00, "gu": 0x0A80, "or": 0x0B00, "te": 0x0C00, "kn": 0x0C80, "ml": 0x0D00}
+_INDIC_INHERENT = {"hi": "ə", "mr": "ə", "ne": "ʌ", "gu": "ə", "pa": "ə", "bn": "ɔ", "as": "ɔ", "or": "ɔ", "te": "a", "kn": "a", "ml": "a"}
+_INDIC_DROPS = ("hi", "mr", "ne", "gu", "pa", "bn", "as")  # the carried vowel is not said at the end of a word
+_INDIC_CONSONANTS = {
+    0x15: "k", 0x16: "kʰ", 0x17: "g", 0x18: "gʱ", 0x19: "ŋ", 0x1A: "tʃ", 0x1B: "tʃʰ", 0x1C: "dʒ", 0x1D: "dʒʱ", 0x1E: "ɲ", 0x1F: "ʈ", 0x20: "ʈʰ", 0x21: "ɖ", 0x22: "ɖʱ", 0x23: "ɳ",
+    0x24: "t", 0x25: "tʰ", 0x26: "d", 0x27: "dʱ", 0x28: "n", 0x29: "n", 0x2A: "p", 0x2B: "pʰ", 0x2C: "b", 0x2D: "bʱ", 0x2E: "m", 0x2F: "j", 0x30: "r", 0x31: "r", 0x32: "l", 0x33: "ɭ",
+    0x34: "ɻ", 0x35: "ʋ", 0x36: "ʃ", 0x37: "ʂ", 0x38: "s", 0x39: "ɦ",
+    0x58: "q", 0x59: "x", 0x5A: "ɣ", 0x5B: "z", 0x5C: "ɽ", 0x5D: "ɽʱ", 0x5E: "f", 0x5F: "j",
+}  # fmt: skip
+_INDIC_VOWELS = {0x05: None, 0x06: "aː", 0x07: "i", 0x08: "iː", 0x09: "u", 0x0A: "uː", 0x0B: "r.i", 0x0D: "ɛ", 0x0E: "e", 0x0F: "eː", 0x10: "ɛː", 0x11: "ɔ", 0x12: "o", 0x13: "oː", 0x14: "ɔː"}
+_INDIC_SIGNS = {0x3E: "aː", 0x3F: "i", 0x40: "iː", 0x41: "u", 0x42: "uː", 0x43: "r.i", 0x45: "ɛ", 0x46: "e", 0x47: "eː", 0x48: "ɛː", 0x49: "ɔ", 0x4A: "o", 0x4B: "oː", 0x4C: "ɔː"}
+_INDIC_NUKTA = {"k": "q", "kʰ": "x", "g": "ɣ", "dʒ": "z", "ɖ": "ɽ", "ɖʱ": "ɽʱ", "pʰ": "f", "j": "j"}
+_INDIC_OWN = {
+    "bn": {0x2F: "dʒ", 0x5F: "j", 0x38: "ʃ", 0x37: "ʃ", 0x35: "b", 0x10: "o.i", 0x14: "o.u", 0x48: "o.i", 0x4C: "o.u", 0x0F: "e", 0x13: "o", 0x47: "e", 0x4B: "o", 0x06: "a", 0x3E: "a", 0x4E: "t"},
+    "as": {0x2F: "dʒ", 0x5F: "j", 0x38: "x", 0x37: "x", 0x36: "x", 0x1A: "s", 0x1B: "s", 0x70: "r", 0x71: "w", 0x10: "o.i", 0x14: "o.u", 0x48: "o.i", 0x4C: "o.u", 0x0F: "e", 0x13: "o", 0x47: "e", 0x4B: "o", 0x06: "a", 0x3E: "a", 0x4E: "t"},
+    "or": {0x2F: "dʒ", 0x5F: "j", 0x06: "a", 0x3E: "a", 0x0F: "e", 0x13: "o", 0x47: "e", 0x4B: "o", 0x10: "o.i", 0x14: "o.u", 0x48: "o.i", 0x4C: "o.u", 0x71: "w"},
+    "mr": {0x10: "ə.i", 0x14: "ə.u", 0x48: "ə.i", 0x4C: "ə.u"},
+    "ne": {0x10: "ʌ.i", 0x14: "ʌ.u", 0x48: "ʌ.i", 0x4C: "ʌ.u", 0x06: "a", 0x3E: "a"},
+    "te": {0x10: "a.i", 0x14: "a.u", 0x48: "a.i", 0x4C: "a.u", 0x39: "h"},
+    "kn": {0x10: "a.i", 0x14: "a.u", 0x48: "a.i", 0x4C: "a.u", 0x39: "h"},
+    "ml": {0x10: "a.i", 0x14: "a.u", 0x48: "a.i", 0x4C: "a.u", 0x39: "h", 0x7A: "ɳ", 0x7B: "n", 0x7C: "r", 0x7D: "l", 0x7E: "ɭ", 0x7F: "k", 0x57: "u"},
+    "pa": {0x70: "n", 0x71: "", 0x39: "h"},
+}  # fmt: skip
+_VOWELISH = set("aeiouɔəʌɛ")
+
+
+def _indic_read(word: str, code: str) -> list[str] | None:
+    base, inherent, own = _INDIC_BASE[code], _INDIC_INHERENT[code], _INDIC_OWN.get(code, {})
+    out: list[str] = []  # sounds; a carried vowel is marked by a trailing "?" until it is kept or dropped
+    seen = False
+    for ch in unicodedata.normalize("NFC", word.strip()):
+        k = ord(ch) - base
+        if not 0 <= k < 0x80:
+            if unicodedata.category(ch)[0] == "L":
+                return None
+            continue
+        seen = True
+        carried = bool(out) and out[-1].endswith("?")
+        if k in own and k not in _INDIC_SIGNS and k not in _INDIC_VOWELS and k not in _INDIC_CONSONANTS:
+            if own[k]:
+                out.append(own[k])
+        elif k in _INDIC_CONSONANTS:
+            out += [own.get(k, _INDIC_CONSONANTS[k]), inherent + "?"]
+        elif k in _INDIC_VOWELS:
+            v = own.get(k, _INDIC_VOWELS[k]) or inherent
+            out += v.split(".")
+        elif k in _INDIC_SIGNS:
+            if carried:
+                out.pop()
+            out += own.get(k, _INDIC_SIGNS[k]).split(".")
+        elif k == 0x4D:  # the sign that takes the carried vowel away
+            if carried:
+                out.pop()
+        elif k == 0x3C:  # a dot under the consonant: a borrowed sound
+            j = len(out) - (2 if carried else 1)
+            if j >= 0:
+                out[j] = _INDIC_NUKTA.get(out[j], out[j])
+        elif k in (0x01, 0x02):  # nasal signs
+            out.append("n")
+        elif k == 0x03:
+            out.append("h")
+    if not seen:
+        return None
+    drops = code in _INDIC_DROPS
+    if drops and len(out) > 2 and out[-1].endswith("?"):
+        out.pop()
+    if drops:  # a carried vowel between two consonants that each have a vowel on the other side is dropped too
+        is_v = lambda s: s.rstrip("?")[:1] in _VOWELISH
+        for i in range(len(out) - 3, 1, -1):
+            if out[i].endswith("?") and not is_v(out[i - 1]) and is_v(out[i - 2]) and not is_v(out[i + 1]) and i + 2 < len(out) and is_v(out[i + 2]):
+                del out[i]
+    merged: list[str] = []
+    for s in (s.rstrip("?") for s in out):
+        if s and (not merged or merged[-1] != s):
+            merged.append(s)
+    return merged or None
+
+
+# ---- Ethiopic: every character is a consonant row and a vowel column ---------------------------
+
+_ETHIOPIC_ROWS = ["h", "l", "h", "m", "s", "r", "s", "ʃ", "k", "k.w", "k", "k.w", "b", "v", "t", "tʃ", "h", "h.w", "n", "ɲ", "", "k", "k.w", "h", "h.w", "w", "", "z", "ʒ", "j", "d", "ɖ",
+                  "dʒ", "g", "g.w", "ŋ", "t", "tʃ", "p", "ts", "ts", "f", "p"]  # fmt: skip
+_ETHIOPIC_VOWELS = ["ə", "u", "i", "a", "e", "ɨ", "o", "a"]
+
+
+def _ethiopic_read(word: str, code: str) -> list[str] | None:
+    out: list[str] = []
+    chars = [c for c in word.strip() if unicodedata.category(c)[0] == "L"]
+    for at, ch in enumerate(chars):
+        k = ord(ch) - 0x1200
+        if not 0 <= k < 8 * len(_ETHIOPIC_ROWS):
+            return None
+        row, col = divmod(k, 8)
+        consonant = _ETHIOPIC_ROWS[row]
+        out += [s for s in consonant.split(".") if s]
+        if col == 7 and consonant:
+            out.append("w")
+        vowel = "a" if col == 0 and row in (0, 2, 16, 20, 26) else _ETHIOPIC_VOWELS[col]
+        if col == 5 and at == len(chars) - 1 and consonant:
+            continue  # the sixth form at the end of a word is the bare consonant
+        out.append(vowel)
+    return out or None
+
+
+LANGUAGES: tuple[str, ...] = tuple(sorted((set(_TABLES) - {"*"}) | set(_INDIC_BASE) | {"am"}))
+_ROMANIZER: list = []
+
+
+def romanize(word: str) -> str:
+    """A word in any script as Latin letters (through the optional package uroman); Latin-script words are returned as they are."""
+    if not any(unicodedata.category(c)[0] == "L" and not unicodedata.name(c, "").startswith("LATIN") and c not in _IPA for c in word):
+        return word
+    if not _ROMANIZER:
+        try:
+            import uroman
+        except ImportError as e:  # pragma: no cover
+            raise ImportError("text in a script without a reader of its own needs uroman: pip install ciada[any]") from e
+        _ROMANIZER.append(uroman.Uroman())
+    return "".join(c for c in _ROMANIZER[0].romanize_string(word).lower() if unicodedata.category(c)[0] in "LM") or word
+
+
+def read_any(word: str) -> list[str] | None:
+    """Sounds of a word in a language without a table: its letters at their commonest values, other scripts turned into Latin letters first."""
+    return _table_read(romanize(word), "*")
+
+
+def read(word: str, language: str) -> list[str] | None:
+    """Sounds of one written word, or None when it holds letters the language's table does not know."""
+    if language in _TABLES:
+        return _table_read(word, language)
+    if language in _INDIC_BASE:
+        return _indic_read(word, language)
+    if language == "am":
+        return _ethiopic_read(word, language)
+    raise ValueError(f"no table for {language!r}")

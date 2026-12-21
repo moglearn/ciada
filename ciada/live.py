@@ -22,13 +22,11 @@ from typing import Sequence
 
 import numpy as np
 
-from . import letters, network, search, speech
-from .aligner import Sound, Word, _flat, bare, split
+from . import network, search, speech
+from .aligner import Sound, Word, _flat, spell, split
 from .audio import SAMPLE_RATE, load_audio
 from .long import heard as heard_sounds
 from .sounds import units
-from .text import LANGUAGES as RULE_LANGUAGES
-from .text import sounds_for
 from .text.choose import ctc_log_prob
 
 CONTEXT = 2.0  # seconds of audio before the open stretch that the speech model also hears
@@ -43,14 +41,7 @@ _LEVEL_STEPS = int(30.0 / speech.STEP)  # loudness is judged over the last 30 s
 
 
 def _read(words: Sequence[str], language: str) -> list[list[str]]:
-    code = language if language in RULE_LANGUAGES else language.split("-")[0].lower()
-    clean = [bare(w) for w in words]
-    if code in RULE_LANGUAGES:
-        sounds = sounds_for(clean, language)
-    elif code in letters.LANGUAGES():
-        sounds = letters.default().read(clean, code)
-    else:
-        raise ValueError(f"cannot read text in {language!r}; pass the sounds of each word as sounds=")
+    sounds = spell(words, language)
     unread = [w for w, s in zip(words, sounds) if not s]
     if unread:
         raise ValueError(f"cannot read {unread[0]!r} as {language!r}: live alignment needs every word readable, or sounds=")
