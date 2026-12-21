@@ -281,6 +281,90 @@ def _lao_read(word: str) -> list[str] | None:
     return _table_read("".join(out), "lo")
 
 
+# ---- Burmese: a consonant, its vowel signs, and a closing consonant that changes the vowel ------
+
+_MY_CONS = {
+    "က": "k", "ခ": "kʰ", "ဂ": "g", "ဃ": "g", "င": "ŋ", "စ": "s", "ဆ": "s", "ဇ": "z", "ဈ": "z", "ဉ": "ɲ", "ည": "ɲ", "ဋ": "t", "ဌ": "tʰ", "ဍ": "d", "ဎ": "d", "ဏ": "n",
+    "တ": "t", "ထ": "tʰ", "ဒ": "d", "ဓ": "d", "န": "n", "ပ": "p", "ဖ": "pʰ", "ဗ": "b", "ဘ": "b", "မ": "m", "ယ": "j", "ရ": "j", "လ": "l", "ဝ": "w", "သ": "θ", "ဟ": "h", "ဠ": "l", "အ": "",
+}  # fmt: skip
+_MY_OWN_VOWEL = {"ဣ": "i", "ဤ": "i", "ဥ": "u", "ဦ": "u", "ဧ": "e", "ဩ": "ɔ", "ဪ": "ɔ", "၏": "i", "ဿ": "θ"}
+_MY_PALATAL = {"k": "tɕ", "kʰ": "tɕʰ", "g": "dʑ"}
+_MY_ASAT, _MY_STACK = "\u103a", "\u1039"
+_MY_CLOSE = {"က": "K", "င": "NG", "စ": "S", "ည": "NY", "ဉ": "NYN", "တ": "T", "ပ": "T", "န": "N", "မ": "N", "ယ": "Y"}
+
+
+def _burmese_read(word: str) -> list[str] | None:
+    w = [c for c in unicodedata.normalize("NFC", word.strip()) if c not in "\u1037\u1038\u200b\u200c"]  # tone marks carry no sound of their own
+    out: list[str] = []
+    i, n, seen = 0, len(w), False
+    at = lambda k: w[k] if k < n else ""
+    while i < n:
+        c = w[i]
+        if c in _MY_OWN_VOWEL:
+            out.append(_MY_OWN_VOWEL[c]); seen = True; i += 1
+            continue
+        if c not in _MY_CONS:
+            if unicodedata.category(c)[0] == "L":
+                return None
+            i += 1
+            continue
+        seen = True
+        first = _MY_CONS[c]
+        i += 1
+        signs = ""
+        while at(i) and "\u102b" <= at(i) <= "\u103e" and at(i) not in (_MY_ASAT, _MY_STACK) or at(i) == "\u1036":
+            signs += w[i]
+            i += 1
+        glide_j, glide_w, breathy = any(x in signs for x in "\u103b\u103c"), "\u103d" in signs, "\u103e" in signs
+        if at(i) == _MY_ASAT:  # the sign that closes an open vowel, as in ော်
+            i += 1
+        close = ""
+        if at(i) in _MY_CONS and at(i + 1) in (_MY_ASAT, _MY_STACK):
+            close = _MY_CLOSE.get(w[i], "X")
+            i += 2
+            if at(i) == _MY_STACK:  # the closing consonant written above the next one
+                i += 1
+        elif "\u1036" in signs:
+            close = "N"
+        e, aa, ih, uh, ai = "\u1031" in signs, any(x in signs for x in "\u102b\u102c"), any(x in signs for x in "\u102d\u102e"), any(x in signs for x in "\u102f\u1030"), "\u1032" in signs
+        base = "ɔ" if e and aa else "o" if ih and uh else "e" if e else "ɛ" if ai else "a" if aa else "i" if ih else "u" if uh else ""
+        w_is_vowel = glide_w and not base and close in ("T", "N")
+        if close == "K":
+            rhyme = ["a", "u"] if base == "ɔ" else ["a", "i"] if base == "o" else ["ɛ"]
+        elif close == "NG":
+            rhyme = ["a", "u", "n"] if base == "ɔ" else ["a", "i", "n"] if base == "o" else ["i", "n"]
+        elif close in ("S", "NY"):
+            rhyme = ["i"]
+        elif close == "NYN":
+            rhyme = ["i", "n"]
+        elif close in ("T", "N"):
+            rhyme = ["e", "i"] if base == "i" else ["o", "u"] if base == "u" else ["u"] if w_is_vowel else [base or "a"]
+            if close == "N":
+                rhyme.append("n")
+        elif close == "Y":
+            rhyme = ["ɛ"]
+        else:
+            rhyme = [base or "a"]
+        if breathy and c in "ရယ" or (breathy and glide_j and c == "သ"):
+            first = "ʃ"
+        elif glide_j:
+            first = _MY_PALATAL.get(first, first)
+            if first not in _MY_PALATAL.values():
+                out.append(first); first = "j"
+        if first:
+            out.append(first)
+        if glide_w and not w_is_vowel:
+            out.append("w")
+        out += rhyme
+    if not seen:
+        return None
+    merged: list[str] = []
+    for x in out:
+        if not merged or merged[-1] != x:
+            merged.append(x)
+    return merged or None
+
+
 # ---- Ethiopic: every character is a consonant row and a vowel column ---------------------------
 
 _ETHIOPIC_ROWS = ["h", "l", "h", "m", "s", "r", "s", "ʃ", "k", "k.w", "k", "k.w", "b", "v", "t", "tʃ", "h", "h.w", "n", "ɲ", "", "k", "k.w", "h", "h.w", "w", "", "z", "ʒ", "j", "d", "ɖ",
@@ -307,7 +391,7 @@ def _ethiopic_read(word: str, code: str) -> list[str] | None:
     return out or None
 
 
-LANGUAGES: tuple[str, ...] = tuple(sorted((set(_TABLES) - {"*"}) | set(_INDIC_BASE) | {"am"}))
+LANGUAGES: tuple[str, ...] = tuple(sorted((set(_TABLES) - {"*"}) | set(_INDIC_BASE) | {"am", "my"}))
 _ROMANIZER: list = []
 
 
@@ -333,6 +417,8 @@ def read(word: str, language: str) -> list[str] | None:
     """Sounds of one written word, or None when it holds letters the language's table does not know."""
     if language == "lo":
         return _lao_read(word)
+    if language == "my":
+        return _burmese_read(word)
     if language in _TABLES:
         return _table_read(word, language)
     if language in _INDIC_BASE:
