@@ -2,7 +2,8 @@
 
 A small network reads a word letter by letter and says for each letter which sounds it stands
 for: none, one, or a few. It learned English spelling from the CMU Pronouncing Dictionary, so it
-reads a word it has never seen the way similar words are said. No dictionary is needed to run it.
+reads a word it has never seen the way similar words are said. The common words it still gets wrong
+("is", "as", "yeah") are listed in data/english.json with the dictionary's sounds.
 
 The file format also allows several languages and a few letters of the neighbouring words as
 context; `LetterModel.languages` lists what the loaded model knows.
@@ -28,6 +29,12 @@ THREADS = 2  # of the shared session, which runs beside the speech model. Set be
 @functools.lru_cache(maxsize=None)
 def _tables() -> dict:
     return json.loads(resources.files("ciada").joinpath("data/letters.json").read_text(encoding="utf-8"))
+
+
+@functools.lru_cache(maxsize=None)
+def _misread() -> dict:
+    """Common English words the model reads wrong, with their sounds."""
+    return json.loads(resources.files("ciada").joinpath("data/english.json").read_text(encoding="utf-8"))
 
 
 def LANGUAGES() -> tuple[str, ...]:
@@ -88,7 +95,8 @@ class LetterModel:
                     q[o] = -np.inf
                     o = int(q.argmax())
                 sounds += self._outputs[o]
-            out[k] = sounds or ["ə"]
+            known = _misread().get("".join(spelled[k])) if code == "en" else None
+            out[k] = known.split() if known else sounds or ["ə"]
         return out
 
 

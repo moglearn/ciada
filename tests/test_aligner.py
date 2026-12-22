@@ -324,8 +324,17 @@ def test_letter_model_reads_english():
     assert read[3] is None and read[1] == ["k", "æ", "t"] and all(r for i, r in enumerate(read) if i != 3)
     read = default().read(["we're", "were", "by", "the"], "en")
     assert read[0] != read[1] and read[2] == ["b", "a", "ɪ"] and read[3] == ["ð", "ə"]
+    read = default().read(["Is", "as", "yeah", "doesn’t"], "en")
+    assert read == [["ɪ", "z"], ["æ", "z"], ["j", "æ"], ["d", "ʌ", "z", "ə", "n", "t"]]
     with pytest.raises(ValueError):
         default().read(["hallo"], "de")
+
+
+def test_every_listed_english_word_has_sounds_the_model_knows():
+    from ciada.letters import _misread, letters
+
+    for word, sounds in _misread().items():
+        assert "".join(letters(word, True)) == word and all(units(s) for s in sounds.split()), word
 
 
 # ---------------------------------------------------------------- the whole thing, when the model files are here
