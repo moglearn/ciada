@@ -8,6 +8,8 @@ knows nothing about any particular model.
 
 from __future__ import annotations
 
+import bisect
+import math
 from typing import Callable, Sequence
 
 import numpy as np
@@ -226,7 +228,7 @@ class _Tied:
             self.at.append(len(self.text))
         self.rows = len(log_probs)
         self.heard = heard(log_probs)
-        pairs = match(self.text, [h[0] for h in self.heard])
+        self.pairs = pairs = match(self.text, [h[0] for h in self.heard])
         self.solid = [p for q, p in enumerate(pairs) if q + SOLID <= len(pairs) and pairs[q + SOLID - 1] == (p[0] + SOLID - 1, p[1] + SOLID - 1)]
 
     def around(self, first: int, last: int) -> tuple[int, int, int, int]:
@@ -234,12 +236,13 @@ class _Tied:
         a, b = self.at[first], self.at[last]
         i0 = r0 = 0
         i1, r1 = len(self.text), self.rows
-        for i, j in self.solid:
-            if i + SOLID <= a:
-                i0, r0 = i, self.heard[j][1]
-            elif i >= b:
-                i1, r1 = i + SOLID, self.heard[j + SOLID - 1][2] + 1
-                break
+        before, after = bisect.bisect_right(self.solid, (a - SOLID, self.rows)) - 1, bisect.bisect_left(self.solid, (b, 0))
+        if before >= 0:
+            i, j = self.solid[before]
+            i0, r0 = i, self.heard[j][1]
+        if after < len(self.solid):
+            i, j = self.solid[after]
+            i1, r1 = i + SOLID, self.heard[j + SOLID - 1][2] + 1
         return i0, i1, r0, r1
 
     def rows_heard(self, r0: int, r1: int) -> list:
@@ -311,6 +314,93 @@ def share_silent(words: list, ways) -> list:
             else:
                 words[k] = None
     return words
+
+
+MOST_ROWS = 500  # rows (10 s) a word is looked for in
+PROVEN = 2.0  # how much better (logarithm) the recording must fit another way of saying a word than the usual one
+CLOSE = 6  # rows added on both sides of where a sound must be, going by the matches next to it, when looking for any trace of it
+
+
+def _fits(log_probs: np.ndarray, texts: Sequence[Sequence[int]]) -> list[float]:
+    """`ctc_log_prob` of several texts of nearly the same length at once, in plain numbers; -inf where they do not reach."""
+    n, longest = np.array([len(t) for t in texts]), max(map(len, texts))
+    ext = np.zeros((len(texts), 2 * longest + 1), int)
+    for row, t in zip(ext, texts):
+        row[1 : 2 * len(t)][::2] = t
+    may_skip = np.zeros((len(texts), 2 * longest - 1))  # a blank between two different units is optional
+    may_skip[:, 1::2] = ext[:, 3::2] != ext[:, 1:-2:2]
+    lp = np.asarray(log_probs, dtype=float)
+    top = lp.max(axis=1)
+    rows = np.exp(lp - top[:, None])[:, ext]
+    alpha = np.zeros(ext.shape)
+    alpha[:, :2] = rows[0, :, :2]
+    log = float(top.sum())
+    for t in range(1, len(rows)):
+        nxt = alpha.copy()
+        nxt[:, 1:] += alpha[:, :-1]
+        nxt[:, 2:] += alpha[:, :-2] * may_skip
+        nxt *= rows[t]
+        if t % 8 == 0:  # before the numbers become too small
+            scale = float(nxt.max())
+            if not scale > 0:
+                return [-math.inf] * len(texts)
+            nxt /= scale
+            log += math.log(scale)
+        alpha = nxt
+    each = np.arange(len(texts))
+    return [log + math.log(x) if x > 0 else -math.inf for x in (alpha[each, 2 * n] + alpha[each, 2 * n - 1]).tolist()]
+
+
+def _most_added(log_probs: np.ndarray, unit: int) -> float:
+    """The most that one more sound, somewhere on these rows, can add to the score of any text. Quick to work out:
+    wherever the sound could go, "no sound" could have stood in its place."""
+    total = run = 0.0
+    for x in np.exp(np.minimum(log_probs[:, unit] - log_probs[:, 0], 50.0)).tolist():  # every stretch of rows it could fill
+        run = min(x * (1.0 + run), 1e100)
+        total += run
+    return math.log(max(total, 1e-300))
+
+
+def prefer(
+    words: Sequence[Sequence[str]],
+    others: dict[int, Sequence[Sequence[str]]],
+    log_probs: np.ndarray,
+    units: Units,
+    *,
+    cost: float = PROVEN,
+) -> list[list[str]]:
+    """Change the sounds of a word where the recording clearly has another way of saying it.
+
+    words: the sounds of every word. others: word index -> other ways to say it, each a list of
+    sounds (see `text.OTHER_WAYS`). Every word is judged by itself, on the audio between the nearest places
+    where text and audio surely agree; a way must beat the usual one by more than `cost`."""
+    out = [list(w) for w in words]
+    if not others:
+        return out
+    lp = np.asarray(log_probs)
+    ids = lambda sounds: [u for s in sounds for u in units(s)]  # noqa: E731
+    tied = _Tied([ids(w) for w in words], lp)
+    pairs = [p for p, q in zip(tied.pairs, tied.pairs[1:]) if q == (p[0] + 1, p[1] + 1)]  # two matches in a row
+    for k, ways in others.items():
+        a, b = tied.at[k], tied.at[k + 1]
+        i0, i1, r0, r1 = tied.around(k, k + 1)
+        if not 0 < r1 - r0 <= MOST_ROWS:  # nothing near it was recognized: keep the usual way
+            continue
+        usual = tied.text[a:b]
+        before, after = bisect.bisect_right(pairs, (b - 2, len(lp))) - 1, bisect.bisect_left(pairs, (b, 0))
+        first = max(0, tied.heard[pairs[before][1] + 1][1] - CLOSE) if before >= 0 else 0
+        last = tied.heard[pairs[after][1]][2] + 1 + CLOSE if after < len(pairs) else len(lp)
+        near = lp[first:last]
+        tried = [(way, new) for way, new in ((way, ids(way)) for way in ways) if new[:-1] != usual or _most_added(near, new[-1]) > cost]
+        if not tried:
+            continue
+        front, behind = tied.text[i0:a], tied.text[b:i1]
+        best, *fits = _fits(lp[r0:r1], [front + new + behind for new in [usual, *(new for _, new in tried)]])
+        best += cost
+        for (way, _), fit in zip(tried, fits):
+            if fit > best > -math.inf:
+                best, out[k] = fit, list(way)
+    return out
 
 
 GAP = 0.6  # what a heard sound costs when it goes to an unreadable word; any other extra heard sound costs 1

@@ -3,13 +3,16 @@
 French spelling is regular going from letters to sounds: letter groups have fixed readings,
 most final consonants are silent, and a vowel before n or m is nasal unless another vowel
 follows. The rules here cover that, with a short list of common words that break them.
-Liaison between words is not applied.
+Liaison between words is not applied by the reader; `french_ways` lists where it can be heard.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
+from typing import Sequence
+
+from .arabic import is_vowel
 
 # "É", "È" and "M" are placeholders for endings: -er/-ez (e), -et/-aient (ɛ) and -ment
 _VOWEL_LETTERS = set("aàâeéèêëiîïoôuùûüyœæÉÈ")
@@ -297,3 +300,26 @@ def read_french(word: str) -> list[str] | None:
             return None
         out += sounds
     return out or None
+
+
+_LINKS = {"s": "z", "x": "z", "z": "z", "t": "t", "d": "t", "n": "n", "p": "p"}  # silent last letter: the sound it links with
+_NASAL = "\u0303"
+
+
+def french_ways(words: Sequence[str], sounds: Sequence[Sequence[str]]) -> dict[int, list[list[str]]]:
+    """Words whose silent last consonant may be said because the next word begins with a vowel
+    ("les amis"): word index -> the other way to say it. Whether it was said is for the recording to
+    tell (`choose.prefer`): many of these links are optional, and an h may forbid one."""
+    out: dict[int, list[list[str]]] = {}
+    for k, (word, own) in enumerate(zip(words, sounds)):
+        w, after = word.lower(), sounds[k + 1] if k + 1 < len(sounds) else None
+        if not own:
+            continue
+        if not is_vowel(own[-1]) or not after or not (is_vowel(after[0]) or after[0] in ("j", "w", "ɥ")) or w == "et":
+            continue
+        link = "ʁ" if w[-1:] == "r" and own[-1] == "e" else _LINKS.get(w[-1:])  # ʁ: premier
+        if link == "n" and _NASAL not in unicodedata.normalize("NFD", own[-1]):
+            continue
+        if link:
+            out[k] = [[*own, link]]
+    return out

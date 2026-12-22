@@ -16,7 +16,7 @@ from .audio import SAMPLE_RATE, load_audio, raise_by, with_floor
 from .codes import known
 from .sounds import symbol, unit_table, units
 from .text import LANGUAGES as RULE_LANGUAGES
-from .text import fill_unreadable, insert_vowels, numbers, settle, share_silent, simple, sounds_for
+from .text import OTHER_WAYS, fill_unreadable, insert_vowels, numbers, prefer, settle, share_silent, simple, sounds_for
 
 MOST_SOUNDS = 50  # sounds a second: twice the fastest speech
 TOO_SHORT = "the recording is too short for this text"
@@ -376,13 +376,18 @@ def _spell_whole(words: Sequence[str], language: str) -> list:
 
 def read(words: Sequence[str], language: str, log_probs: np.ndarray, spelled: tuple | None = None) -> list[list[str]]:
     """The sounds of each word, from its spelling (`spelled`, if that was done already); where a number or
-    short form can be said in several ways the recording picks, and a word no reader can read takes
-    the sounds heard in its place."""
+    short form can be said in several ways the recording picks, a word no reader can read takes the sounds
+    heard in its place, and a word is read another way (`OTHER_WAYS`) where the recording clearly has it."""
     sounds, ways = _open(words, language) if spelled is None else spelled
     sounds = settle(sounds, ways, log_probs, units)
     if all(s is None for s in sounds) and any(c.isalpha() for w in words for c in w):
         raise ValueError(f"none of the words could be read as {language!r}: check the language code, or pass sounds=")
-    return fill_unreadable(sounds, log_probs, units, symbol, weights=[max(len(bare(w)), 1) for w in words])
+    sounds = fill_unreadable(sounds, log_probs, units, symbol, weights=[max(len(bare(w)), 1) for w in words])
+    find = OTHER_WAYS.get(known(language))
+    if find:
+        others = {k: w for k, w in find([bare(plain(w)) for w in words], sounds).items() if k not in ways}
+        sounds = prefer(sounds, others, log_probs, units)
+    return sounds
 
 
 def _prepare(wav: np.ndarray, words: Sequence[str], language: str | None):

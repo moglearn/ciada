@@ -4,11 +4,13 @@ import pytest
 
 from ciada.text import (
     LANGUAGES,
+    OTHER_WAYS,
     sounds_for,
     ctc_log_prob,
     fill_unreadable,
     heard_units,
     insert_vowels,
+    prefer,
     read_arabic_script,
     read_french,
     read_greek,
@@ -374,3 +376,38 @@ def test_arabic_written_with_its_vowel_marks_reads_long_vowels_once():
     assert read_arabic_script("يَقُولُ") == ["j", "a", "q", "u", "l", "u"]
     assert read_arabic_script("الشَّمْس") == ["a", "ʃ", "ʃ", "a", "m", "s"]  # the l of the article is not said here
     assert read_arabic_script("حَسَنًا") == ["ħ", "a", "s", "a", "n", "a", "n"]
+
+
+def test_french_links():
+    words = "les amis et un petit homme vont à la ville en premier hier".split()
+    said = OTHER_WAYS["fr"](words, sounds_for(words, "fr"))
+    ends = {words[k]: ways[0][-1] for k, ways in said.items()}
+    assert ends == {"les": "z", "amis": "z", "petit": "t", "vont": "t", "premier": "ʁ"}  # not "et un", not "un petit"
+    assert all(ways[0][:-1] == sounds_for([words[k]], "fr")[0] for k, ways in said.items())
+
+
+def test_prefer_changes_a_word_only_when_the_recording_has_it():
+    words = [["m", "a", "l", "u"], ["t", "i"], ["a", "k", "i"], ["b", "u", "m", "a", "l"]]
+    others = {1: [["t", "i", "s"]], 2: [["a", "k", "i", "t"]]}
+    plain = frames([x for w in words for x in w])
+    assert prefer(words, others, plain, units) == words
+    linked = frames(["m", "a", "l", "u", "t", "i", "s", "a", "k", "i", "b", "u", "m", "a", "l"])
+    assert prefer(words, others, linked, units) == [words[0], ["t", "i", "s"], *words[2:]]
+    unsure = frames(["m", "a", "l", "u", "t", "i", "s", "a", "k", "i", "b", "u", "m", "a", "l"], each=1)
+    unsure[12] = np.log(0.01)  # the s, about as likely as nothing at all: the usual way stays
+    unsure[12, [0, ID["s"]]] = np.log(0.4), np.log(0.5)
+    assert prefer(words, others, unsure, units) == words
+    assert prefer(words, {}, plain, units) == words
+
+
+def test_prefer_is_quick_far_into_a_long_recording():
+    import time
+
+    rng = np.random.default_rng(0)
+    said = [SOUNDS[k] for k in rng.integers(0, 9, 12000)]
+    said = [s for k, s in enumerate(said) if k == 0 or s != said[k - 1]]
+    words = [said[i : i + 5] for i in range(0, len(said), 5)]
+    others = {k: [w + ["b" if w[-1] != "b" else "t"]] for k, w in enumerate(words) if k % 10 == 5}
+    begun = time.perf_counter()
+    assert prefer(words, others, frames(said), units) == words
+    assert time.perf_counter() - begun < 20
