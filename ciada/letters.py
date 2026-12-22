@@ -22,7 +22,7 @@ import numpy as np
 from . import models
 
 EDGE = "<b>"  # stands between a word and its context
-THREADS = 4  # of the shared session. Set before first use.
+THREADS = 2  # of the shared session, which runs beside the speech model. Set before first use.
 
 
 @functools.lru_cache(maxsize=None)

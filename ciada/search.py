@@ -62,6 +62,22 @@ def _lattice(s: Scores, word: Sequence[int]):
     return states, one, two
 
 
+def _running(x: np.ndarray, out: np.ndarray) -> None:
+    """out[t] = log of the sum of exp(x[0..t]). As one sum of plain numbers, a third of the cost of
+    np.logaddexp.accumulate; steps too far below the largest to be plain numbers go through that instead."""
+    top = x.max()
+    if not top > NEG / 2:
+        out[:] = np.logaddexp.accumulate(x)
+        return
+    c = np.cumsum(np.exp(x - top))
+    low = int(np.searchsorted(c, 1e-280))
+    early = np.logaddexp.accumulate(x[:low]) if low else None
+    np.log(c[low:], out=out[low:])
+    out[low:] += top
+    if low:
+        out[:low] = early
+
+
 def _forward(states, one, two, quiet: np.ndarray, keep: bool = True):
     """-> ([states, T] log weight of every way to be in a state at a step, log of the weight of them all).
 
@@ -79,11 +95,12 @@ def _forward(states, one, two, quiet: np.ndarray, keep: bool = True):
             la(x, two_before[:-1] + two[j][1:], out=x)
         if states[j] < 0:
             a[0] = NEG
-            a[1:] = la.accumulate(x - quiet[:-1]) + quiet[1:]
+            _running(x - quiet[:-1], a[1:])
+            a[1:] += quiet[1:]
         else:
             a[0] = 0.0 if j == 1 else NEG
             a[1:] = x
-            la.accumulate(a, out=a)
+            _running(a, a)
     last, before = (A[-1], A[-2]) if keep else (A[(n - 1) % 3], A[(n - 2) % 3])
     return A, float(la(last[-1], before[-1]))
 
@@ -105,9 +122,11 @@ def _backward(states, one, two, quiet: np.ndarray, last: np.ndarray):
         if over[j + 2] is not None:
             la(b[:-1], over[j + 2], out=b[:-1])
         if states[j] < 0:
-            b[:] = la.accumulate((b + quiet)[::-1])[::-1] - quiet
+            b += quiet
+            _running(b[::-1], b[::-1])
+            b -= quiet
         else:
-            b[:] = la.accumulate(b[::-1])[::-1]
+            _running(b[::-1], b[::-1])
         if j:
             x = b[1:] + step if states[j] < 0 else b[1:]
             into[j] = x + one[j][1:]

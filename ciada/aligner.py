@@ -215,12 +215,18 @@ def spell(words: Sequence[str], language: str) -> list:
     raise ValueError(f"{language!r} is not a language code; use one from ciada.languages(), any other two- or three-letter code, or pass sounds=")
 
 
-def read(words: Sequence[str], language: str, log_probs: np.ndarray) -> list[list[str]]:
-    """The sounds of each word, from its spelling; a word no reader can read takes the sounds heard in its place."""
-    sounds = spell(words, language)
+def read(words: Sequence[str], language: str, log_probs: np.ndarray, spelled: list | None = None) -> list[list[str]]:
+    """The sounds of each word, from its spelling (`spelled`, if that was done already); a word no
+    reader can read takes the sounds heard in its place."""
+    sounds = spell(words, language) if spelled is None else spelled
     if all(s is None for s in sounds):
         raise ValueError(f"none of the words could be read as {language!r}: check the language code, or pass sounds=")
     return fill_unreadable(sounds, log_probs, units, symbol, weights=[max(len(bare(w)), 1) for w in words])
+
+
+def _prepare(wav: np.ndarray, words: Sequence[str], language: str | None):
+    """The mel bands, and the words read by spelling: what does not wait for the speech model."""
+    return speech.mel(wav), None if language is None else spell(words, language)
 
 
 def align(
@@ -260,11 +266,18 @@ def align(
     elif language is None:
         raise ValueError(f"give language= (one of {', '.join(languages())}) or the sounds of each word as sounds=")
 
-    lp, layers = speech.default()(wav)
-    mel = speech.mel(wav)
+    own = language if sounds is None else None
+    if speech.THREADS == 1:
+        lp, layers = speech.default()(wav)
+        mel, spelled = _prepare(wav, words, own)
+    else:  # the speech model leaves cores idle, so the rest is done beside it
+        with ThreadPoolExecutor(1) as beside:
+            prepared = beside.submit(_prepare, wav, words, own)
+            lp, layers = speech.default()(wav)
+            mel, spelled = prepared.result()
     net = network.default()
     if sounds is None:
-        word_sounds = read(words, language, lp)
+        word_sounds = read(words, language, lp, spelled)
     by_ear = sounds is None and _vowels_by_ear(language, words)
     tried = VOWELS_TRIED.get(str(language).split("-")[0].lower(), ("a", "i", "u"))
 
