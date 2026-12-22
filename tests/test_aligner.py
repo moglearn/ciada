@@ -6,7 +6,7 @@ import pytest
 import ciada
 from ciada import check, long, network, search, speech
 from ciada.aligner import _monotone, split
-from ciada.audio import AudioError, load_audio
+from ciada.audio import AudioError, load_audio, raise_by
 from ciada.network import Scores
 from ciada.sounds import describe, symbol, unit_table, units
 from ciada.speech import STEP, add_outputs
@@ -506,3 +506,23 @@ def test_speech_model_cannot_overflow():
         if t.name == "act_top":
             t.raw_data = np.float32(1e9).tobytes()
     assert len(_unguarded(model)) == 84
+
+
+def test_quiet_audio_is_raised_and_loud_audio_left_alone():
+    voice = np.random.default_rng(0).normal(size=32000).astype(np.float32) * 0.1  # -20 dBFS
+    assert raise_by(voice * 10) == 1.0
+    for down in (1.0, 1e-1, 1e-3):
+        assert abs(20 * np.log10(0.1 * down * raise_by(voice * down)) + 18) < 1
+    mostly_silent = np.concatenate([np.zeros(16000 * 40, np.float32), voice])  # 5 % speech
+    assert raise_by(mostly_silent) < 10
+    assert np.isfinite(raise_by(np.zeros(32000, np.float32))) and raise_by(voice[:10]) == 1.0
+
+
+@pytest.mark.skipif(not _have("speech", "listen", "pairs"), reason="model files not in the cache")
+def test_times_do_not_depend_on_how_loud_the_recording_is():
+    t = np.arange(48000) / 16000
+    voice = sum(np.sin(2 * np.pi * 140 * k * t) / k for k in range(1, 30)) * (np.sin(2 * np.pi * 1.5 * t) > 0) * 0.1
+    voice = (voice + np.random.default_rng(0).normal(size=len(t)) * 1e-3).astype(np.float32)
+    given = {"sounds": [["a", "m", "a"], ["s", "a"]]}
+    a, b = (ciada.align(voice * g, **given) for g in (1.0, 1e-3))
+    assert max(abs(x.start - y.start) + abs(x.end - y.end) for x, y in zip(a.words, b.words)) < 0.002

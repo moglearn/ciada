@@ -24,7 +24,7 @@ import numpy as np
 
 from . import network, search, speech
 from .aligner import Sound, Word, _flat, spell, split
-from .audio import SAMPLE_RATE, load_audio
+from .audio import SAMPLE_RATE, load_audio, raise_by
 from .long import heard as heard_sounds
 from .sounds import units
 from .text.choose import ctc_log_prob
@@ -131,9 +131,10 @@ class Live:
             return []
         if self._speech is None:
             self._speech, self._net = speech.default(), network.default()
-        lp, layers = self._speech(wav)
+        gain = np.float32(raise_by(wav))
+        lp, layers = self._speech(wav * gain)
         # levelled to all the audio of the last half minute, not just to this stretch
-        mel = speech.raw_mel(wav)
+        mel = speech.raw_mel(wav * gain) - 2 * np.log(gain)  # the gain changes as audio comes in, so the kept bands are without it
         at = self._first // _STEP
         keep = max(0, at + len(mel) - _LEVEL_STEPS)
         old = self._mel[max(0, keep - self._mel_at) : max(0, at - self._mel_at)]

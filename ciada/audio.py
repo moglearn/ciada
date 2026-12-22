@@ -88,3 +88,16 @@ def load_audio(src, sample_rate: int | None = None) -> np.ndarray:
     if float(wav.min()) < -1.0 or float(wav.max()) > 1.0:
         wav = np.clip(wav, -1.0, 1.0)
     return wav  # may be the caller's own array: it is only read
+
+
+def raise_by(wav: np.ndarray, target: float = -18.0) -> float:
+    """What to multiply a quiet recording by to bring its louder parts to `target` dBFS; 1 when it is loud enough.
+
+    The mel bands have a fixed floor, and what a very quiet recording has below it is lost."""
+    n = SAMPLE_RATE // 40
+    if len(wav) < n:
+        return 1.0
+    power = np.square(wav[: len(wav) // n * n].reshape(-1, n), dtype=np.float32).mean(1)
+    usual, loudest = np.percentile(power, (90, 99))
+    level = 10 * np.log10(max(usual, loudest / 10, 1e-20))  # the second when speech is a small part of the recording
+    return float(10 ** (min(max(target - level, 0.0), 100.0) / 20))

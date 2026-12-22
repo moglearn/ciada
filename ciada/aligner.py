@@ -12,7 +12,7 @@ import numpy as np
 
 from . import check as checks
 from . import letters, long, network, search, speech
-from .audio import SAMPLE_RATE, load_audio
+from .audio import SAMPLE_RATE, load_audio, raise_by
 from .sounds import symbol, unit_table, units
 from .text import LANGUAGES as RULE_LANGUAGES
 from .text import fill_unreadable, insert_vowels, sounds_for, simple
@@ -266,6 +266,7 @@ def align(
     elif language is None:
         raise ValueError(f"give language= (one of {', '.join(languages())}) or the sounds of each word as sounds=")
 
+    wav = wav * np.float32(raise_by(wav))
     own = language if sounds is None else None
     if speech.THREADS == 1:
         lp, layers = speech.default()(wav)
