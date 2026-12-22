@@ -225,8 +225,8 @@ def read(words: Sequence[str], language: str, log_probs: np.ndarray, spelled: li
 
 
 def _prepare(wav: np.ndarray, words: Sequence[str], language: str | None):
-    """The mel bands, and the words read by spelling: what does not wait for the speech model."""
-    return speech.mel(wav), None if language is None else spell(words, language)
+    """The mel bands before levelling, and the words read by spelling: what does not wait for the speech model."""
+    return speech.raw_mel(wav), None if language is None else spell(words, language)
 
 
 def align(
@@ -276,6 +276,7 @@ def align(
             prepared = beside.submit(_prepare, wav, words, own)
             lp, layers = speech.default()(wav)
             mel, spelled = prepared.result()
+    mel = speech.level(mel, on=speech.active(mel, lp))
     net = network.default()
     if sounds is None:
         word_sounds = read(words, language, lp, spelled)

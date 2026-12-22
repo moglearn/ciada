@@ -526,3 +526,21 @@ def test_times_do_not_depend_on_how_loud_the_recording_is():
     given = {"sounds": [["a", "m", "a"], ["s", "a"]]}
     a, b = (ciada.align(voice * g, **given) for g in (1.0, 1e-3))
     assert max(abs(x.start - y.start) + abs(x.end - y.end) for x, y in zip(a.words, b.words)) < 0.002
+
+
+def test_levelling_ignores_silence_and_brings_a_quiet_speaker_closer():
+    rng = np.random.default_rng(0)
+    talk = rng.normal(size=(4000, 40)).astype(np.float32) * 2
+    on = np.ones(4000, bool)
+    assert np.allclose(speech.level(talk.copy(), on=on), speech.level(talk.copy()), atol=1e-5)  # nothing to correct
+    quiet = talk.copy()
+    quiet[2000:] -= 6
+    apart = speech.level(quiet.copy(), on=on)
+    was = speech.level(quiet.copy())
+    gap = lambda x: x[:1000].mean() - x[-1000:].mean()
+    assert gap(apart) < 0.4 * gap(was)
+    still = np.full((30000, 40), -15, np.float32) + rng.normal(size=(30000, 40)).astype(np.float32) * 0.1
+    long = np.concatenate([still, talk])
+    on = speech.active(long)
+    assert not on[:29000].any() and on[30000:].all()
+    assert np.allclose(speech.level(long.copy(), on=on)[30000:], speech.level(talk.copy()), atol=0.15)

@@ -143,20 +143,63 @@ def fbank(wav: np.ndarray) -> np.ndarray:
     return out
 
 
-def mel(wav: np.ndarray) -> np.ndarray:
-    """[steps, 40] mel bands on the 5 ms grid, levelled to the recording."""
-    return level(raw_mel(wav))
+def mel(wav: np.ndarray, log_probs: np.ndarray | None = None) -> np.ndarray:
+    """[steps, 40] mel bands on the 5 ms grid, levelled to the speech of the recording."""
+    m = raw_mel(wav)
+    return level(m, on=active(m, log_probs))
 
 
-def level(m: np.ndarray, by: np.ndarray | None = None) -> np.ndarray:
-    """Mel bands (changed in place) levelled to the loudness of `by`, or of themselves."""
+def active(m: np.ndarray, log_probs: np.ndarray | None = None) -> np.ndarray:
+    """[steps] False deep inside a silence: more than 0.3 s from anything loud against the quietest
+    part of the recording, and from anything the speech model recognized."""
+    loud = m.mean(1)
+    loud = np.convolve(np.pad(loud, 2, mode="edge"), np.full(5, 0.2, np.float32), "valid")
+    low, high = np.percentile(loud, (5, 99))
+    on = loud > min(low + 1.5, (low + high) / 2)
+    if log_probs is not None:
+        heard = np.flatnonzero(1 - np.exp(log_probs[:, 0]) > 0.2)
+        steps = (heard[:, None] * 4 + 5 + np.arange(4)).ravel()
+        on[steps[steps < len(on)]] = True
+    total = np.concatenate([[0], np.cumsum(on)])
+    t = np.arange(len(on))
+    return total[np.minimum(t + 61, len(on))] > total[np.maximum(t - 60, 0)]
+
+
+def level(m: np.ndarray, by: np.ndarray | None = None, on: np.ndarray | None = None) -> np.ndarray:
+    """Mel bands (changed in place) levelled to the loudness of `by`, or of themselves.
+
+    With `on`, the steps with speech, silence does not count, and a passage much louder or quieter
+    than the rest (a second speaker far from the microphone) is brought closer to it."""
     by = m if by is None else by
     top = float(by.max()) - 18.0
     np.maximum(m, top, out=m)
-    m -= np.percentile(np.maximum(by, top), 90, axis=0, keepdims=True).astype(np.float32)
+    speech = np.maximum(by, top) if on is None or on.all() or not on.any() else m[on]
+    usual = np.percentile(speech, 90, axis=0, keepdims=True).astype(np.float32)
+    m -= usual
+    if on is not None and np.count_nonzero(on) > 2 * NEAR:
+        m -= _apart(m, on)[:, None]
     m /= 3.0
     m += 1.0
     return m
+
+
+NEAR = 800  # steps: 4 s
+
+
+def _apart(m: np.ndarray, on: np.ndarray, every: int = 400, ignored: float = 1.0) -> np.ndarray:
+    """[steps] how much louder the speech within 4 s of each step is than the rest, less the first
+    `ignored`: ordinary ups and downs stay as they are."""
+    where = np.flatnonzero(on)
+    at = np.arange(0, len(m) + every, every)
+    out = np.zeros(len(at))
+    for i, t in enumerate(at):
+        a, b = np.searchsorted(where, (t - NEAR, t + NEAR))
+        if b - a < NEAR:  # little speech nearby: the nearest 4 s of it
+            a = max(0, min(int(np.searchsorted(where, t)) - NEAR // 2, len(where) - NEAR))
+            b = a + NEAR
+        x = float(np.percentile(m[where[a:b]], 90, axis=0).mean())
+        out[i] = np.sign(x) * max(0.0, abs(x) - ignored)
+    return np.interp(np.arange(len(m)), at, out).astype(np.float32)
 
 
 def raw_mel(wav: np.ndarray) -> np.ndarray:
