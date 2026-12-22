@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Bill Sun" }]
-dependencies = ["numpy>=1.24", "onnxruntime>=1.23", "kaldi-native-fbank>=1.18", "soundfile>=0.12"]
+dependencies = ["numpy>=1.24", "onnxruntime>=1.23", "soundfile>=0.12"]
 keywords = ["forced alignment", "speech", "phonetics", "word timestamps", "onnx", "on-device"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",

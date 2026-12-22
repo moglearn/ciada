@@ -28,7 +28,7 @@ LAYERS = (
 )
 WINDOW, CONTEXT = 20.0, 2.0  # a long recording is heard in windows of 20 s with 2 s of context
 AT_ONCE = 4  # windows heard at the same time
-_WINDOW, _FFT = 320, 512  # samples in a 20 ms mel window, and the transform it is padded to
+_FFT = 512  # samples a window is padded to before the transform
 MIN_FBANK_FRAMES = 9
 SILENCE = float(np.log(np.finfo(np.float32).eps))
 
@@ -92,41 +92,55 @@ def add_outputs(model: bytes, names) -> bytes:
     raise ValueError("no graph in the ONNX model")
 
 
-def fbank(wav: np.ndarray) -> np.ndarray:
-    """The speech model's input: 80 log-mel bands every 10 ms."""
-    import kaldi_native_fbank as knf
+@functools.lru_cache(maxsize=None)
+def _tables(bands: int, low: float, high: float, width: int, power: float) -> tuple[np.ndarray, np.ndarray]:
+    """(triangular mel bands over the power spectrum [bins, bands], Hann analysis window raised to `power`)"""
+    scale = lambda f: 1127.0 * np.log(1.0 + f / 700.0)
+    points = np.linspace(scale(low), scale(high), bands + 2)
+    bins = scale(np.arange(_FFT // 2) * SAMPLE_RATE / _FFT)
+    weights = np.zeros((_FFT // 2 + 1, bands), np.float32)
+    for b in range(bands):
+        lo, mid, hi = points[b : b + 3]
+        rise, fall = (bins - lo) / (mid - lo), (hi - bins) / (hi - mid)
+        weights[: _FFT // 2, b] = np.where((bins > lo) & (bins < hi), np.where(bins <= mid, rise, fall), 0.0)
+    window = 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(width) / (width - 1))
+    return weights, (window**power).astype(np.float32)
 
-    o = knf.FbankOptions()
-    fo, mo = o.frame_opts, o.mel_opts
-    fo.samp_freq, fo.frame_shift_ms, fo.frame_length_ms, fo.dither = SAMPLE_RATE, 10.0, 25.0, 0.0
-    fo.preemph_coeff, fo.remove_dc_offset, fo.window_type = 0.97, True, "povey"
-    fo.round_to_power_of_two, fo.snip_edges = True, False
-    mo.num_bins, mo.low_freq, mo.high_freq = 80, 20.0, -400.0
-    o.use_energy, o.use_power, o.use_log_fbank = False, True, True
-    f = knf.OnlineFbank(o)
-    f.accept_waveform(SAMPLE_RATE, np.ascontiguousarray(wav, np.float32))
-    f.input_finished()
-    out = np.empty((f.num_frames_ready, 80), np.float32)
-    for i in range(len(out)):
-        out[i] = f.get_frame(i)
+
+def _log_mel(wav: np.ndarray, hop: int, tables: tuple[np.ndarray, np.ndarray], block: int = 20000) -> np.ndarray:
+    """[steps, bands] log mel bands every `hop` samples.
+
+    The arithmetic of Kaldi's fbank (windows centred on their step, the sound mirrored at both ends,
+    mean removed, pre-emphasis 0.97, power spectrum), done a block of steps at a time.
+    """
+    weights, window = tables
+    width, n = len(window), len(wav)
+    steps = (n + hop // 2) // hop
+    before = width // 2 - hop // 2
+    wav = np.pad(wav, (before, max(0, (steps - 1) * hop + width - before - n)), "symmetric")
+    frames = np.lib.stride_tricks.sliding_window_view(wav, width)[::hop][:steps]
+    m = np.empty((steps, weights.shape[1]), np.float32)
+    for t in range(0, steps, block):
+        x = frames[t : t + block]
+        x = x - x.mean(1, keepdims=True)
+        y = np.empty_like(x)
+        y[:, 1:] = x[:, 1:] - np.float32(0.97) * x[:, :-1]
+        y[:, 0] = x[:, 0] - np.float32(0.97) * x[:, 0]
+        y *= window
+        z = np.fft.rfft(y, _FFT, axis=1)
+        power = (z.real**2 + z.imag**2).astype(np.float32)
+        m[t : t + block] = np.log(np.maximum(power @ weights, np.finfo(np.float32).eps))
+    return m
+
+
+def fbank(wav: np.ndarray) -> np.ndarray:
+    """The speech model's input: 80 log-mel bands, 20 to 7600 Hz, every 10 ms."""
+    out = np.empty((0, 80), np.float32)
+    if len(wav) >= 80:
+        out = _log_mel(np.asarray(wav, np.float32), 160, _tables(80, 20.0, 7600.0, 400, 0.85))
     if len(out) < MIN_FBANK_FRAMES:
         out = np.concatenate([out, np.full((MIN_FBANK_FRAMES - len(out), 80), SILENCE, np.float32)])
     return out
-
-
-@functools.lru_cache(maxsize=1)
-def _mel_tables() -> tuple[np.ndarray, np.ndarray]:
-    """(triangular mel bands over the power spectrum, analysis window)"""
-    scale = lambda f: 1127.0 * np.log(1.0 + f / 700.0)
-    points = np.linspace(scale(60.0), scale(7600.0), MEL_BANDS + 2)
-    bins = scale(np.arange(_FFT // 2) * SAMPLE_RATE / _FFT)
-    weights = np.zeros((MEL_BANDS, _FFT // 2 + 1), np.float32)
-    for b in range(MEL_BANDS):
-        lo, mid, hi = points[b : b + 3]
-        rise, fall = (bins - lo) / (mid - lo), (hi - bins) / (hi - mid)
-        weights[b, : _FFT // 2] = np.where((bins > lo) & (bins < hi), np.where(bins <= mid, rise, fall), 0.0)
-    window = (0.5 - 0.5 * np.cos(2 * np.pi * np.arange(_WINDOW) / (_WINDOW - 1))).astype(np.float32)
-    return weights, window
 
 
 def mel(wav: np.ndarray) -> np.ndarray:
@@ -145,30 +159,10 @@ def level(m: np.ndarray, by: np.ndarray | None = None) -> np.ndarray:
     return m
 
 
-def raw_mel(wav: np.ndarray, block: int = 20000) -> np.ndarray:
-    """[steps, 40] log mel bands on the 5 ms grid, before levelling.
-
-    The arithmetic of Kaldi's fbank (20 ms Hann windows centred on the grid, mean removed,
-    pre-emphasis 0.97, 60 to 7600 Hz), done a block of steps at a time.
-    """
-    weights, window = _mel_tables()
+def raw_mel(wav: np.ndarray) -> np.ndarray:
+    """[steps, 40] log mel bands, 60 to 7600 Hz, on the 5 ms grid, before levelling."""
     wav = np.concatenate([np.zeros(40, np.float32), np.asarray(wav, np.float32)])
-    n, hop = len(wav), int(STEP * SAMPLE_RATE)
-    steps = (n + hop // 2) // hop
-    m = np.empty((steps, MEL_BANDS), np.float32)
-    for t0 in range(0, steps, block):
-        t1 = min(steps, t0 + block)
-        at = (np.arange(t0, t1) * hop - (_WINDOW - hop) // 2)[:, None] + np.arange(_WINDOW)[None]
-        at = np.where(at < 0, -at - 1, at)  # mirrored at both ends
-        at = np.where(at >= n, 2 * n - 1 - at, at)
-        frames = wav[at]
-        frames -= frames.mean(1, keepdims=True)
-        frames[:, 1:] -= 0.97 * frames[:, :-1]
-        frames[:, 0] -= 0.97 * frames[:, 0]
-        frames *= window
-        power = np.abs(np.fft.rfft(frames, _FFT, axis=1)).astype(np.float32) ** 2
-        m[t0:t1] = np.log(np.maximum(power @ weights.T, np.finfo(np.float32).eps))
-    return m
+    return _log_mel(wav, int(STEP * SAMPLE_RATE), _tables(MEL_BANDS, 60.0, 7600.0, 320, 1.0))
 
 
 class Speech:

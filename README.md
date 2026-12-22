@@ -41,7 +41,7 @@ Two checks are built in:
 - `check=True` looks for single words in the text that were never said. They come back with `said=False` and no times.
 - A recording longer than 30 seconds is first lined up roughly against the text. Passages of the text that were never read are marked the same way, and stretches of speech the text does not have are listed in `result.uncovered`. This is also what lets an hour-long recording run in a couple of gigabytes of memory.
 
-For a folder of recordings, `ciada.align_many([(path, text), ...], "es")` runs several at once in separate processes and returns the results in order. On a six-core laptop that is about 130 times real time, against about 55 for one at a time.
+For a folder of recordings, `ciada.align_many([(path, text), ...], "es")` runs several at once in separate processes and returns the results in order. On an M3 Pro laptop that is about 200 times real time, against about 80 for one short clip at a time.
 
 Alignment can also run while the audio is still arriving. This part is experimental:
 
@@ -61,9 +61,9 @@ A word becomes final about half a second after it was said (`delay=`), and its t
 python -m ciada clip.wav "¿Dónde está la biblioteca?" es --textgrid clip.TextGrid
 ```
 
-It needs numpy, onnxruntime, kaldi-native-fbank and soundfile. No PyTorch.
+It needs numpy, onnxruntime and soundfile. No PyTorch.
 
-The speech model is a 71 MB download on first use. Setting `CIADA_SPEECH=small` uses a 52 MB copy instead: the word times are the same and it runs about a quarter slower.
+The speech model is a 71 MB download on first use. Setting `CIADA_SPEECH=small` uses a 52 MB copy instead: the word times are the same and it runs slower.
 
 The any-language reader uses the universal romanizer software 'uroman' written by Ulf Hermjakob, USC Information Sciences Institute (2015-2020), when it is installed. The English reader was taught from the CMU Pronouncing Dictionary, copyright Carnegie Mellon University.
 

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 import ciada
-from ciada import check, long, search
+from ciada import check, long, network, search, speech
 from ciada.aligner import _monotone, split
 from ciada.audio import AudioError, load_audio
 from ciada.network import Scores
@@ -455,8 +455,26 @@ def test_small_speech_model_is_selectable(monkeypatch, tmp_path):
     from ciada import models
 
     monkeypatch.setenv("CIADA_CACHE", str(tmp_path))
-    for name, env in (("zipa-small-int8.onnx", None), ("zipa-small-q4.onnx", "small")):
+    for name, env in (("zipa-small-int8-2.onnx", None), ("zipa-small-q4.onnx", "small")):
         (tmp_path / name).write_bytes(b"x")
         if env:
             monkeypatch.setenv("CIADA_SPEECH", env)
         assert models.path("speech").endswith(name)
+
+
+@pytest.mark.skipif(not _have("speech", "listen", "pairs"), reason="model files not in the cache")
+def test_models_give_finite_numbers_whatever_the_loudness():
+    rng = np.random.default_rng(0)
+    t = np.arange(32000) / 16000
+    voice = sum(np.sin(2 * np.pi * 140 * k * t) / k for k in range(1, 30)) * (0.6 + 0.4 * np.sin(2 * np.pi * 4 * t))
+    for wav in (np.zeros(32000), voice * 0.3, voice * 1e-4, voice * 30, rng.normal(size=32000), np.sign(voice)):
+        wav = wav.astype(np.float32)
+        lp, layers = speech.default()(wav)
+        heard = network.default().listen(speech.mel(wav), layers, lp)
+        assert np.isfinite(lp).all() and np.isfinite(heard.pause).all() and all(np.isfinite(b).all() for b in heard.layers)
+
+
+def test_features_of_very_short_audio():
+    for n in (1, 79, 80, 200, 401):
+        assert speech.fbank(np.ones(n, np.float32)).shape[0] >= speech.MIN_FBANK_FRAMES
+        assert np.isfinite(speech.raw_mel(np.ones(n, np.float32))).all()
