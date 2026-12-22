@@ -1,6 +1,6 @@
 """The aligner's networks.
 
-Six small networks, averaged, in two graphs. `listen` reads the audio once: mel bands, the
+Two small networks, averaged, in two graphs. `listen` reads the audio once: mel bands, the
 speech model's inner layers and its probabilities, all on a 5 ms grid. `pairs` then scores, for
 every 5 ms step, how well that step fits as the change from one sound of the text into the next,
 into a pause, or out of one. A second text for the same audio (a word left out, a passage moved)

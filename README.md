@@ -44,7 +44,7 @@ Three checks are built in:
 - `check=True` looks for words in the text that were never said, one at a time or a few in a row. They come back with `said=False` and no times.
 - A recording longer than 30 seconds is first lined up roughly against the text. Passages of the text that were never read are marked the same way, and stretches of speech the text does not have are listed in `result.uncovered`. This is also what lets an hour-long recording run in a couple of gigabytes of memory.
 
-For a folder of recordings, `ciada.align_many([(path, text), ...], "es")` runs several at once in separate processes and returns the results in order. On an M3 Pro laptop that is about 200 times real time, against about 80 for one short clip at a time.
+For a folder of recordings, `ciada.align_many([(path, text), ...], "es")` runs several at once in separate processes and returns the results in order. On an M3 Pro laptop that is about 270 times real time, against about 140 for one short clip at a time.
 
 Alignment can also run while the audio is still arriving. This part is experimental:
 
@@ -56,7 +56,7 @@ for chunk in microphone:            # 16 kHz samples, any chunk size
 rest = live.finish()
 ```
 
-A word becomes final about half a second after it was said (`delay=`), and its times do not change afterwards. On short read sentences in fourteen languages, 92.9 % of word edges placed this way were within 25 ms of a hand-placed edge, against 95.8 % when the same clips are aligned whole; on recordings of two to four minutes it was 93.0 %. Noise before the speaker starts is its weak point: about 1 word in 120 was placed more than 0.2 s off, many of them there. It does not flag words that were never said.
+A word becomes final about half a second after it was said (`delay=`), and its times do not change afterwards. On short read sentences in fourteen languages, 91.4 % of word edges placed this way were within 25 ms of a hand-placed edge, against 92.9 % when the same clips are aligned whole; on recordings of one to four minutes it was 91.3 %. The networks learned from some of these recordings, so the difference is the figure to read, not the level. Noise before the speaker starts is its weak point: about 1 word in 120 was placed more than 0.2 s off, many of them there. It does not flag words that were never said.
 
 `result.to_textgrid()` gives a Praat TextGrid with a words tier and a sounds tier, and `result.to_dict()` plain data for JSON. From a terminal:
 
@@ -66,7 +66,7 @@ python -m ciada clip.wav "¿Dónde está la biblioteca?" es --textgrid clip.Text
 
 It needs numpy, onnxruntime and soundfile. No PyTorch.
 
-The speech model is a 71 MB download on first use. Setting `CIADA_SPEECH=small` uses a 52 MB copy instead: the word times are the same and it runs slower.
+All the model files together are 21 MB.
 
 The any-language reader uses the universal romanizer software 'uroman' written by Ulf Hermjakob, USC Information Sciences Institute (2015-2020), when it is installed. The English reader was taught from the CMU Pronouncing Dictionary, copyright Carnegie Mellon University.
 

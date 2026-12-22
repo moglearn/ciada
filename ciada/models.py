@@ -1,9 +1,7 @@
 """Where the model files live and how they get there.
 
-Four files: the speech model (ZIPA small with 8-bit weights, 71 MB, CC BY 4.0), the two graphs
-of the aligner itself (the first, `listen`, also with 8-bit weights), and the letter model that
-reads English spelling. Setting CIADA_SPEECH=small picks a 52 MB copy of the speech model instead:
-the same word times, slower. They are kept in one folder, `~/.cache/ciada` unless
+Four files, 21 MB together: the speech model (cut down from ZIPA small, CC BY 4.0), the two graphs
+of the aligner itself, and the letter model that reads English spelling. They are kept in one folder, `~/.cache/ciada` unless
 CIADA_CACHE names another, and fetched on first use. Every download is checked against a recorded SHA-256.
 """
 
@@ -14,16 +12,9 @@ import os
 
 # name: (file name, address or None while unpublished, SHA-256)
 FILES = {
-    # the model.int8.onnx of huggingface.co/anyspeech/zipa-small-crctc-500k with its front end also in 8 bits and its activations in fewer steps
-    "speech": ("zipa-small-int8-2.onnx", None, "81cbae2c4ece1eb8c6bb6706bad434a27fb194715d03759967bdf8284d72c9f9"),
-    "speech-small": (
-        "zipa-small-q4.onnx",
-        "https://huggingface.co/kimitonatsu/pronunciada/resolve/5859863ba5b627e5690c5ac707be723af2ea2f7f/"
-        "zipa-small-crctc-500k/model.q4.onnx",
-        "17156f4e9342140d795fc24f65637a51109a0c5f4958771801f5fbfa4dc042d5",
-    ),
-    "listen": ("c6/listen-int8.onnx", None, "a4dddd4841fd62014a15f08a221679c31472cfba0a6c5dfdf6bd864c0ac33755"),
-    "pairs": ("c6/pairs.onnx", None, "1f0abe27d36e36883433e8b1fcc3e0c2343c678fd944599ae249b264fca97d00"),
+    "speech": ("small-1/speech.onnx", None, "40eb273068fd9977a509a2ee1a9c0b4eb95a236b7c754e53bae574f6dd77badb"),
+    "listen": ("small-1/listen.onnx", None, "050df027877bd1a0b0042e7444d8e4dadead22c2052085b845333e92b9a29fb5"),
+    "pairs": ("small-1/pairs.onnx", None, "676fb5aeaf856a57872716f37f6fd0736ec22b9f2bed7e080578ace8e579f0c3"),
     "letters": ("letters.onnx", None, "9bac9629d9a9a635c84397e40b369992ee67f99d48efcc9d1254581c2c18f04e"),
 }
 TRIES = 3
@@ -82,8 +73,6 @@ def fetch(url: str, dest: str, digest: str) -> None:
 
 def path(name: str) -> str:
     """The local path of a model file, downloading it first if needed."""
-    if name == "speech" and os.environ.get("CIADA_SPEECH", "").lower() in ("small", "q4"):
-        name = "speech-small"
     file, url, digest = FILES[name]
     dest = os.path.join(cache_dir(), file)
     if os.path.isfile(dest):

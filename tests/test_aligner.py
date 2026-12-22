@@ -9,7 +9,7 @@ from ciada.aligner import _monotone, split
 from ciada.audio import AudioError, load_audio, raise_by
 from ciada.network import Scores
 from ciada.sounds import describe, symbol, unit_table, units
-from ciada.speech import STEP, add_outputs
+from ciada.speech import STEP
 
 
 # ---------------------------------------------------------------- audio
@@ -40,13 +40,6 @@ def test_describe_and_units():
     assert not np.array_equal(describe("aː"), describe("a"))
     assert describe("?")[-2] == 1  # no known symbol in it
     assert symbol(units("a")[0]) == "a" and symbol(0) is None
-
-
-def test_add_outputs_extends_the_graph_message():
-    graph = b"\x0a\x03abc"  # some field of the graph
-    model = b"\x08\x07" + b"\x3a" + bytes([len(graph)]) + graph + b"\x10\x01"
-    out = add_outputs(model, ["layer"])
-    assert out.startswith(b"\x08\x07\x3a") and out.endswith(b"\x10\x01") and b"layer" in out and len(out) > len(model)
 
 
 # ---------------------------------------------------------------- search
@@ -555,17 +548,6 @@ def test_an_unknown_language_code_falls_back_and_a_bad_one_is_refused():
     assert {"de", "hi", "sw", "es", "en"} <= set(ciada.languages())
 
 
-def test_small_speech_model_is_selectable(monkeypatch, tmp_path):
-    from ciada import models
-
-    monkeypatch.setenv("CIADA_CACHE", str(tmp_path))
-    for name, env in (("zipa-small-int8-2.onnx", None), ("zipa-small-q4.onnx", "small")):
-        (tmp_path / name).write_bytes(b"x")
-        if env:
-            monkeypatch.setenv("CIADA_SPEECH", env)
-        assert models.path("speech").endswith(name)
-
-
 @pytest.mark.skipif(not _have("speech", "listen", "pairs"), reason="model files not in the cache")
 def test_models_give_finite_numbers_whatever_the_loudness():
     rng = np.random.default_rng(0)
@@ -594,6 +576,8 @@ def _unguarded(model):
         for exp in (made[i] for i in (add.input if add is not None else ()) if i in made and made[i].op_type == "Exp"):
             top = made.get(exp.input[0])
             limits = [fixed[i] for i in top.input if i in fixed] if top is not None and top.op_type == "Min" else []
+            if top is not None and top.op_type == "Neg" and made[top.input[0]].op_type == "Abs":
+                continue  # e^-|x| cannot
             if not any(np.frombuffer(t.raw_data, np.float32).max() < 88 for t in limits):
                 bad.append(log.name or log.output[0])
     return bad
@@ -606,10 +590,11 @@ def test_speech_model_cannot_overflow():
 
     model = onnx.load(models.path("speech"))
     assert _unguarded(model) == []
+    guards = sum(n.op_type == "Min" and "act_top" in n.input for n in model.graph.node)
     for t in model.graph.initializer:
         if t.name == "act_top":
             t.raw_data = np.float32(1e9).tobytes()
-    assert len(_unguarded(model)) == 84
+    assert len(_unguarded(model)) == guards >= 24
 
 
 def test_quiet_audio_is_raised_and_loud_audio_left_alone():

@@ -1,8 +1,10 @@
 """The speech model: what the aligner listens with.
 
-ZIPA small (https://github.com/lingjzhu/zipa, CC BY 4.0) turns audio into one row per 20 ms:
-log probabilities over 127 units (IPA symbols; column 0 is "no sound") and the activity of three
-of its inner layers. The aligner reads both, plus 40 mel bands every 5 ms.
+It turns audio into one row per 20 ms: log probabilities over 127 units (IPA symbols; column 0 is
+"no sound") and the activity of three inner layers. The aligner reads both, plus 40 mel bands every
+5 ms. It is the first two of the six stages of ZIPA small (https://github.com/lingjzhu/zipa, CC BY
+4.0), trained further on noisy and echoing speech, and a small network taught to give what the other
+four stages gave.
 """
 
 from __future__ import annotations
@@ -21,12 +23,6 @@ FIRST_FRAME = 0.035  # centre of row 0
 STEP = 0.005  # seconds between mel rows; row g is centred on g * STEP
 MEL_BANDS = 40
 FIRST_SOUND = 4  # columns before it are no sounds: silence, and marks of which one always comes in the very first row
-# inner layers the aligner reads: graph tensor, and the scale that brings it to a common range
-LAYERS = (
-    ("/encoder/0/layers.1/bypass/Add_output_0", 1.05),
-    ("/encoder/1/out_combiner/Add_output_0", 0.62),
-    ("/encoder/5/out_combiner/Add_output_0", 0.094),
-)
 WINDOW, CONTEXT = 10.0, 2.0  # a recording over 14 s is heard in windows of 10 s with 2 s of context: memory grows with the window
 AT_ONCE = 2  # windows heard at the same time; more takes memory and is no faster
 _FFT = 512  # samples a window is padded to before the transform
@@ -34,66 +30,6 @@ MIN_FBANK_FRAMES = 9
 SILENCE = float(np.log(np.finfo(np.float32).eps))
 
 
-def _varint(n: int) -> bytes:
-    out = bytearray()
-    while True:
-        b, n = n & 0x7F, n >> 7
-        out.append(b | 0x80 if n else b)
-        if not n:
-            return bytes(out)
-
-
-def _field(number: int, payload: bytes) -> bytes:
-    return _varint((number << 3) | 2) + _varint(len(payload)) + payload
-
-
-def _read_varint(buf, i: int) -> tuple[int, int]:
-    shift = n = 0
-    while True:
-        b = buf[i]
-        i += 1
-        n |= (b & 0x7F) << shift
-        if not b & 0x80:
-            return n, i
-        shift += 7
-
-
-def add_outputs(model: bytes, names) -> bytes:
-    """An ONNX model with the named inner tensors added to its outputs.
-
-    A repeated protobuf field can be extended by appending to its message, so this needs no
-    `onnx` package: ModelProto.graph is field 7, GraphProto.output is field 12.
-    """
-
-    def value_info(name: str) -> bytes:
-        shape = b"".join(_field(1, _field(2, f"{name}_d{k}".encode())) for k in range(3))
-        tensor = _varint(1 << 3) + _varint(1) + _field(2, shape)  # float, three free dimensions
-        return _field(1, name.encode()) + _field(2, _field(1, tensor))
-
-    buf = memoryview(model)
-    i = 0
-    while i < len(buf):
-        start = i
-        key, i = _read_varint(buf, i)
-        number, wire = key >> 3, key & 7
-        if wire == 0:
-            _, i = _read_varint(buf, i)
-        elif wire == 1:
-            i += 8
-        elif wire == 5:
-            i += 4
-        elif wire == 2:
-            n, j = _read_varint(buf, i)
-            if number == 7:
-                graph = bytes(buf[j : j + n]) + b"".join(_field(12, value_info(x)) for x in names)
-                return bytes(buf[:start]) + _field(7, graph) + bytes(buf[j + n :])
-            i = j + n
-        else:
-            raise ValueError(f"unexpected protobuf wire type {wire}")
-    raise ValueError("no graph in the ONNX model")
-
-
-@functools.lru_cache(maxsize=None)
 def _tables(bands: int, low: float, high: float, width: int, power: float) -> tuple[np.ndarray, np.ndarray]:
     """(triangular mel bands over the power spectrum [bins, bands], Hann analysis window raised to `power`)"""
     scale = lambda f: 1127.0 * np.log(1.0 + f / 700.0)
@@ -213,28 +149,12 @@ class Speech:
     """The loaded speech model. Call it with 16 kHz audio."""
 
     def __init__(self, path: str | None = None, threads: int | None = None):
-        names = [n for n, _ in LAYERS]
-        with open(path or models.path("speech"), "rb") as f:
-            data = f.read()
-        try:
-            self.session = models.session(add_outputs(data, names), threads)
-        except Exception:  # a file that already lists them
-            self.session = models.session(data, threads)
-        have = {o.name for o in self.session.get_outputs()}
-        if not set(names) <= have:
-            raise models.ModelError("the speech model file does not give the inner layers the aligner reads")
-        self._outputs = ["log_probs", "log_probs_len"] + names
+        self.session = models.session(path or models.path("speech"), threads)
 
     def _run(self, wav: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         x = fbank(wav)
-        res = self.session.run(self._outputs, {"x": x[None], "x_lens": np.array([len(x)], np.int64)})
-        n = int(res[1][0])
-        layers = []
-        for v, (_, scale) in zip(res[2:], LAYERS):
-            v = v[:, 0] if v.shape[1] == 1 and v.shape[0] != 1 else v[0]
-            layers.append(v[:n] / scale)
-        # kept the way the aligner was trained on them, which is also compact: layers as whole steps of 1/32, probabilities in half precision
-        return res[0][0, :n].astype(np.float16), np.clip(np.round(np.concatenate(layers, 1) * 32), -127, 127).astype(np.int8)
+        log_probs, layers = self.session.run(["log_probs", "layers"], {"x": x[None], "x_lens": np.array([len(x)], np.int64)})
+        return log_probs[0].astype(np.float16), layers[0]
 
     def __call__(self, wav: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """-> (log probabilities [rows, 127] float16, inner layers [rows, 704] int8 in steps of 1/32)"""
