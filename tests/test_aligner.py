@@ -478,3 +478,31 @@ def test_features_of_very_short_audio():
     for n in (1, 79, 80, 200, 401):
         assert speech.fbank(np.ones(n, np.float32)).shape[0] >= speech.MIN_FBANK_FRAMES
         assert np.isfinite(speech.raw_mel(np.ones(n, np.float32))).all()
+
+
+def _unguarded(model):
+    """Activations log(k + e^x) in the graph whose e^x can overflow (speech reaches x = 126, float32 stops at 88)."""
+    made = {o: n for n in model.graph.node for o in n.output}
+    fixed = {t.name: t for t in model.graph.initializer}
+    bad = []
+    for log in (n for n in model.graph.node if n.op_type == "Log"):
+        add = made.get(log.input[0])
+        for exp in (made[i] for i in (add.input if add is not None else ()) if i in made and made[i].op_type == "Exp"):
+            top = made.get(exp.input[0])
+            limits = [fixed[i] for i in top.input if i in fixed] if top is not None and top.op_type == "Min" else []
+            if not any(np.frombuffer(t.raw_data, np.float32).max() < 88 for t in limits):
+                bad.append(log.name or log.output[0])
+    return bad
+
+
+@pytest.mark.skipif(not _have("speech"), reason="model files not in the cache")
+def test_speech_model_cannot_overflow():
+    onnx = pytest.importorskip("onnx")
+    from ciada import models
+
+    model = onnx.load(models.path("speech"))
+    assert _unguarded(model) == []
+    for t in model.graph.initializer:
+        if t.name == "act_top":
+            t.raw_data = np.float32(1e9).tobytes()
+    assert len(_unguarded(model)) == 84
