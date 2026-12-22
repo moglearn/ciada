@@ -19,6 +19,8 @@ def read_spanish(word: str) -> list[str] | None:
     """Sounds of one Spanish word ("tiempo", "llorando"), or None if it holds anything but Spanish letters."""
     w = unicodedata.normalize("NFC", str(word).strip().lower())
     w = "".join(_PLAIN.get(ch, ch) for ch in w if ch not in "'’-")
+    if w.startswith(("méxic", "mexic", "texa", "oaxac")):  # an old spelling of the sound of j
+        w = w.replace("x", "j")
     if not w or not all(ch in _VOWELS or ch in _CONSONANTS for ch in w):
         return None
     if w == "y":

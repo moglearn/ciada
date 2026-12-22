@@ -26,6 +26,11 @@ class Heard(NamedTuple):
     pause: np.ndarray  # [steps] score of staying in a pause
     steps: int
 
+    def part(self, start: int, stop: int | None = None) -> Heard:
+        """The steps from `start` up to `stop`, heard with everything around them."""
+        pause = self.pause[start:stop]
+        return Heard(tuple(x[:, start:stop] for x in self.layers), pause, len(pause))
+
 
 class Scores(NamedTuple):
     """Scores on the 5 ms grid for K sounds."""
@@ -55,7 +60,7 @@ class Network:
         return Heard(tuple(out[:-1]), out[-1], len(mel))
 
     def pairs(self, heard: Heard, sounds: Sequence[str], word: Sequence[int]) -> Scores:
-        """sounds: IPA strings in order; word[k]: which word sound k belongs to."""
+        """sounds: IPA strings in order (None: a pause); word[k]: which word sound k belongs to."""
         pause = describe(None)
         feed = dict(zip(self._layer_names, heard.layers))
         feed["ph"] = np.stack([pause] + [describe(s) for s in sounds] + [pause])

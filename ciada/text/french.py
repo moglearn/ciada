@@ -8,6 +8,7 @@ Liaison between words is not applied.
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 # "É", "È" and "M" are placeholders for endings: -er/-ez (e), -et/-aient (ɛ) and -ment
@@ -30,7 +31,7 @@ _WHOLE = {
     "corps": ["k", "ɔ", "ʁ"], "œil": ["œ", "j"], "outil": ["u", "t", "i"], "outils": ["u", "t", "i"],
     "gentil": ["ʒ", "ɑ̃", "t", "i"], "août": ["u", "t"], "fait": ["f", "ɛ"], "eux": ["ø"],
     "aujourd'hui": ["o", "ʒ", "u", "ʁ", "d", "ɥ", "i"], "ouest": ["w", "ɛ", "s", "t"],
-    "est-ce": ["ɛ", "s"], "tout": ["t", "u"], "album": ["a", "l", "b", "ɔ", "m"],
+    "est-ce": ["ɛ", "s"], "peut-être": ["p", "ø", "t", "ɛ", "t", "ʁ"], "tout": ["t", "u"], "album": ["a", "l", "b", "ɔ", "m"],
 }
 _ER_KEPT = {"mer", "fer", "ver", "cher", "hier", "hiver", "fier", "amer", "enfer", "super", "cancer", "leader"}
 # -ent said as a nasal vowel (nouns, adjectives, adverbs); other -ent endings are silent verb endings
@@ -43,6 +44,9 @@ _ENT_SAID = {
     "moment", "vraiment", "document", "monument", "instrument", "élément", "argument", "segment",
 }
 _MENT_VERBS = {"aiment", "forment", "ferment", "estiment", "nomment", "expriment", "consomment", "dorment", "confirment", "affirment", "réclament"}
+# -ill- said "il" and not "iy", and ch said "k", are both a matter of the word
+_ILL_AS_IL = re.compile(r"^(m|b|tr)illi(on|ard)|^mill[eéi](?!t$)|^mille|^(sé|be?lle|deaux|trou|neu|char?le|abbe|albert|gran|bidon)?ville?|^villa|^tranquill|^gilles?$|^lille|^achille|^bacill|^distill|^oscill|^vacill|^instill|^pupill|^capill|^codicill|^maxill|^williams?$|^syll")
+_CH_AS_K = re.compile(r"^arch(é[oé]|a[nï]|e[oé]|on)|^orch[ei]|^ch(œ|or|ao|a[ml]d|iro)|^écho(s?$|gra|lo)|^psych|^te?chn|^schiz|^mach[ia]v|^zurich|^munich|bach$|^eucha|^tachy|^brachi|^trach")
 _ELISION = {
     "l": ["l"], "d": ["d"], "j": ["ʒ"], "m": ["m"], "t": ["t"], "s": ["s"], "n": ["n"], "c": ["s"],
     "qu": ["k"], "jusqu": ["ʒ", "y", "s", "k"], "lorsqu": ["l", "ɔ", "ʁ", "s", "k"],
@@ -193,11 +197,14 @@ def _read(w: str, keep_final_e: bool) -> list[str] | None:
                 out.append("ə")
             i += 1
         elif c in "iîï":
+            if rest.startswith("ill") and _is_c(prev) and _ILL_AS_IL.match(w):
+                out += ["i", "l"]; i += 3
+                continue
             if rest.startswith("ill") and _is_c(prev):
                 out += ["i", "j"]; i += 3
                 continue
             if _is_v(nxt) and not (nxt == "e" and i + 2 == n):
-                out += ["i", "j"] if prev in ("r", "l") and _is_c(at(i - 2)) else ["j"]
+                out += ["i", "j"] if prev in ("r", "l") and _is_c(at(i - 2)) and at(i - 2) != "l" else ["j"]
             else:
                 out.append("i")
             i += 1
@@ -212,7 +219,7 @@ def _read(w: str, keep_final_e: bool) -> list[str] | None:
         elif c in "œæ":
             out.append("e"); i += 1
         elif rest.startswith("ch"):
-            out.append("k" if at(i + 2) in ("r", "l") else "ʃ"); i += 2
+            out.append("k" if at(i + 2) in ("r", "l") or _CH_AS_K.search(w) else "ʃ"); i += 2
         elif rest.startswith("ph"):
             out.append("f"); i += 2
         elif rest.startswith("th"):
@@ -273,18 +280,18 @@ def read_french(word: str) -> list[str] | None:
         return list(_WHOLE[w])
     out: list[str] = []
     for part in w.replace("-", " ").split():
-        if "'" in part:
+        if "'" in part and part not in _WHOLE:
             head, _, part = part.partition("'")
             if head not in _ELISION:
                 return None
             out += _ELISION[head]
             if not part:
                 continue
-        if not all(_is_v(ch) or _is_c(ch) for ch in part) or any(ch in "ÉÈM" for ch in part):
-            return None
         if part in _WHOLE:
             out += _WHOLE[part]
             continue
+        if not all(_is_v(ch) or _is_c(ch) for ch in part) or any(ch in "ÉÈM" for ch in part):
+            return None
         sounds = _read(part if part in _E_WORDS else _ending(part), part in _E_WORDS)
         if sounds is None:
             return None

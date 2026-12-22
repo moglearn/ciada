@@ -126,13 +126,108 @@ def test_open_search_does_not_run_ahead_on_scores_that_favor_any_change():
     assert search.decode_open(s, word).started.sum() < 1.0
 
 
+def _every_alignment(s, word):
+    """[(score, starts, ends)] of all alignments, written out one by one."""
+    K, T = s.change.shape
+    begins = [k == 0 or word[k] != word[k - 1] for k in range(K)] + [True]
+    out = []
+
+    def sound(k, t, z, starts, ends):  # sound k is held from step t on
+        if k == K - 1:
+            out.append((z, starts, ends + [T]))
+        for u in range(t + 1, T):
+            if k + 1 < K:
+                sound(k + 1, u, z + s.change[k + 1, u], starts + [u], ends + [u])
+            if begins[k + 1]:
+                pause(k + 1, u, z + s.to_pause[k + 1, u], starts, ends + [u])
+
+    def pause(k, t, z, starts, ends):
+        z = z + s.pause[t]
+        for u in range(t + 1, T):
+            if k < K:
+                sound(k, u, z + s.from_pause[k, u], starts + [u], ends)
+            z = z + s.pause[u]
+        if k == K:
+            out.append((z, starts, ends))
+
+    sound(0, 0, 0.0, [0], [])
+    pause(0, 0, 0.0, [], [])
+    return out
+
+
+def _made_up(rng, K, T, pause=0.3):
+    return Scores(*(rng.normal(-1, 3, (n, T)) for n in (K, K + 1, K)), rng.normal(0, pause, T))
+
+
+def test_the_search_weighs_every_alignment():
+    rng = np.random.default_rng(0)
+    for word in ([0, 0, 1], [0, 1, 1], [0, 0, 0], [0, 1, 2]):
+        s = _made_up(rng, 3, 9)
+        weights = np.array([z for z, _, _ in _every_alignment(s, word)])
+        assert abs(np.logaddexp.reduce(weights) - search.total(s, word)) < 1e-9
+        assert abs(search.decode(s, word).total - search.total(s, word)) < 1e-9
+
+
+def test_long_silences_do_not_overflow_the_search():
+    word = [0, 0, 1, 1, 2]
+    at = [100, 160, 6000, 6100, 11900]
+    s = _scores(12000, at, word)
+    quiet = np.full(12000, -0.35, np.float32)
+    for a, b in ((0, 100), (300, 6000), (6200, 11900)):
+        quiet[a:b] = 0.35  # worth e^4000 in all
+    to_pause = s.to_pause.copy()
+    to_pause[1:3, [300, 6200]] = 5.0
+    to_pause[4, 6200] = to_pause[2, 300] = 5.0
+    p = search.decode(s._replace(pause=quiet, to_pause=to_pause), word)
+    assert np.isfinite(p.total) and np.allclose(p.start, np.array(at) * STEP, atol=2e-3)
+
+
+def test_leaving_words_out_is_the_same_as_doing_it_in_full():
+    rng = np.random.default_rng(1)
+    T, pause = 80, rng.normal(0, 0.3, 80)
+    seen: dict = {}
+
+    def row(*key):  # like the networks: a score depends on two sounds on either side
+        if key not in seen:
+            seen[key] = rng.normal(-1, 3, T)
+        return seen[key]
+
+    def score(sounds, word):
+        x = [None, None, *sounds, None, None]
+        K = len(sounds)
+        first = [bool(k == 0 or word[k] != word[k - 1]) for k in range(K)]
+        return Scores(np.stack([row("c", *x[k : k + 4], first[k]) for k in range(K)]), np.stack([row("t", *x[k : k + 3]) for k in range(K + 1)]),
+                      np.stack([row("f", *x[k + 1 : k + 4]) for k in range(K)]), pause)  # fmt: skip
+
+    for sounds, word in (("abcdefg", [0, 0, 1, 2, 2, 2, 3]), ("abacab", [0, 1, 1, 2, 3, 3]), ("ab", [0, 1])):
+        path, lost = search.decode_without(score, sounds, word, longest=2)
+        assert len(lost) == (word[-1] + 1) + (word[-1] if word[-1] > 1 else 0)
+        for (i, j), x in lost.items():
+            rest = [k for k in range(len(sounds)) if not i <= word[k] < j]
+            w = [word[k] for k in rest]
+            assert abs(path.total - search.total(score([sounds[k] for k in rest], w), w) - x) < 1e-9
+
+
+def test_open_search_takes_the_likelier_of_two_places_not_a_point_between_them():
+    s = _scores(200, [20, 60, 110], [0, 0, 1])
+    s.change[1, 60], s.change[1, 90] = 10.0, 9.0
+    p = search.decode_open(s, [0, 0, 1])
+    assert abs(p.start[1] - 60 * STEP) < 0.01
+
+
+def test_pieces_are_cut_where_the_audio_is_quiet():
+    """Row r of the speech model hears what is around r * 0.02 + 0.035 s."""
+    assert long._between(100, 120, 1000) == 112  # 2.24 s, halfway between 2.035 and 2.435
+    assert long._between(998, 999, 1000) == 999
+
+
 def test_live_refuses_what_it_cannot_read_before_loading_anything():
     with pytest.raises(ValueError):
         ciada.Live("", "es")
     with pytest.raises(ValueError):
         ciada.Live("hola mundo")
     with pytest.raises(ValueError):
-        ciada.Live("hola 123", "es")
+        ciada.Live("hola 你", "es")
     with pytest.raises(ValueError):
         ciada.Live("hola", "es", sounds=[["o"], ["l"]])
     live = ciada.Live("hola mundo", "es")

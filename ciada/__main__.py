@@ -7,6 +7,18 @@ import json
 import sys
 
 from . import align, languages
+from .models import ModelError
+
+
+def read_text(path: str) -> str:
+    """A text file in UTF-8, or in UTF-16 when it says so (as Windows Notepad may save it)."""
+    with open(path, "rb") as f:
+        data = f.read()
+    code = "utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+    try:
+        return data.decode(code)
+    except UnicodeDecodeError:
+        raise ValueError(f"{path} is not UTF-8 text: save it as UTF-8") from None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -17,15 +29,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--check", action="store_true", help="also look for single words that were never said")
     p.add_argument("--textgrid", metavar="FILE", help="write a Praat TextGrid here instead of printing JSON")
     args = p.parse_args(argv)
-    text = args.text
-    if text.startswith("@"):
-        with open(text[1:], encoding="utf-8") as f:
-            text = f.read()
-    result = align(args.audio, text, args.language, check=args.check)
-    if args.textgrid:
-        with open(args.textgrid, "w", encoding="utf-8") as f:
-            f.write(result.to_textgrid())
-    else:
+    try:
+        text = read_text(args.text[1:]) if args.text.startswith("@") else args.text
+        result = align(args.audio, text, args.language, check=args.check)
+        if args.textgrid:
+            with open(args.textgrid, "w", encoding="utf-8") as f:
+                f.write(result.to_textgrid())
+    except (OSError, ValueError, ImportError, ModelError) as e:
+        print(f"ciada: {e}", file=sys.stderr)
+        return 1
+    if result.warning:
+        print(f"ciada: warning: {result.warning}", file=sys.stderr)
+    if not args.textgrid:
         json.dump(result.to_dict(), sys.stdout, ensure_ascii=False, indent=1)
         sys.stdout.write("\n")
     return 0

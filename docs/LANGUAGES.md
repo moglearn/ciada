@@ -24,6 +24,21 @@ One table of letter-to-sound entries per language, written from the language's s
 
 The tables are broad: one sound per letter group, no stress, no vowel reduction. Welsh and Norwegian score poorly on the fault check with every reader we tried, so treat those two with more caution.
 
+## Numbers, dates, prices and short forms
+
+"$3.50", "1996", "10:30", "25 %", "21st", "km/h", "XVIII", "Dr." and "FBI" are not spelled the way they are said, and many can be said in several ways: 2026 is "twenty twenty-six" or "two thousand twenty-six". For 30 languages Ciada writes out the usual ways and the recording picks. The time comes back on the token you wrote; you never see the words.
+
+| | languages |
+|---|---|
+| Checked on recordings with numbers in them (FLEURS) | English, Spanish, French, German, Italian, Portuguese, Russian, Korean, Mandarin |
+| Counting rules only, not checked on recordings | Cantonese, Catalan, Czech, Danish, Dutch, Finnish, Galician, Greek, Hungarian, Indonesian, Malay, Norwegian Bokmål, Polish, Romanian, Swahili, Swedish, Thai, Turkish, Ukrainian, Vietnamese |
+
+Dates, clock times, ordinals, units, money, Roman numerals and initials are covered best in the first row. In the second row expect plain numbers, percentages, prices and the commonest units. Polish and Ukrainian years are read as plain numbers, not as the ordinals people say. Japanese numbers are read by Open JTalk, one way each.
+
+In any other language a number takes whatever sounds were heard in its place, which is a few points less accurate on the number itself. The same goes for a word in a script the reader does not know. A word in Latin letters inside text in another script ("Windows" in Russian or Korean) is read both the English way and by the commonest value of each letter, and the recording picks.
+
+Live alignment cannot wait for the recording, so there each number is read its likeliest way.
+
 ## Any other language
 
 Pass its two- or three-letter code. The text is turned into Latin letters if it is in another script (this needs `pip install ciada[any]`), and each letter is read at its commonest value across the world's spellings. Text in Arabic or Hebrew script gets its unwritten vowels picked by the audio.

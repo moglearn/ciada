@@ -103,31 +103,276 @@ def insert_vowels(
     return out
 
 
-def _edit_row(ref: Sequence[int], hyp: Sequence[int]) -> np.ndarray:
-    """Edit distance of `ref` against every prefix of `hyp`."""
-    d = np.arange(len(hyp) + 1, dtype=float)
-    for x in ref:
-        n = np.empty_like(d)
-        n[0] = d[0] + 1
-        for j in range(1, len(hyp) + 1):
-            n[j] = min(d[j] + 1, n[j - 1] + 1, d[j - 1] + (x != hyp[j - 1]))
-        d = n
-    return d
+def _say_which(log_probs: np.ndarray, segments: Sequence[Sequence[Sequence[int]]], less_likely: float = 0.0) -> tuple[list[int], list[tuple[int, int]], float]:
+    """Which way each segment was said. segments: for each, its ways as unit sequences (one may be empty).
+
+    One pass over a graph that holds every way of every segment side by side, so the cost grows with
+    the number of ways and not with the number of their combinations.
+    less_likely: what a way costs for each place it stands behind the first, up to five.
+    -> (the way taken per segment, its first and last row, the score of the best path; None if the audio is too short)
+    """
+    unit: list[int] = []
+    first: list[int] = []  # state is the first of its way
+    seg: list[int] = []
+    way: list[int] = []
+    twice: list[bool] = []  # may be entered from two states back, over a blank that is not there
+    ends: list[list[int]] = []
+    blank: list[int] = []  # the state for silence after segment p - 1 (0: before the first)
+
+    def add(u, f, p, w, t=False):
+        unit.append(u), first.append(f), seg.append(p), way.append(w), twice.append(t)
+        return len(unit) - 1
+
+    blank.append(add(0, False, -1, 0))
+    for p, ways in enumerate(segments):
+        last = []
+        for w, ids in enumerate(ways):
+            for k, u in enumerate(ids):
+                if k:
+                    add(0, False, p, w)
+                s = add(int(u), k == 0, p, w, k > 0 and ids[k - 1] != u)
+            if len(ids):
+                last.append(s)
+        ends.append(last)
+        blank.append(add(0, False, p, -1))
+    n, P = len(unit), len(segments)
+    unit_, F = np.array(unit), np.flatnonzero(first)
+    F_seg = np.array(seg)[F]
+    J = np.array(blank)
+    inner = np.array([not f and s not in set(blank) for s, f in enumerate(first)])
+    two = np.array(twice)
+    E = [np.array(e, int) for e in ends]
+    behind = np.array([less_likely * min(way[f], 5) for f in F], np.float32)
+    empty = [next((w for w, ids in enumerate(ways) if not len(ids)), None) for ways in segments]
+    lp = np.asarray(log_probs, np.float32)[:, unit_]
+    T = len(lp)
+    A = np.full((T, n), -1e9, np.float32)
+    enter = np.full((T + 1, P + 1), -1e9, np.float32)  # enter[t, p]: best score at row t - 1 of having said all before segment p
+    leave = np.full((T + 1, P), -1e9, np.float32)
+    enter[0, 0] = 0.0
+    for p in range(P):
+        if empty[p] is not None:
+            leave[0, p] = enter[0, p + 1] = enter[0, p]
+        else:
+            break
+    a = np.full(n, -1e9, np.float32)
+    for t in range(T):
+        b = a.copy()
+        np.maximum(b[1:], a[:-1], out=b[1:], where=inner[1:])
+        np.maximum(b[2:], a[:-2], out=b[2:], where=two[2:])
+        b[F] = np.maximum(b[F], enter[t, F_seg] - behind)
+        b[J[1:]] = np.maximum(b[J[1:]], leave[t])
+        if t == 0:
+            b[J[0]] = 0.0
+        a = b + lp[t]
+        A[t] = a
+        enter[t + 1, 0] = a[J[0]]
+        for p in range(P):
+            v = a[E[p]].max() if len(E[p]) else -1e9
+            if empty[p] is not None:
+                v = max(v, enter[t + 1, p])
+            leave[t + 1, p] = v
+            enter[t + 1, p + 1] = max(v, a[J[p + 1]])
+    total = float(enter[T, P])
+    if not total > -1e8:
+        return [], [], total
+    taken, rows = [0] * P, [(0, 0)] * P
+    p, t = P, T  # having said everything before segment p, at row t - 1
+    while p > 0:  # walk back, one segment at a time
+        s = J[p]
+        if A[t - 1, s] >= leave[t, p - 1] if t else False:  # silence after it
+            while t > 1 and A[t - 2, s] >= leave[t - 1, p - 1]:
+                t -= 1
+            t -= 1
+        p -= 1
+        if t == 0 or empty[p] is not None and leave[t, p] == enter[t, p] and not (len(E[p]) and A[t - 1, E[p]].max() >= leave[t, p]):
+            taken[p], rows[p] = empty[p] if empty[p] is not None else 0, (t, t)
+            continue
+        s, end = int(E[p][A[t - 1, E[p]].argmax()]), t
+        taken[p] = way[s]
+        while True:  # back through its states until its first is entered
+            t -= 1  # s is held at row t
+            best, to = (A[t - 1, s] if t else -1e9), s
+            if first[s]:
+                if enter[t, p] - less_likely * min(way[s], 5) >= best:
+                    break
+            else:
+                if t and A[t - 1, s - 1] > best:
+                    best, to = A[t - 1, s - 1], s - 1
+                if t and two[s] and A[t - 1, s - 2] > best:
+                    best, to = A[t - 1, s - 2], s - 2
+            s = to
+        rows[p] = (t, end)
+    return taken, rows, total
 
 
-def _between(left: Sequence[int], right: Sequence[int], heard: Sequence[int]) -> tuple[int, int]:
-    """Where in `heard` the part explained by neither `left` nor `right` sits."""
-    dl = _edit_row(left, heard)
-    dr = _edit_row(list(right)[::-1], list(heard)[::-1])[::-1]
-    split = [0]  # latest best end of the left part, for every position
-    for i in range(1, len(dl)):
-        split.append(i if dl[i] <= dl[split[-1]] else split[-1])
-    best = (float("inf"), 0, 0)
-    for j in range(len(heard) + 1):
-        c = dl[split[j]] + dr[j]
-        if c < best[0]:
-            best = (c, split[j], j)
-    return best[1], best[2]
+LESS_LIKELY = 0.5  # what a way costs for each place it stands behind the likeliest
+HUSHED = 2.5  # taken off "no sound" when settling: the speech model was trained on text without its numbers and goes quiet on them
+SPARSE = 12  # rows with fewer sounds than words in them above which the model is taken to have gone quiet
+NEAR = 3  # plain words between two open ones that are still settled together
+SOLID = 3  # sounds in a row that must match for a place in the text to be tied to a place in the audio
+
+
+class _Tied:
+    """The sounds of the text matched to the sounds heard, so a doubtful word is looked for near its neighbours and not in the whole recording."""
+
+    def __init__(self, words: Sequence[Sequence[int]], log_probs: np.ndarray):
+        from ..long import heard, match  # the rough line-up is the one long recordings use
+
+        self.at = [0]
+        self.text: list[int] = []
+        for w in words:
+            self.text += w
+            self.at.append(len(self.text))
+        self.rows = len(log_probs)
+        self.heard = heard(log_probs)
+        pairs = match(self.text, [h[0] for h in self.heard])
+        self.solid = [p for q, p in enumerate(pairs) if q + SOLID <= len(pairs) and pairs[q + SOLID - 1] == (p[0] + SOLID - 1, p[1] + SOLID - 1)]
+
+    def around(self, first: int, last: int) -> tuple[int, int, int, int]:
+        """Text sounds [i0, i1) and rows [r0, r1) from the nearest sure match before word `first` to the one after word `last` - 1."""
+        a, b = self.at[first], self.at[last]
+        i0 = r0 = 0
+        i1, r1 = len(self.text), self.rows
+        for i, j in self.solid:
+            if i + SOLID <= a:
+                i0, r0 = i, self.heard[j][1]
+            elif i >= b:
+                i1, r1 = i + SOLID, self.heard[j + SOLID - 1][2] + 1
+                break
+        return i0, i1, r0, r1
+
+    def rows_heard(self, r0: int, r1: int) -> list:
+        return [h for h in self.heard if h[1] >= r0 and h[2] < r1]
+
+
+def settle(
+    words: Sequence[Sequence[str] | None],
+    ways: dict[int, Sequence[Sequence[Sequence[str]]]],
+    log_probs: np.ndarray,
+    units: Units,
+) -> list[list[str] | None]:
+    """Pick the way each open word was said.
+
+    words: the sounds of every word; for an open one its likeliest way, None where no reader could read it.
+    ways: word index -> its parts, each a list of ways, each a list of sounds (see `numbers.readings`).
+    """
+    out = [list(w) if w is not None else None for w in words]
+    if not ways:
+        return out
+    lp = np.asarray(log_probs)
+    ids = lambda sounds: [u for s in sounds for u in units(s)]
+    tied = _Tied([ids(w or []) for w in out], lp)
+    text, at = tied.text, tied.at
+    groups: list[list[int]] = []
+    for k in sorted(ways):
+        if groups and k - groups[-1][-1] <= NEAR + 1:
+            groups[-1].append(k)
+        else:
+            groups.append([k])
+    for group in groups:
+        a, b = at[group[0]], at[group[-1] + 1]
+        i0, i1, r0, r1 = tied.around(group[0], group[-1] + 1)
+        if r1 - r0 > 3000 or r1 <= r0:  # nothing near it was recognized: keep the likeliest
+            continue
+        segments, owner = [[text[i0:a]]], [-1]
+        for k in range(group[0], group[-1] + 1):
+            for part in ways[k] if k in ways else [[out[k] or []]]:
+                segments.append([ids(w) for w in part])
+                owner.append(k)
+        segments.append([text[b:i1]])
+        owner.append(-1)
+        window = lp[r0:r1].astype(np.float32)
+        window = window - np.logaddexp.reduce(window, axis=1, keepdims=True)
+        window[:, 0] -= HUSHED
+        taken, rows, total = _say_which(window, segments, LESS_LIKELY)
+        if not taken:
+            continue
+        said: dict[int, list[str]] = {k: [] for k in group}
+        count = dict.fromkeys(group, 0)
+        for s, k in enumerate(owner):
+            if k in ways:
+                said[k] += ways[k][count[k]][taken[s]]
+                count[k] += 1
+        for k in group:
+            out[k] = said[k]
+    return share_silent(out, ways)
+
+
+def share_silent(words: list, ways) -> list:
+    """An open word with nothing of its own said (the last zeros of "5 000 000") takes half the sounds of the word before it, or after."""
+    for k in sorted(ways):
+        if words[k] is not None and not words[k]:
+            for o in (k - 1, k + 1):
+                if 0 <= o < len(words) and words[o] and len(words[o]) > 1:
+                    half = (len(words[o]) + 1) // 2
+                    words[o], words[k] = (words[o][:half], words[o][half:]) if o < k else (words[o][half:], words[o][:half])
+                    break
+            else:
+                words[k] = None
+    return words
+
+
+GAP = 0.6  # what a heard sound costs when it goes to an unreadable word; any other extra heard sound costs 1
+TABLE = 4_000_000  # largest table filled in one go; a longer text is first cut where it and the audio clearly agree
+
+
+def _gaps(text: Sequence[int | None], heard: Sequence[int]) -> list[tuple[int, int]]:
+    """For every None in `text`, the stretch [start, end) of `heard` that belongs to it.
+
+    One edit path over the whole text, in which each None takes any number of heard sounds for
+    (nearly) nothing. All of them are placed at once: seen from one of them, the sounds of the others
+    are not errors.
+    """
+    n, m = len(text), len(heard)
+    h, J = np.asarray(heard, dtype=np.int64), np.arange(m + 1)
+    D = np.zeros((n + 1, m + 1), np.float32)
+    D[0] = J
+    for i, u in enumerate(text, 1):
+        if u is None:
+            D[i] = np.minimum.accumulate(D[i - 1] - GAP * J) + GAP * J
+        else:
+            row = np.concatenate([[D[i - 1, 0] + 1], np.minimum(D[i - 1, :-1] + (h != u), D[i - 1, 1:] + 1)])
+            D[i] = np.minimum.accumulate(row - J) + J
+    out: list[tuple[int, int]] = []
+    i, j = n, m
+    while i:
+        u = text[i - 1]
+        if u is None:  # the shortest stretch that explains the cost
+            k = int(np.flatnonzero(np.abs(D[i - 1, : j + 1] + GAP * (j - J[: j + 1]) - D[i, j]) < 1e-3)[-1])
+            out.append((k, j))
+            i, j = i - 1, k
+        elif j and abs(D[i, j] - D[i - 1, j - 1] - (h[j - 1] != u)) < 1e-3:
+            i, j = i - 1, j - 1
+        elif abs(D[i, j] - D[i - 1, j] - 1) < 1e-3:
+            i -= 1
+        else:
+            j -= 1
+    return out[::-1]
+
+
+def _find_gaps(text: Sequence[int | None], heard: Sequence[int]) -> list[tuple[int, int]]:
+    """`_gaps` for a text of any length: a long one is cut inside runs of sounds that match one to one."""
+    if len(text) * len(heard) <= TABLE:
+        return _gaps(text, heard)
+    from ..long import match
+
+    at = [k for k, u in enumerate(text) if u is not None]
+    pairs = [(at[i], j) for i, j in match([text[k] for k in at], heard)]
+    solid = [q for p, q, r in zip(pairs[2:], pairs[4:], pairs[6:]) if q[0] - p[0] == q[1] - p[1] == 2 and r[0] - q[0] == r[1] - q[1] == 2]
+    out: list[tuple[int, int]] = []
+    i0 = j0 = 0
+    for i, j in solid + [(len(text), len(heard))]:
+        if i < len(text) and i - i0 < 1000:
+            continue
+        part = text[i0:i]
+        if None in part:
+            if (i - i0) * (j - j0) <= 8 * TABLE:
+                out += [(j0 + a, j0 + b) for a, b in _gaps(part, heard[j0:j])]
+            else:  # nothing agrees here for many minutes
+                out += [(j0, j0)] * sum(u is None for u in part)
+        i0, j0 = i, j
+    return out
 
 
 def _share(sounds: list[str], weights: Sequence[float], placeholder: str) -> list[list[str]]:
@@ -153,6 +398,7 @@ def fill_unreadable(
     *,
     weights: Sequence[float] | None = None,
     placeholder: str = "ə",
+    hushed: float | None = None,
 ) -> list[list[str]]:
     """Give sounds to tokens the text side could not read.
 
@@ -163,10 +409,21 @@ def fill_unreadable(
     not given), so every token gets a timing. The outer edges of a run are far more reliable
     than the edges between its tokens.
     symbol: column number to IPA string, or None for columns with no single sound.
+    hushed: how much is taken off "no sound" where little was heard, `HUSHED` when not given.
     """
-    heard = heard_units(log_probs)
-    ids = lambda sounds: [u for s in sounds for u in units(s)]
+    from ..long import heard as heard_sounds
+
+    hushed = HUSHED if hushed is None else hushed
+    lp = np.asarray(log_probs)
+    heard = heard_sounds(lp)  # [unit, first row, last row]
+    text: list[int | None] = []
+    for k, w in enumerate(words):
+        if w is not None:
+            text += [u for s in w for u in units(s)]
+        elif k == 0 or words[k - 1] is not None:
+            text.append(None)  # one mark per run
     out: list[list[str] | None] = [list(w) if w is not None else None for w in words]
+    gaps = iter(_find_gaps(text, [h[0] for h in heard]) if None in text else ())
     i = 0
     while i < len(out):
         if out[i] is not None:
@@ -175,10 +432,13 @@ def fill_unreadable(
         j = i
         while j < len(out) and out[j] is None:
             j += 1
-        left = ids([s for w in out[:i] for s in (w or [])])
-        right = ids([s for w in words[j:] if w is not None for s in w])
-        a, b = _between(left, right, heard)
-        sounds = [s for s in (symbol(u) for u in heard[a:b]) if s]
+        a, b = next(gaps)
+        sounds = [s for s in (symbol(h[0]) for h in heard[a:b]) if s]
+        r0, r1 = heard[a - 1][2] + 1 if a else 0, heard[b][1] if b < len(heard) else len(lp)
+        if len(sounds) < j - i and r1 - r0 > SPARSE:  # the model went quiet here: listen again with "no sound" made less likely
+            window = np.array(lp[r0:r1])
+            window[:, 0] -= hushed
+            sounds = [s for s in (symbol(u) for u in heard_units(window)) if s]
         run = [float(weights[k]) for k in range(i, j)] if weights is not None else [1.0] * (j - i)
         out[i:j] = _share(sounds, run, placeholder)
         i = j

@@ -47,7 +47,7 @@ _TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "lv": ("aāeēiīouū", (_LATIN, _SLAVIC, "dž=dʒ dz=dz ģ=ɟ ķ=c ļ=ʎ ņ=ɲ ā=aː ē=eː ī=iː ū=uː o=u.o")),
     "ro": ("aăâeiîou", (_LATIN, "ă=ə â=ɨ î=ɨ ș=ʃ ş=ʃ ț=ts ţ=ts che=k.e chi=k.i ghe=g.e ghi=g.i c/ei=tʃ g/ei=dʒ j=ʒ y=i w=v")),
     "it": ("aeiouàèéìòù", (_LATIN, "gli/V=ʎ gli=ʎ.i gn=ɲ sci/aou=ʃ sc/ei=ʃ ci/aou=tʃ gi/aou=dʒ c/eièéì=tʃ g/eièéì=dʒ ch=k gh=g qu=k.w gu/V=g.w h= z=ts y=i w=v")),
-    "pt": ("aáàâãeéêiíoóôõuú", (_LATIN, "ch=ʃ lh=ʎ nh=ɲ ç=s c/eiéêí=s qu/eiéêí=k qu=k.w gu/eiéêí=g g/eiéêí=ʒ j=ʒ x=ʃ ss=s rr=ʁ ^r=ʁ r=ɾ ão=ɐ̃.w ã=ɐ̃ õ=õ am/$=ɐ̃.w em/$=ẽ o/$=u os/$=u.s e/$=i es/$=i.s te/$=tʃ.i de/$=dʒ.i ti=tʃ.i di=dʒ.i l/$=w h= z/$=s ou=o y=i w=v")),
+    "pt": ("aáàâãeéêiíoóôõuú", (_LATIN, "ch=ʃ lh=ʎ nh=ɲ ç=s c/eiéêí=s qu/eiéêí=k qu=k.w gu/eiéêí=g g/eiéêí=ʒ j=ʒ x=ʃ ss=s rr=ʁ ^r=ʁ r=ɾ ão=ɐ̃.w ã=ɐ̃ õ=õ é=ɛ ó=ɔ ém/$=ẽ êm/$=ẽ am/$=ɐ̃.w em/$=ẽ o/$=u os/$=u.s e/$=i es/$=i.s te/$=tʃ.i de/$=dʒ.i ti=tʃ.i di=dʒ.i l/$=w h= z/$=s ou=o y=i w=v")),
     "ca": ("aàeèéiíïoòóuúü", (_LATIN, _IBERIAN, "l·l=l ny=ɲ ç=s g/eiéèí=ʒ j=ʒ x=ʃ tx=tʃ ig/$=tʃ ss=s y=i z=z è=ɛ ò=ɔ")),
     "gl": ("aáeéiíoóuúü", (_LATIN, _IBERIAN, "x=ʃ nh=ŋ c/eiéí=θ z=θ g/eiéí=x j=ʃ")),
     "ast": ("aáeéiíoóuúü", (_LATIN, _IBERIAN, "x=ʃ c/eiéí=θ z=θ")),
@@ -153,7 +153,7 @@ def _table_read(word: str, code: str) -> list[str] | None:
             plain = unicodedata.normalize("NFD", w[i])[0]
             if plain != w[i] and plain in by_first:
                 swapped = w[:i] + plain + w[i + 1 :]
-                row = next((r for r in by_first[plain] if fits(r, i, swapped)), None)
+                row = next((r for r in by_first[plain] if r[2] != "$" and fits(r, i, swapped)), None)  # an accented ending is not the weak one: café
         if row is None and code == "*" and w[i] in _IPA:
             row = (w[i], False, None, [w[i]])  # many spellings borrow phonetic letters; they mean themselves
         if row is None:

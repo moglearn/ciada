@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import bisect
 import collections
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Sequence
 
 import numpy as np
@@ -34,6 +35,7 @@ LONG_EXTRA = 10.0  # seconds it must last where that share is under WEAK
 FULL_TABLE = 25_000_000  # largest gap matched by a full table
 KEEP_LINE = -2.8  # taking a passage out may cost the model at most this much per sound
 DENSE_SPAN, DENSE = 31, 0.35  # a solid match has at least this share matched in the sounds around it
+WIDEN = 150  # rows (3 s): the furthest a piece reaches for the word next to it
 MAX_ROWS = 3000  # 60 s: the most audio one exact search is given, which bounds memory
 
 
@@ -48,6 +50,13 @@ def heard(log_probs: np.ndarray) -> list[list[int]]:
             else:
                 out.append([int(u), t, t])
     return out
+
+
+def _around(x: np.ndarray, n: int) -> np.ndarray:
+    """The sum of the n values centred on each one (n odd), as many as there are in x however short it is."""
+    c = np.concatenate([[0.0], np.cumsum(x)])
+    t = np.arange(len(x))
+    return c[np.minimum(t + n // 2 + 1, len(x))] - c[np.maximum(t - n // 2, 0)]
 
 
 def _table(a, b) -> np.ndarray:
@@ -90,6 +99,12 @@ def one_gap(a, b) -> tuple[int, int]:
     i, end = np.unravel_index(int(cost.argmin()), cost.shape)
     start = int(np.flatnonzero(front[i, : end + 1] == best_front[i, end])[-1])
     return start, int(end)
+
+
+def _between(last: int, first: int, rows: int) -> int:
+    """The row at which to cut the audio halfway between two rows of the quick read. Row r begins at
+    r * FRAME but hears what is around FIRST_FRAME later, so cutting at the row itself is 35 ms too early."""
+    return min(int((last + first) / 2 + FIRST_FRAME / FRAME + 0.5), rows - 1)
 
 
 def _increasing(js: Sequence[int]) -> list[int]:
@@ -284,15 +299,15 @@ class Evidence:
             heard_hit[i] = 1
         mi = np.array([p[0] for p in P], int)
         mj = np.array([p[1] for p in P], int)
-        pace = na / max(nb, 1)  # heard sounds per written sound
+        pace = max(na, 1) / max(nb, 1)  # heard sounds per written sound
         have = set(P)
         # A match counts as solid when it sits in a run of three and most of what is around it, on
         # both sides, is matched too. Where one side has a long stretch the other lacks, the few
         # sounds of the short side always find partners somewhere in it, some of them in runs.
         text_hit = np.zeros(nb)
         text_hit[mj] = 1
-        dense_a = np.convolve(heard_hit, np.ones(DENSE_SPAN), "same") / DENSE_SPAN
-        dense_b = np.convolve(text_hit, np.ones(DENSE_SPAN), "same") / DENSE_SPAN
+        dense_a = _around(heard_hit, DENSE_SPAN) / DENSE_SPAN
+        dense_b = _around(text_hit, DENSE_SPAN) / DENSE_SPAN
         solid = np.array(
             [
                 (
@@ -320,7 +335,7 @@ class Evidence:
         self.said = np.ones(nw, bool)
         self.blocks: list[tuple[int, int]] = []
         own = hit / size
-        near = np.convolve(hit, np.ones(5), "same") / np.convolve(size, np.ones(5), "same")
+        near = _around(hit, 5) / _around(size, 5)
         for i, j in _stretches(near < 0.3, own < 0.2):
             (iL, jL), (iR, jR) = around(begin[i], begin[j], mj)
             surplus = (jR - jL - 1) - (iR - iL - 1) / pace
@@ -348,7 +363,7 @@ class Evidence:
 
         self.extra: list[tuple[int, int]] = []
         if na and len(P) >= WEAK * nb:
-            near = np.convolve(heard_hit, np.ones(21), "same") / 21
+            near = _around(heard_hit, 21) / 21
             for s, e in _stretches(near < 0.25, heard_hit < 0.5):
                 (iL, jL), (iR, jR) = around(s, e, mi)
                 surplus = (iR - iL - 1) - (jR - jL - 1) * pace
@@ -393,7 +408,7 @@ class Evidence:
         a, b = self.last[w - 1], self.first[w]
         if a is None or b is None or b <= a or not (self.said[w - 1] and self.said[w]):
             return None
-        return (a + b + 1) // 2
+        return _between(a, b, self.rows)
 
     def uncovered(self) -> list[tuple[float, float]]:
         """(start, end) in seconds of the speech the text does not cover."""
@@ -404,12 +419,13 @@ class Evidence:
 Score = Callable[[int, int, Sequence[Sequence[str]]], float]
 
 
-def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, reach: int = 10, context: int = 12, keep_line: float = KEEP_LINE) -> None:
+def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, reach: int = 10, context: int = 12, keep_line: float = KEEP_LINE, at_once: int = 1) -> None:
     """Let the exact model place each never-said passage, or overrule it.
 
     score(first row, end row, sounds per word): how well those words fit that stretch of audio.
     The passage is slid up to `reach` words either way and left where the rest fits best. If
     taking it out costs more than `keep_line` per sound even there, it was said after all.
+    at_once: positions tried at the same time.
     """
     said, nw = ev.said, len(ev.said)
     for n, (s, e) in enumerate(ev.blocks):
@@ -425,19 +441,23 @@ def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, rea
         f0, f1 = ev.cut_row(lo), ev.cut_row(hi)
         if f1 - f0 > MAX_ROWS:  # too little matched around it to give the model a bounded stretch
             continue
-        fit = {}
-        for d in range(-min(reach, s - lo - 1), min(reach, hi - e - 1) + 1):
+
+        def tried(part):
             try:
-                fit[d] = score(f0, f1, list(word_sounds[lo : s + d]) + list(word_sounds[e + d : hi]))
+                return score(f0, f1, part)
             except ValueError:
-                pass
+                return None
+
+        everything = tried(word_sounds[lo:hi])  # first and alone, so that the audio is listened to once
+        shifts = range(-min(reach, s - lo - 1), min(reach, hi - e - 1) + 1)
+        with ThreadPoolExecutor(at_once) as pool:
+            got = pool.map(tried, [list(word_sounds[lo : s + d]) + list(word_sounds[e + d : hi]) for d in shifts])
+            fit = {d: z for d, z in zip(shifts, got) if z is not None}
         if not fit:
             continue
         d = max(fit, key=fit.get)
-        try:
-            cost = (fit[d] - score(f0, f1, word_sounds[lo:hi])) / max(sum(len(w) for w in word_sounds[s + d : e + d]), 1)
-        except ValueError:
-            cost = None
+        taken = max(sum(len(w) for w in word_sounds[s + d : e + d]), 1)
+        cost = None if everything is None else (fit[d] - everything) / taken
         said[s:e] = True
         if cost is None or cost >= keep_line:
             said[s + d : e + d] = False
@@ -458,7 +478,7 @@ def pieces(ev: Evidence, aim: float = 15.0, shortest: float = 8.0, longest: floa
         nxt = words[x + 1]
         if ev.last[w] is None or ev.first[nxt] is None or ev.first[nxt] <= ev.last[w]:
             continue
-        cut = (ev.last[w] + ev.first[nxt] + 1) // 2
+        cut = _between(ev.last[w], ev.first[nxt], ev.rows)
         seconds, gap = (cut - start) * FRAME, ev.first[nxt] - ev.last[w]
         if seconds >= longest or (seconds >= aim and gap >= 4) or (seconds >= shortest and gap >= 10):
             out.append((start, cut, cur))
@@ -466,6 +486,17 @@ def pieces(ev: Evidence, aim: float = 15.0, shortest: float = 8.0, longest: floa
     if cur:
         out.append((start, max(ev.rows, start + 1), cur))
     return [q for p in out for q in _halve(ev, *p)]
+
+
+def widened(ev: Evidence, f0: int, f1: int, words: Sequence[int]) -> tuple[int, int, bool, bool]:
+    """A piece with the word before it and the word after it, so that the edges next to a cut are heard from both sides.
+
+    -> (first row, end row, whether a word was added in front, and behind)."""
+    a, b = words[0], words[-1]
+    r0 = ev.cut_row(a - 1) if a > 0 and f0 > 0 and ev.cut_row(a) is not None else None
+    r1 = ev.cut_row(b + 2) if b + 1 < len(ev.said) and f1 < ev.rows and ev.cut_row(b + 1) is not None else None
+    front, behind = r0 is not None and f0 - WIDEN <= r0 < f0, r1 is not None and f1 < r1 <= f1 + WIDEN
+    return (r0 if front else f0), (r1 if behind else f1), front, behind
 
 
 def _halve(ev: Evidence, f0: int, f1: int, words: list[int]) -> list[tuple[int, int, list[int]]]:

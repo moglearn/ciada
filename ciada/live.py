@@ -1,7 +1,7 @@
 """Alignment while the audio is still arriving.
 
     live = ciada.Live("el gato duerme en la cama", "es")
-    for chunk in microphone:              # 16 kHz samples, any chunk size
+    for chunk in microphone:              # 16 kHz samples (or say sample_rate=), any chunk size
         for word in live.feed(chunk):     # words that are now final
             print(word.text, word.start, word.end)
     rest = live.finish()                  # what was said after the last feed; unread words have said=False
@@ -9,7 +9,8 @@
 Each pass looks at the audio since the last final word and asks how far into the remaining text
 the speaker has got, with the end left open (`search.decode_open`). A word becomes final once the
 model places its end at least `delay` seconds before the newest audio: the last few hundred
-milliseconds have no right-hand context yet, and edges there still move.
+milliseconds have no right-hand context yet, and edges there still move. When the end could lie in
+more than one place the word waits up to WAIT seconds longer.
 
 The text is read up front, so every word must be readable from its spelling (or pass `sounds=`).
 Arabic and Urdu are aligned without the short vowels their script leaves out, which `align` adds
@@ -23,8 +24,9 @@ from typing import Sequence
 import numpy as np
 
 from . import network, search, speech
-from .aligner import Sound, Word, _flat, spell, split
-from .audio import SAMPLE_RATE, load_audio, raise_by
+from .aligner import Sound, Word, _flat, given, spell, words_of
+from .codes import known
+from .audio import SAMPLE_RATE, Stream, raise_by
 from .long import heard as heard_sounds
 from .sounds import units
 from .text.choose import ctc_log_prob
@@ -33,6 +35,10 @@ CONTEXT = 2.0  # seconds of audio before the open stretch that the speech model 
 SOUNDS_PER_SECOND = 30  # no one speaks faster: bounds the text one pass is given
 IDLE = 20.0  # seconds without a final word before the open stretch is cut back
 KEPT = 8.0  # ... to this many seconds
+ROOM = -55.0  # dBFS: how loud the quiet parts may become when a quiet voice is made louder
+AT_MOST = 5 * SAMPLE_RATE  # samples one pass takes in at once
+SURE = 0.5  # a word whose end is less sure than this ...
+WAIT = 0.5  # ... is held back up to this many seconds longer
 HEARD_SHARE, MARGIN = 0.34, 0.04  # share of a word's sounds that must have been heard in its span, give or take 40 ms
 FIT = -8.0  # worst fit, per sound, of a word's sounds to the quick read of its stretch
 _ROW = int(speech.FRAME * SAMPLE_RATE)  # samples per row of the speech model
@@ -48,11 +54,21 @@ def _read(words: Sequence[str], language: str) -> list[list[str]]:
     return [list(s) for s in sounds]
 
 
+def raise_live(wav: np.ndarray) -> float:
+    """What to multiply live audio by. As `raise_by`, but the quietest tenth stays under ROOM: before anyone
+    has spoken there is only room noise, and made as loud as speech it is taken for speech."""
+    n = SAMPLE_RATE // 40
+    power = np.square(wav[: len(wav) // n * n].reshape(-1, n) - wav.mean(), dtype=np.float32).mean(1)
+    quiet = 10 * np.log10(max(float(np.percentile(power, 10)), 1e-20)) if len(power) else ROOM
+    return max(1.0, min(raise_by(wav), 10 ** ((ROOM - quiet) / 20)))
+
+
 class Live:
     """Aligns a known text to audio as it arrives.
 
     text, language, sounds: as for `ciada.align`.
-    delay: seconds a word's end must lie behind the newest audio before the word is final.
+    delay: seconds a word's end must lie behind the newest audio before the word is final
+        (up to half a second more when its end is unclear).
         Shorter is sooner and a little less exact.
     every: seconds of new audio between passes.
 
@@ -60,13 +76,10 @@ class Live:
     """
 
     def __init__(self, text=None, language: str | None = None, *, sounds=None, delay: float = 0.5, every: float = 0.25):
-        words = list(split(text, language) if isinstance(text, str) else text or [])
+        language = known(language) if language is not None else None
+        words = words_of(text, language)
         if sounds is not None:
-            self._sounds = [list(w) for w in sounds]
-            if not words:
-                words = ["".join(w) for w in self._sounds]
-            if len(words) != len(self._sounds) or not all(self._sounds):
-                raise ValueError("sounds must hold one non-empty list of IPA strings per word of the text")
+            words, self._sounds = given(sounds, words)
         elif not words:
             raise ValueError("no words to align: text is empty")
         elif language is None:
@@ -76,6 +89,7 @@ class Live:
         self._text = words
         self.delay, self.every = float(delay), float(every)
         self.words: list[Word] = []
+        self._stream = Stream()
         self._audio = np.zeros(0, np.float32)  # from sample self._first on
         self._first = 0  # index, in the whole stream, of self._audio[0]
         self._total = 0  # samples fed so far
@@ -100,19 +114,34 @@ class Live:
         """Add audio; returns the words that became final."""
         if self._done:
             raise ValueError("finish() was already called")
-        wav = load_audio(samples, sample_rate)
-        self._audio = np.concatenate([self._audio, wav])
-        self._total += len(wav)
-        if self.position >= len(self._text) or self._total - self._last_pass < self.every * SAMPLE_RATE:
-            return []
-        return self._pass(self.delay)
+        wav, again = self._stream.feed(samples, sample_rate)
+        if again != 1.0:  # what was taken for samples between -1 and 1 were integers
+            self._audio = self._audio * np.float32(again)
+            self._mel = self._mel + 2 * np.float32(np.log(again))
+        return self._take(wav)
+
+    def _take(self, wav: np.ndarray) -> list[Word]:
+        out: list[Word] = []
+        for a in range(0, len(wav), AT_MOST):  # a long chunk is gone through bit by bit
+            part = wav[a : a + AT_MOST]
+            self._total += len(part)
+            if self.position >= len(self._text):  # nothing left to find: keep no audio
+                self._audio, self._first = self._audio[:0], self._total
+                continue
+            self._audio = np.concatenate([self._audio, part])
+            # nothing new for a while: a pass over a long stretch costs more, so there are fewer of them
+            open_ = self._total / SAMPLE_RATE - self._open
+            if self._total - self._last_pass >= self.every * max(1.0, open_ / 6.0) * SAMPLE_RATE:
+                out += self._pass(self.delay)
+        return out
 
     def finish(self) -> list[Word]:
         """No more audio: settles what is left. Words that were never reached come back with said=False."""
         if self._done:
             return []
+        out = self._take(self._stream.finish())
         self._done = True
-        out = self._pass(0.0) if self.position < len(self._text) else []
+        out += self._pass(0.0) if self.position < len(self._text) else []
         rest = [Word(t, None, None, said=False) for t in self._text[self.position :]]
         self.words += rest
         return out + rest
@@ -131,7 +160,7 @@ class Live:
             return []
         if self._speech is None:
             self._speech, self._net = speech.default(), network.default()
-        gain = np.float32(raise_by(wav))
+        gain = np.float32(raise_live(wav))
         lp, layers = self._speech(wav * gain)
         # levelled to all the audio of the last half minute, not just to this stretch
         mel = speech.raw_mel(wav * gain) - 2 * np.log(gain)  # the gain changes as audio comes in, so the kept bands are without it
@@ -175,6 +204,8 @@ class Live:
         for sounds in part[lead:]:
             j = at + len(sounds) - 1
             if not (got.ended[j] > 0.5 and got.started[at] > 0.5 and got.end[j] <= newest - delay):
+                break
+            if delay and got.sure[j] < SURE and got.end[j] > newest - delay - WAIT:
                 break
             ripe.append((at, j, sounds))
             ok = not delay  # once the audio is over nothing more will be learned

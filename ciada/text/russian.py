@@ -33,7 +33,7 @@ _ACUTE = "\u0301"
 # letter groups said differently from how they are written
 _RESPELL = (
     ("ться", "ца"), ("тся", "ца"), ("стн", "сн"), ("здн", "зн"), ("вств", "ств"), ("сч", "щ"), ("зч", "щ"),
-    ("сш", "ш"), ("зж", "ж"), ("тст", "цт"), ("дст", "цт"), ("тск", "цк"), ("дск", "цк"), ("тц", "ц"), ("дц", "ц"),
+    ("сш", "ш"), ("гк", "хк"), ("гч", "хч"), ("солнц", "сонц"), ("сердц", "серц"), ("конечно", "конешно"), ("скучн", "скушн"), ("сегодня", "севодня"), ("проект", "проэкт"), ("зж", "ж"), ("тст", "цт"), ("дст", "цт"), ("тск", "цк"), ("дск", "цк"), ("тц", "ц"), ("дц", "ц"),
 )
 _OGO_KEPT = {"много", "немного", "строго", "дорого", "долго"}
 _SOFT_DENTAL = {"tʲ", "dʲ", "nʲ", "sʲ", "zʲ", "lʲ"}
@@ -82,6 +82,8 @@ def read_russian(word: str, *, reduce: bool = True, stress: int | None = None) -
         marked = positions[min(stress, len(positions) - 1)] if positions else None
     if w == "что":
         w = "што"
+    if w.startswith("что") or w == "ничто":
+        w = w.replace("что", "што", 1)
     for old, new in _RESPELL:  # each keeps the number of vowels, so a counted stress stays right
         while old in w:
             k = w.index(old)

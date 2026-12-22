@@ -4,11 +4,10 @@ Give-or-take ranges. The search knows how spread out the weight of each edge is.
 on recordings with hand-placed edges, turns that spread into distances: the typical error, and
 the distances that held 80 % and 90 % of the real edges.
 
-Words never said. A word in the text that is not in the audio still gets squeezed in somewhere.
-Six signs give it away (how little time it got per sound, how badly its sounds fit the stretch it
-was given, how unsure its edges are, how much better the whole text fits with the word than
-without it, in total and per sound, and its length); a small logistic model weighs them. The most
-suspicious word is taken out, the rest is aligned again, and so on, at most three times.
+Words never said. A word in the text that is not in the audio still gets squeezed in somewhere, but
+the text fits the audio little better with it than without it: a sound that was said is worth 9 or so
+(logarithm of how much better the whole text fits), one that was not is worth 2. Words, and runs of
+words, worth less than WORTH a sound are taken out, the least worthy first.
 """
 
 from __future__ import annotations
@@ -22,11 +21,11 @@ import numpy as np
 
 from . import search
 from .network import Heard, Network
-from .sounds import units
-from .speech import FIRST_FRAME, FRAME
-from .text.choose import ctc_log_prob
+from .speech import FIRST_SOUND
 
-ROUNDS = 3
+WORTH = 4.0  # what each sound of a word must add to how well the text fits, or the word was not said
+DOUBT = 1.25  # runs of words are looked at once some word is worth less than this many times WORTH a sound
+LONGEST_RUN = 6  # words taken out in one go
 
 
 @functools.lru_cache(maxsize=None)
@@ -41,55 +40,55 @@ def ranges(spread: float) -> tuple[float, float, float]:
     return t["typical"][k], t["r80"][k], t["r90"][k]
 
 
+def fit(total: float, sounds: int, log_probs: np.ndarray) -> float:
+    """How well a text and a recording belong together: the search's score per sound, less what the
+    clarity of the recording alone would give (how sure the speech model is of the sounds it hears).
+
+    On practice clips a right text gets 4 in the middle, 1.5 in a room or in noise; another text of the
+    same language gets -1; noise with no speech -5."""
+    p = np.asarray(log_probs, np.float32)
+    best = p.argmax(axis=1)
+    top = np.exp(p[np.arange(len(p)), best][best >= FIRST_SOUND])
+    return total / max(sounds, 1) - 10.0 * float(top.mean() if len(top) else 1.0)
+
+
 def _flatten(word_sounds: Sequence[Sequence[str]]) -> tuple[list[str], list[int]]:
     return [s for w in word_sounds for s in w], [i for i, w in enumerate(word_sounds) for _ in w]
 
 
-def _signs(net: Network, heard: Heard, log_probs: np.ndarray, word_sounds: Sequence[Sequence[str]]):
-    sounds, word = _flatten(word_sounds)
-    path = search.decode(net.pairs(heard, sounds, word), word)
-    if path is None:
-        return None, None
-    lp = np.asarray(log_probs, np.float64)
-    lp = lp - np.logaddexp.reduce(lp, axis=1, keepdims=True)
-    best = lp.max(axis=1)
-    rows, k = [], 0
-    for i, w in enumerate(word_sounds):
-        a, b = path.start[k], path.end[k + len(w) - 1]
-        i0 = max(0, int((a - FIRST_FRAME) / FRAME))
-        i1 = max(min(len(lp), int(np.ceil((b - FIRST_FRAME) / FRAME)) + 1), i0 + 1)
-        ids = [u for s in w for u in units(s)]
-        fit = (ctc_log_prob(lp[i0:i1], ids) - best[i0:i1].sum()) / max(len(ids), 1) if i1 - i0 >= len(ids) else -30.0
-        gain = 0.0
-        if len(word_sounds) > 1:
-            rest = list(word_sounds[:i]) + list(word_sounds[i + 1 :])
-            s2, w2 = _flatten(rest)
-            gain = path.total - search.total(net.pairs(heard, s2, w2), w2)
-        rows.append([np.log(max(b - a, 1e-3) / len(w)), fit, min(path.sure[k], path.sure[k + len(w) - 1]), gain, gain / len(w), float(len(w))])
-        k += len(w)
-    return np.clip(np.nan_to_num(np.array(rows), nan=0.0, neginf=-60.0, posinf=60.0), -60.0, 60.0), path
-
-
-def unsaid(net: Network, heard: Heard, log_probs: np.ndarray, word_sounds: Sequence[Sequence[str]]):
+def unsaid(net: Network, heard: Heard, word_sounds: Sequence[Sequence[str]]):
     """-> (said: one bool per word, path over the sounds of the words that were said), or (None, None) if the audio is too short."""
-    t = _tables()["unsaid"]
-    mean, scale, weight = (np.array(t[k]) for k in ("mean", "scale", "weight"))
+    score = lambda s, w: net.pairs(heard, s, w)
+    worth = [WORTH * len(w) for w in word_sounds]
     keep = list(range(len(word_sounds)))
-    signs, path = _signs(net, heard, log_probs, word_sounds)
-    if path is None:
-        return None, None
-    for _ in range(ROUNDS):
-        if len(keep) < 3:
+    path = None
+    while True:
+        sounds, word = _flatten([word_sounds[i] for i in keep])
+        found = search.decode_without(score, sounds, word)
+        if found is None:
+            return None, None
+        path, lost = found
+        # runs of words are only tried where a single word looks doubtful: they take longer
+        if not any(x < DOUBT * worth[keep[i]] for (i, _), x in lost.items()):
             break
-        p = 1.0 / (1.0 + np.exp(-(((signs - mean) / scale) @ weight + t["bias"])))
-        worst = int(p.argmax())
-        if p[worst] <= t["line"]:
+        _, lost = search.decode_without(score, sounds, word, LONGEST_RUN)
+        short = {(i, j): x - sum(worth[k] for k in keep[i:j]) for (i, j), x in lost.items()}
+        i, j = min(short, key=short.get)
+        if short[i, j] >= 0:
             break
-        trial = keep[:worst] + keep[worst + 1 :]
-        s2, p2 = _signs(net, heard, log_probs, [word_sounds[i] for i in trial])
-        if p2 is None:
+        keep = keep[:i] + keep[j:]
+    # a word taken out along with its neighbours may have been said after all
+    while len(keep) < len(word_sounds):
+        best = None
+        for k in sorted(set(range(len(word_sounds))) - set(keep)):
+            trial = sorted(keep + [k])
+            sounds, word = _flatten([word_sounds[i] for i in trial])
+            p = search.decode(score(sounds, word), word)
+            if p is not None and p.total - path.total > worth[k] and (best is None or p.total - worth[k] > best[0]):
+                best = p.total - worth[k], trial, p
+        if best is None:
             break
-        keep, signs, path = trial, s2, p2
+        _, keep, path = best
     said = np.zeros(len(word_sounds), bool)
     said[keep] = True
     return said, path

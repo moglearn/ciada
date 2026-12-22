@@ -1,11 +1,13 @@
 """Text side of the aligner: turning written words into sounds without a pronunciation dictionary.
 
-Three pieces, each usable on its own:
+Four pieces, each usable on its own:
 
 - script readers (`arabic`, `cantonese`, `french`, `greek`, `japanese`, `korean`, `mandarin`,
   `russian`, `spanish`, `tamil`, `thai`, `vietnamese`): letters, romanization or kana to sounds, by table and rule;
+- `numbers.readings`: numbers, dates, prices, units, initials and short forms in words, every way
+  they are said, and `choose.settle`: the recording picks the way;
 - `choose.insert_vowels`: where a script leaves vowels out, the recording picks them;
-- `choose.fill_unreadable`: a token no reader handles (digits, symbols, another script) takes
+- `choose.fill_unreadable`: a token no reader handles (a sign, another script) takes
   the sounds heard between its readable neighbours.
 
 Sounds are IPA strings. The functions in `choose` work on the speech model's frame-level log
@@ -14,10 +16,10 @@ probabilities and never load a model themselves.
 
 from .arabic import read_arabic_script
 from .cantonese import read_jyutping
-from .choose import ctc_log_prob, fill_unreadable, heard_units, insert_vowels
+from .choose import ctc_log_prob, fill_unreadable, heard_units, insert_vowels, settle, share_silent
 from .french import read_french
 from .greek import read_greek
-from . import simple
+from . import numbers, simple
 from .japanese import read_kana
 from .korean import read_hangul
 from .mandarin import read_pinyin
@@ -47,4 +49,7 @@ __all__ = [
     "heard_units",
     "insert_vowels",
     "fill_unreadable",
+    "settle",
+    "share_silent",
+    "numbers",
 ]

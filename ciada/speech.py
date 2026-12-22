@@ -20,14 +20,15 @@ FRAME = 0.02  # seconds between rows
 FIRST_FRAME = 0.035  # centre of row 0
 STEP = 0.005  # seconds between mel rows; row g is centred on g * STEP
 MEL_BANDS = 40
+FIRST_SOUND = 4  # columns before it are no sounds: silence, and marks of which one always comes in the very first row
 # inner layers the aligner reads: graph tensor, and the scale that brings it to a common range
 LAYERS = (
     ("/encoder/0/layers.1/bypass/Add_output_0", 1.05),
     ("/encoder/1/out_combiner/Add_output_0", 0.62),
     ("/encoder/5/out_combiner/Add_output_0", 0.094),
 )
-WINDOW, CONTEXT = 20.0, 2.0  # a long recording is heard in windows of 20 s with 2 s of context
-AT_ONCE = 4  # windows heard at the same time
+WINDOW, CONTEXT = 10.0, 2.0  # a recording over 14 s is heard in windows of 10 s with 2 s of context: memory grows with the window
+AT_ONCE = 2  # windows heard at the same time; more takes memory and is no faster
 _FFT = 512  # samples a window is padded to before the transform
 MIN_FBANK_FRAMES = 9
 SILENCE = float(np.log(np.finfo(np.float32).eps))
@@ -107,7 +108,7 @@ def _tables(bands: int, low: float, high: float, width: int, power: float) -> tu
     return weights, (window**power).astype(np.float32)
 
 
-def _log_mel(wav: np.ndarray, hop: int, tables: tuple[np.ndarray, np.ndarray], block: int = 20000) -> np.ndarray:
+def _log_mel(wav: np.ndarray, hop: int, tables: tuple[np.ndarray, np.ndarray], block: int = 1000) -> np.ndarray:
     """[steps, bands] log mel bands every `hop` samples.
 
     The arithmetic of Kaldi's fbank (windows centred on their step, the sound mirrored at both ends,

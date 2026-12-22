@@ -14,9 +14,10 @@ from __future__ import annotations
 
 import functools
 import json
+import math
 import unicodedata
 from importlib import resources
-from typing import NamedTuple, Sequence
+from typing import Callable, NamedTuple, Sequence
 
 import numpy as np
 
@@ -24,8 +25,11 @@ from .network import Scores
 from .speech import STEP
 
 NEG = -1e9
+RANGE = 400.0  # how far apart (as logarithms) the plain numbers of one stretch may lie
 REACH = 4  # an edge collects the weight within +- 4 steps (20 ms)
 UNSURE = 0.85  # below this mean sureness, sound lengths help place the edges
+HOLD = 0.8  # seconds: a sound that lasts longer has probably swallowed something
+FREE = 0.01  # a step in the pause there scores at least this
 LONGEST = 300  # steps (1.5 s) a sound may last when its length counts
 OPEN_PENALTY = 5.0  # what entering a sound costs when the audio may stop before the text does
 
@@ -39,153 +43,380 @@ class Path(NamedTuple):
     total: float  # log of the summed weight of all alignments
 
 
-def _lattice(s: Scores, word: Sequence[int]):
-    """The states in order (a pause, -1, before every word and after the last, and the sounds), and for each
-    the score at every step of entering it: `one` from the state before, `two` over a pause that is not there."""
-    states: list[int] = []
-    one: list = []
-    two: list = []
+class _Row(NamedTuple):
+    """One state's weights at every step, as plain numbers: the true weight is x * exp(log)."""
 
-    def add(state, enter, skip=None):
-        states.append(state)
-        one.append(enter)
-        two.append(skip)
-
-    K = s.change.shape[0]
-    for k in range(K):
-        if k == 0 or word[k] != word[k - 1]:
-            add(-1, s.to_pause[k] if k else None)
-            add(k, s.from_pause[k], s.change[k] if k else None)
-        else:
-            add(k, s.change[k])
-    add(-1, s.to_pause[K])
-    return states, one, two
+    x: np.ndarray
+    log: float
 
 
-def _running(x: np.ndarray, out: np.ndarray) -> None:
-    """out[t] = log of the sum of exp(x[0..t]). As one sum of plain numbers, a third of the cost of
-    np.logaddexp.accumulate; steps too far below the largest to be plain numbers go through that instead."""
-    top = x.max()
-    if not top > NEG / 2:
-        out[:] = np.logaddexp.accumulate(x)
-        return
-    c = np.cumsum(np.exp(x - top))
-    low = int(np.searchsorted(c, 1e-280))
-    early = np.logaddexp.accumulate(x[:low]) if low else None
-    np.log(c[low:], out=out[low:])
-    out[low:] += top
-    if low:
-        out[:low] = early
+class _Stay:
+    """Staying in a state: the running sum of the score of each step, cut where plain numbers would not hold its range."""
+
+    def __init__(self, score: np.ndarray):
+        q, steps = np.cumsum(score, dtype=float), len(score)
+        cuts = [0]
+        while cuts[-1] < steps:
+            r = q[cuts[-1] :]
+            wide = np.maximum.accumulate(r) - np.minimum.accumulate(r) > RANGE
+            cuts.append(cuts[-1] + (max(int(wide.argmax()), 1) if wide[-1] else len(r)))
+        self.parts = []  # (first step, end step, exp of the sum up to and with each step, one over that before each step)
+        for a, b in zip(cuts, cuts[1:]):
+            up = np.exp(q[a:b] - (q[a - 1] if a else 0.0))
+            self.parts.append((a, b, up, 1.0 / np.concatenate([[1.0], up[:-1]])))
+
+    def hold(self, x: np.ndarray, out: np.ndarray) -> None:
+        """out[t] = weight of being in the state at step t, entered with weight x[s] at any step s up to t."""
+        before = 0.0
+        for a, b, up, down in self.parts:
+            y = out[a:b]
+            np.multiply(x[a:b], down, out=y)
+            y[0] += before
+            np.cumsum(y, out=y)
+            y *= up
+            before = y[-1]
+
+    def leave(self, x: np.ndarray, out: np.ndarray) -> None:
+        """out[t] = weight of being in the state at step t and leaving it after any step s from t on, with weight x[s]."""
+        after = 0.0
+        for a, b, up, down in reversed(self.parts):
+            y = out[a:b]
+            np.multiply(x[a:b], up, out=y)
+            y[-1] += after * up[-1]
+            np.cumsum(y[::-1], out=y[::-1])
+            y *= down  # with the step t itself still in it: what entering at t brings
+            after = y[0]
 
 
-def _forward(states, one, two, quiet: np.ndarray, keep: bool = True):
-    """-> ([states, T] log weight of every way to be in a state at a step, log of the weight of them all).
-
-    A state is worked out for all steps at once: once entered, it is held at no cost (a sound) or at
-    the summed score of staying in a pause, `quiet`, so holding it is a running sum."""
-    la = np.logaddexp
-    n, T = len(states), len(quiet)
-    A = np.full((n, T) if keep else (3, T), NEG)
-    A[0] = quiet
-    A[1, 0] = 0.0
-    for j in range(1, n):
-        a, before, two_before = (A[j], A[j - 1], A[j - 2]) if keep else (A[j % 3], A[(j - 1) % 3], A[(j - 2) % 3])
-        x = before[:-1] + one[j][1:]
-        if two[j] is not None:
-            la(x, two_before[:-1] + two[j][1:], out=x)
-        if states[j] < 0:
-            a[0] = NEG
-            _running(x - quiet[:-1], a[1:])
-            a[1:] += quiet[1:]
-        else:
-            a[0] = 0.0 if j == 1 else NEG
-            a[1:] = x
-            _running(a, a)
-    last, before = (A[-1], A[-2]) if keep else (A[(n - 1) % 3], A[(n - 2) % 3])
-    return A, float(la(last[-1], before[-1]))
+def _silence(pause: np.ndarray, block: int = 10, change: float = 10.0) -> np.ndarray:
+    """[steps] whether the best way through these scores is in a pause there, when each change of mind costs `change`."""
+    quiet, loud = 0.0, 0.0
+    came: list[tuple[bool, bool]] = []  # for every block, whether the best way to be quiet, and to be loud, was quiet before it
+    for x in np.add.reduceat(pause, np.arange(0, len(pause), block)).tolist():
+        a, b = quiet >= loud - change, quiet - change > loud
+        came.append((a, b))
+        quiet, loud = (quiet if a else loud - change) + x, (quiet - change if b else loud)
+    on, out = quiet > loud, []
+    for a, b in reversed(came):
+        out.append(on)
+        on = a if on else b
+    return np.repeat(np.array(out[::-1]), block)[: len(pause)]
 
 
-def _backward(states, one, two, quiet: np.ndarray, last: np.ndarray):
-    """-> (B, into, over): log weight of every way to go on from a state, given `last`, that of stopping in each;
-    into[j][t] and over[j][t]: of moving into state j at step t + 1, from the state before or over a pause, and going on."""
-    la = np.logaddexp
-    n, T = len(states), len(quiet)
-    B = np.full((n, T), NEG)
-    B[:, -1] = last
-    into: list = [None] * (n + 2)
-    over: list = [None] * (n + 2)
-    step = np.diff(quiet)
-    for j in range(n - 1, -1, -1):
-        b = B[j]
-        if into[j + 1] is not None:
-            b[:-1] = into[j + 1]
-        if over[j + 2] is not None:
-            la(b[:-1], over[j + 2], out=b[:-1])
-        if states[j] < 0:
-            b += quiet
-            _running(b[::-1], b[::-1])
-            b -= quiet
-        else:
-            _running(b[::-1], b[::-1])
-        if j:
-            x = b[1:] + step if states[j] < 0 else b[1:]
-            into[j] = x + one[j][1:]
-            if two[j] is not None:
-                over[j] = x + two[j][1:]
-    return B, into, over
+class _Lattice:
+    """The states in order, a pause (-1) before every word and after the last, and the sounds between them.
+
+    A state's weights at all steps are worked out at once: once entered, a sound is held at no cost
+    and a pause at the summed score of staying in it, so holding is a running sum. Everything is in
+    plain numbers with one scale per state, which costs a fraction of adding up logarithms.
+
+    Over long silences the weights grow beyond what plain numbers hold. Then every step's weights,
+    in all states alike, are divided by what the silence is worth there (`level`), which changes no
+    alignment's share of the whole."""
+
+    def __init__(self, s: Scores, word: Sequence[int], penalty: float = 0.0):
+        K, self.T = s.change.shape
+        begins = [k for k in range(K) if k == 0 or word[k] != word[k - 1]]  # pauses are only possible here and after the last sound
+        self.change = np.exp(s.change, dtype=float)
+        to_pause, from_pause = np.exp(s.to_pause[begins[1:] + [K]], dtype=float), np.exp(s.from_pause[begins], dtype=float)
+        self.first = math.exp(-penalty)  # weight of the first sound being there from the first step
+        if penalty:
+            self.change *= np.exp(-penalty)
+            from_pause *= np.exp(-penalty)
+        pause = np.array(np.broadcast_to(s.pause, self.T), float)
+        self.level = 0.0
+        self.in_pause, self.in_sound = _Stay(pause), None  # None: at no cost
+        worth = np.where(_silence(pause), pause, 0.0)
+        if worth.sum() > RANGE / 2:
+            self.level = float(worth.sum())
+            self.in_pause, self.in_sound = _Stay(pause - worth), _Stay(-worth)
+        self.states: list[int] = []
+        self.one: list = []  # weight, at every step, of entering a state from the state before it
+        self.two: list = []  # the same over a pause that is not there
+        begin = {k: i for i, k in enumerate(begins)}
+        for k in range(K):
+            if k in begin:
+                i = begin[k]
+                self.states += [-1, k]
+                self.one += [to_pause[i - 1] if k else None, from_pause[i]]
+                self.two += [None, self.change[k] if k else None]
+            else:
+                self.states.append(k)
+                self.one.append(self.change[k])
+                self.two.append(None)
+        self.states.append(-1)
+        self.one.append(to_pause[-1])
+        self.two.append(None)
+
+    def __len__(self) -> int:
+        return len(self.states)
+
+    def begin(self) -> tuple[_Row, _Row | None]:
+        """The pause before the first word, held from the first step."""
+        x = np.zeros(self.T)
+        x[0] = 1.0
+        out = np.empty(self.T)
+        self.in_pause.hold(x, out)
+        return _scaled(out, 0.0, float(out.max()))
+
+    def enter(self, pause: bool, before: _Row, one: np.ndarray, over: _Row | None = None, two: np.ndarray | None = None, first: float = 0.0, out=None) -> _Row:
+        """Being in a state, entered from the state before it or from the one before that; `first`: weight at the first step."""
+        x = np.empty(self.T) if out is None else out
+        np.multiply(before.x[:-1], one[1:], out=x[1:])
+        x[0] = first
+        if two is not None:
+            x[1:] += over.x[:-1] * (two[1:] * math.exp(min(over.log - before.log, 700.0)))
+        stay = self.in_pause if pause else self.in_sound
+        if stay is None:
+            np.cumsum(x, out=x)
+            return _scaled(x, before.log, float(x[-1]))
+        stay.hold(x, x)
+        return _scaled(x, before.log, float(x.max()))
+
+    def forward(self, keep: bool = True) -> list[_Row]:
+        """Weight of every way to be in a state at a step (the last two states only, unless `keep`)."""
+        A = np.empty((len(self) if keep else 3, self.T))
+        rows = [self.begin()]
+        for j in range(1, len(self)):
+            two = self.two[j]
+            at_once = self.first * math.exp(-rows[-1].log) if j == 1 else 0.0  # the first sound may be there from the first step
+            rows.append(self.enter(self.states[j] < 0, rows[-1], self.one[j], rows[-2] if two is not None else None, two, at_once, A[j % len(A)]))
+            if not keep:
+                rows = rows[-2:]
+        return rows
+
+    def end(self, rows: list[_Row]) -> float:
+        """Log of the weight of all alignments that reach the last sound or the pause after it."""
+        a, b = rows[-2], rows[-1]
+        return self.level + b.log + _log(float(b.x[-1]) + float(a.x[-1]) * math.exp(min(a.log - b.log, 700.0)))
+
+    def backward(self, stop_anywhere: bool = False, visit=None) -> list[_Row]:
+        """Weight of every way to go on from a state, itself entered at a step (so with that step's own weight in a pause).
+
+        `visit(j, row)` is called with each state's row as soon as it is there."""
+        n = len(self)
+        B = np.empty((n, self.T))
+        rows: list = [None] * (n + 2)
+        for j in range(n - 1, -1, -1):
+            x = B[j]
+            x[-1] = 1.0 if stop_anywhere or j >= n - 2 else 0.0
+            log = 0.0
+            if j == n - 1:
+                x[:-1] = 0.0
+            else:
+                after = rows[j + 1]
+                np.multiply(after.x[1:], self.one[j + 1][1:], out=x[:-1])
+                log = after.log
+                if j + 2 < n and self.two[j + 2] is not None:
+                    over = rows[j + 2]
+                    x[:-1] += over.x[1:] * (self.two[j + 2][1:] * math.exp(min(over.log - log, 700.0)))
+                x[-1] *= math.exp(min(-log, 700.0))
+            stay = self.in_pause if self.states[j] < 0 else self.in_sound
+            if stay is None:
+                np.cumsum(x[::-1], out=x[::-1])
+                rows[j] = _scaled(x, log, float(x[0]))
+            else:
+                stay.leave(x, x)
+                rows[j] = _scaled(x, log, float(x.max()))
+            if visit is not None:
+                visit(j, rows[j])
+        return rows[:n]
 
 
-def _quiet(s: Scores) -> np.ndarray:
-    return np.cumsum(np.broadcast_to(s.pause, s.change.shape[1]), dtype=float)
+def _log(x: float) -> float:
+    return math.log(x) if x > 0 else -math.inf
+
+
+def _scaled(x: np.ndarray, log: float, top: float) -> _Row:
+    if 1e-30 < top < 1e30:
+        return _Row(x, log)
+    if not 0 < top < math.inf:
+        return _Row(x, log)
+    x *= 1.0 / top
+    return _Row(x, log + math.log(top))
 
 
 def total(s: Scores, word: Sequence[int]) -> float:
     """Log of the summed weight of every alignment of these sounds to this audio: how well the text fits."""
-    return _forward(*_lattice(s, word), _quiet(s), keep=False)[1]
+    g = _Lattice(s, word)
+    return max(g.end(g.forward(keep=False)), NEG)
+
+
+def _place(q: np.ndarray, default: np.ndarray, least: float = 0.01):
+    """[edges, steps] weight of every edge at every step -> its time in steps, the share of the weight
+    within REACH of it, and the mean distance of the weight from it. An edge with no more weight than `least` gets its default."""
+    n, T = q.shape
+    if n * T > 1_000_000 and n > 1:  # a part at a time, for the memory
+        k = max(1, 500_000 // T)
+        return tuple(np.concatenate(x) for x in zip(*(_place(q[i : i + k], default[i : i + k], least) for i in range(0, n, k))))
+    w = q.sum(axis=1)
+    pad = np.zeros((n, T + 2 * REACH))
+    pad[:, REACH:-REACH] = q
+    near = pad[:, : T + 2 * REACH]
+    size = 1
+    while 2 * size <= 2 * REACH + 1:  # sums over 2, 4, 8 steps, then over all 2 REACH + 1
+        near = near[:, : near.shape[1] - size] + near[:, size:]
+        size *= 2
+    near = near[:, :T] + pad[:, 2 * REACH :]
+    g = near.argmax(axis=1)
+    row = np.arange(n)
+    at = g[:, None] + np.arange(-REACH, REACH + 1)
+    inside = pad[row[:, None], at + REACH]
+    x = (inside * at).sum(axis=1) / np.maximum(inside.sum(axis=1), 1e-9)
+    sure = near[row, g]
+    away = np.abs(np.arange(T) - x[:, None])
+    away *= q
+    spread = away.sum(axis=1) / np.maximum(w, 1e-9)
+    none = w <= least
+    return np.where(none, default, x), np.where(none, 1.0, sure), np.where(none, 0.0, spread)
+
+
+def _changes(g: _Lattice, A: list[_Row], Z: float, stop_anywhere: bool = False):
+    """-> (q [K + words, steps]: the weight of every change of sound at every step; ends [K]: the row of q that is each
+    sound's end; at_once: the weight of the first sound being there from the first step; the backward rows).
+
+    Rows 0..K-1 are the starts of the sounds, the rest the ends of the words. Inside a word a sound ends where the next starts."""
+    K, T = max(g.states) + 1, g.T
+    last = [g.states[j - 1] for j in range(1, len(g)) if g.states[j] < 0]
+    out_of = {k: K + i for i, k in enumerate(last)}
+    q = np.zeros((K + len(last), T))
+    at_once = 0.0
+
+    def weight(a: _Row, way: np.ndarray, b: _Row) -> np.ndarray:
+        x = a.x[:-1] * way[1:]
+        x *= b.x[1:]
+        x *= math.exp(min(a.log + b.log + g.level - Z, 700.0))
+        return x
+
+    def visit(j: int, b: _Row) -> None:
+        nonlocal at_once
+        if j == 0:
+            return
+        if j == 1:
+            at_once = g.first * float(b.x[0]) * math.exp(min(b.log + g.level - Z, 700.0))
+        k = g.states[j]
+        x = weight(A[j - 1], g.one[j], b)
+        if k < 0:
+            q[out_of[g.states[j - 1]], 1:] += x
+            return
+        q[k, 1:] = x
+        if g.two[j] is not None:
+            x = weight(A[j - 2], g.two[j], b)
+            q[k, 1:] += x
+            q[out_of[k - 1], 1:] += x
+
+    B = g.backward(stop_anywhere, visit)
+    return q, np.array([out_of.get(k, k + 1) for k in range(K)]), at_once, B
 
 
 def decode(s: Scores, word: Sequence[int]) -> Path | None:
     """Times for every sound, or None when the audio is too short to hold them."""
-    states, one, two = _lattice(s, word)
-    T, n = s.change.shape[1], len(states)
+    solved = _solve(s, word)
+    return solved and solved[0]
+
+
+def _solve(s: Scores, word: Sequence[int]):
+    """-> (times, the lattice, its forward rows, its backward rows), or None."""
+    K, T = s.change.shape
     if T < 2:
         return None
-    quiet = _quiet(s)
-    A, Z = _forward(states, one, two, quiet)
+    g = _Lattice(s, word)
+    A = g.forward()
+    Z = g.end(A)
     if not Z > NEG / 2:
         return None
-    last = np.full(n, NEG)
-    last[-2:] = 0
-    _, into, over = _backward(states, one, two, quiet, last)
+    q, ends, _, B = _changes(g, A, Z)
+    default = np.zeros(len(q))
+    default[K:] = T
+    x, sure, spread = _place(q, default)
+    return Path(x[:K] * STEP, x[ends] * STEP, sure[:K], spread[:K] * STEP, spread[ends] * STEP, Z), g, A, B
 
-    def entering(j: int, skip: bool) -> np.ndarray:
-        """Weight, at each step, of entering state j from the state before it (or from two before, over a pause)."""
-        q = np.zeros(T)
-        x = (over if skip else into)[j]
-        if x is not None:
-            q[1:] = np.exp(np.minimum(A[j - 2 if skip else j - 1, :-1] + x - Z, 0))
-        return q
 
-    grid = np.arange(T) * STEP
-    kernel = np.ones(2 * REACH + 1)
+def decode_without(score: Callable[[Sequence[str | None], Sequence[int]], Scores], sounds: Sequence[str], word: Sequence[int], longest: int = 1):
+    """-> (what `decode` gives, {(i, j): the log weight lost when words i to j - 1 are left out}) for every run of up to
+    `longest` words, or None.
 
-    def place(q, default):
-        if q.sum() <= 0.01:
-            return default, 1.0, 0.0
-        near = np.convolve(q, kernel, "same") if T >= len(kernel) else q
-        g = int(near.argmax())
-        a, b = max(0, g - REACH), min(T, g + REACH + 1)
-        x = float((q[a:b] * np.arange(a, b)).sum() / max(q[a:b].sum(), 1e-9)) * STEP
-        return x, float(near[g]), float((q * np.abs(grid - x)).sum() / q.sum())
+    `score(sounds, word)`: the networks' scores of a text on this audio; a sound None is a pause.
+    A change of sound is scored from the two sounds on either side of it, so without a word only the
+    changes next to the gap are new: the way up to them and the way on from them stay as they were."""
+    solved = _solve(score(sounds, word), word)
+    if solved is None:
+        return None
+    path, g, A, B = solved
+    K = len(sounds)
+    begins = [k for k in range(K) if k == 0 or word[k] != word[k - 1]] + [K]
+    n = len(begins) - 1
+    runs = [(i, j) for i in range(n) for j in range(i + 1, min(i + longest, n) + 1) if j - i < n]
+    if not runs:
+        return path, {}
+    first = set(begins)
+    # for every run the three sounds before it and the three after it, side by side
+    row: list[str | None] = []
+    word_of: list[int] = []
+    for i, j in runs:
+        a, b = begins[i], begins[j]
+        for k in (a - 3, a - 2, a - 1, b, b + 1, b + 2):
+            word_of.append((word_of[-1] if word_of else 0) + (k in first or not 0 <= k < K))
+            row.append(sounds[k] if 0 <= k < K else None)
+    s = Scores(*score(row, word_of)[:3], np.zeros(1))
+    at = {k: j for j, k in enumerate(g.states) if k >= 0}
+    way = lambda x, k: np.exp(x[k], dtype=float)  # noqa: E731
 
-    K = s.change.shape[0]
-    out = np.zeros((5, K))
-    for j, k in enumerate(states):
-        if k < 0:
-            continue
-        out[0, k], out[2, k], out[3, k] = place(entering(j, False) + entering(j, True), 0.0)
-        out[1, k], _, out[4, k] = place(entering(j + 1, False) + entering(j + 2, True), T * STEP)  # into a pause, or over it
-    return Path(out[0], out[1], out[2], out[3], out[4], Z)
+    def on(a: _Row, x: np.ndarray, k: int) -> float:
+        """Log weight of leaving `a` into sound k and going on from there."""
+        b = B[at[k]]
+        return _log(float((a.x[:-1] * x[1:] * b.x[1:]).sum())) + a.log + b.log + g.level
+
+    lost = {}
+    for i, run in enumerate(runs):
+        a, b = begins[run[0]], begins[run[1]]
+        before, after, later = 6 * i + 2, 6 * i + 3, 6 * i + 4
+        gap = A[0]  # the pause before the first word
+        left = None  # the sound before the gap, seen with its new neighbour
+        if a:
+            j = at[a - 1]
+            if g.states[j - 1] < 0:
+                over = A[j - 2] if j > 1 else None
+                left = g.enter(False, A[j - 1], way(s.from_pause, before), over, None if over is None else way(s.change, before), 0.0 if over else math.exp(-A[0].log))
+            else:
+                left = g.enter(False, A[j - 1], way(s.change, before))
+            gap = g.enter(True, left, way(s.to_pause, after))
+        if b < K:
+            right = g.enter(False, gap, way(s.from_pause, after), left, None if left is None else way(s.change, after), 0.0 if left else math.exp(-gap.log))
+            straight = way(s.change, later) if b + 1 < K else None
+            if b + 1 in first:
+                pause = g.enter(True, right, way(s.to_pause, later))
+                z = g.end([right, pause]) if b + 1 == K else np.logaddexp(on(pause, way(s.from_pause, later), b + 1), on(right, straight, b + 1))
+            else:
+                z = on(right, straight, b + 1)
+        else:
+            z = g.end([left, gap])
+        lost[run] = path.total - max(z, NEG)
+    return path, lost
+
+
+def too_long(path: Path) -> bool:
+    """Whether some sound was given more time than sounds take."""
+    return bool(((path.end - path.start) > HOLD).any())
+
+
+def let_go(s: Scores, word: Sequence[int], path: Path) -> tuple[Path, Scores]:
+    """Search again after a sound swallowed a noise.
+
+    Holding a sound costs nothing however long, while a pause full of noise (a door, music, someone
+    else) scores a little below zero at every step, so over a second or two the sound beside it wins
+    and spreads over it. Where a sound was given more than HOLD, staying in a pause is made free too."""
+    for _ in range(2):
+        held = np.flatnonzero((path.end - path.start) > HOLD)
+        if not len(held):
+            break
+        pause = np.array(np.broadcast_to(s.pause, s.change.shape[1]), dtype=float)
+        for k in held:
+            a, b = int(path.start[k] / STEP), int(path.end[k] / STEP) + 1
+            pause[a:b] = np.maximum(pause[a:b], FREE)
+        s = s._replace(pause=pause)
+        path = decode(s, word) or path
+    return path, s
 
 
 @functools.lru_cache(maxsize=None)
@@ -282,6 +513,7 @@ class Partial(NamedTuple):
     end: np.ndarray  # [K]
     started: np.ndarray  # [K] share of the weight in which sound k has begun by the end of the audio
     ended: np.ndarray  # [K] share in which it is over
+    sure: np.ndarray  # [K] share of the weight of its end (once over) that lies within 20 ms of `end`
 
 
 def decode_open(s: Scores, word: Sequence[int], penalty: float = OPEN_PENALTY) -> Partial | None:
@@ -292,44 +524,18 @@ def decode_open(s: Scores, word: Sequence[int], penalty: float = OPEN_PENALTY) -
     sound entered therefore costs `penalty`. With the whole text in the audio that cost is the
     same for every alignment and changes nothing; here it makes an unsaid sound pay for itself.
     """
-    states, one, two = _lattice(s, word)
-    T, n = s.change.shape[1], len(states)
+    K, T = s.change.shape
     if T < 2:
         return None
-    for j, k in enumerate(states):
-        if k >= 0:
-            one[j] = one[j] - penalty
-            two[j] = None if two[j] is None else two[j] - penalty
-    quiet = _quiet(s)
-    A, _ = _forward(states, one, two, quiet)
-    Z = float(np.logaddexp.reduce(A[:, -1]))
+    g = _Lattice(s, word, penalty)
+    A = g.forward()
+    top = max(a.log for a in A)
+    Z = g.level + top + _log(sum(float(a.x[-1]) * math.exp(a.log - top) for a in A))
     if not Z > NEG / 2:
         return None
-    B, into, over = _backward(states, one, two, quiet, np.zeros(n))
-
-    def weight(j: int, x) -> np.ndarray:
-        q = np.zeros(T)
-        if x is not None:
-            q[1:] = np.exp(np.minimum(A[j, :-1] + x - Z, 0))
-        return q
-
-    def entering(j: int) -> np.ndarray:
-        return weight(j - 1, into[j]) + weight(j - 2, over[j])
-
-    grid = np.arange(T) * STEP
-    K = s.change.shape[0]
-    out = np.zeros((4, K))
-    for j, k in enumerate(states):
-        if k < 0:
-            continue
-        q = entering(j)
-        w = q.sum()
-        if j <= 1:  # the first sound may also simply be there from the first step
-            w += float(np.exp(min(A[j, 0] + B[j, 0] - Z, 0)))
-        out[0, k], out[2, k] = (q * grid).sum() / max(q.sum(), 1e-9), min(w, 1.0)
-        q = entering(j + 1)
-        if j + 2 < n and states[j + 1] < 0:  # over a pause that is not there
-            q = q + weight(j, over[j + 2])
-        out[1, k], out[3, k] = (q * grid).sum() / max(q.sum(), 1e-9), min(q.sum(), 1.0)
-    return Partial(out[0], out[1], out[2], out[3])
-
+    q, ends, at_once, _ = _changes(g, A, Z, stop_anywhere=True)
+    x, near, _ = _place(q, np.zeros(len(q)), least=1e-9)  # not the mean: with two likely places that is neither of them
+    done = q.sum(axis=1)
+    started = done[:K].copy()
+    started[0] += at_once
+    return Partial(x[:K] * STEP, x[ends] * STEP, np.minimum(started, 1.0), np.minimum(done[ends], 1.0), (near / np.maximum(done, 1e-9))[ends])

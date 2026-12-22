@@ -8,6 +8,7 @@ Japanese with kanji is turned into kana by pyopenjtalk, also optional, and then 
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from typing import Callable, Sequence
 
@@ -112,9 +113,53 @@ def japanese_morphemes(text: str) -> list[tuple[str, str]]:
     return out
 
 
+_NUMBER = re.compile(r"\d+(?:[.,:]\d+)*")
+_COUNTED = "〇一二三四五六七八九十百千万億兆．点"
+
+
+def japanese_words(text: str) -> list[str]:
+    """The words of a Japanese sentence as they are written. A number stays one word: Open JTalk hands
+    its digits back as number words (247: 二, 百, 四, 十, 七), which are counted as said by it."""
+    text = unicodedata.normalize("NFKC", text)
+    out: list[str] = []
+    pos, in_number = 0, False
+
+    def up_to(end: int) -> None:
+        """Take the numbers written before `end`."""
+        nonlocal pos
+        for m in _NUMBER.finditer(text, pos, end):
+            out.append(m.group())
+            pos = m.end()
+
+    for written, _ in japanese_morphemes(text):
+        written = unicodedata.normalize("NFKC", written)
+        next_ = re.compile(r"[\w%°]").search(text, pos)
+        if in_number and all(c in _COUNTED for c in written) and not (next_ and text.startswith(written, next_.start())):
+            continue
+        number = _NUMBER.match(text, next_.start()) if next_ else None
+        rest = written.lstrip(_COUNTED)
+        if number and rest != written and not text.startswith(written, next_.start()):
+            pos, in_number = number.end(), not rest
+            out.append(number.group())
+            if rest and text.startswith(rest, pos):  # 1日 comes back as 一日
+                out[-1] += rest
+                pos += len(rest)
+            continue
+        found = text.find(written, pos)
+        if found >= 0:
+            up_to(found)
+            out.append(written)
+            pos, in_number = found + len(written), False
+    up_to(len(text))
+    return out
+
+
 def _japanese(words: Sequence[str]) -> list[Sounds]:
     if all(_is_kana(w) for w in words):
         return [read_kana(w) for w in words]
+    for k in range(1, len(words)):  # two numbers side by side would be read as one
+        if words[k][0].isdigit() and words[k - 1][-1].isdigit():
+            return _japanese(words[:k]) + _japanese(words[k:])
     # read the sentence whole, then hand each reading to the word its first character falls in
     same = lambda t: unicodedata.normalize("NFKC", t)  # Open JTalk hands digits and Latin letters back full width
     words = [same(w) for w in words]
@@ -134,7 +179,10 @@ def _japanese(words: Sequence[str]) -> list[Sounds]:
         while k + 1 < len(words) and start[k + 1] <= found:
             k += 1
         kana[k] += reading
-    return [read_kana(x) if x else None for x in kana]
+    out = [read_kana(x) if x else None for x in kana]
+    # a word in Latin letters that Open JTalk does not know comes back letter by letter ("W, I, N, D, ..."): better read as a word
+    spelled_out = lambda w, s: s and len(w) > 2 and w.isascii() and w.isalpha() and not w.isupper() and len(s) > 1.5 * len(w)
+    return [None if spelled_out(w, s) else s for w, s in zip(words, out)]
 
 
 def _split_jyutping(run: str) -> list[str]:

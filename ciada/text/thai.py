@@ -32,6 +32,19 @@ _CLUSTER_SECOND = set("รลว")
 _SIMPLE = {"ิ": "i", "ี": "i", "ึ": "ɯ", "ื": "ɯ", "ุ": "u", "ู": "u", "า": "a"}
 _SHORT = set("ิึุ")  # short vowels: a glottal stop follows at the end of a word
 _SILENT_R_AFTER = set("สศซจ")
+# common words whose spelling leaves out a vowel or closes a syllable twice, written the way they are said
+_RESPELLED = dict(
+    pair.split(":")
+    for pair in (
+        "สามารถ:สามาด พิจารณา:พิจาระนา รัฐบาล:รัดถะบาน ปกติ:ปกกะติ สหรัฐ:สะหะรัด สาธารณะ:สาทาระนะ พัฒนา:พัดทะนา วิทยาศาสตร์:วิดทะยาสาด วิทยาลัย:วิดทะยาไล "
+        "มหาวิทยาลัย:มะหาวิดทะยาไล กิจกรรม:กิดจะกำ พลาสติก:พลาดสะติก เฉพาะ:ฉะเพาะ สมุทร:สะหมุด ศาสนา:สาดสะหนา ประวัติศาสตร์:ประหวัดติสาด โทรศัพท์:โทระสับ โทรทัศน์:โทระทัด "
+        "ราชการ:ราดชะกาน คุณภาพ:คุนนะพาบ สุขภาพ:สุกขะพาบ ธุรกิจ:ทุระกิด เทศบาล:เทดสะบาน เกษตร:กะเสด ผลิต:ผะหลิด ตลาด:ตะหลาด ตลอด:ตะหลอด แสดง:สะแดง เสมอ:สะเหมอ "
+        "แสวง:สะแหวง เสนอ:สะเหนอ เสมือน:สะเหมือน แถลง:ถะแหลง เฉลี่ย:ฉะเหลี่ย เฉลิม:ฉะเหลิม เผชิญ:ผะเชิน เจริญ:จะเริน รัฐมนตรี:รัดถะมนตรี กรกฎาคม:กะระกะดาคม "
+        "พฤศจิกายน:พรึดสะจิกายน พฤษภาคม:พรึดสะพาคม มกราคม:มะกะราคม วัฒนธรรม:วัดทะนะทำ ธรรมชาติ:ทำมะชาด อุณหภูมิ:อุนหะพูม ภูมิ:พูม ปริมาณ:ปะริมาน ขบวน:ขะบวน เพชร:เพ็ด "
+        "ผลไม้:ผนละไม้ อิสระ:อิดสะหระ มูลค่า:มูนละค่า สกปรก:สกกะปรก ปรารถนา:ปราดถะหนา เหตุ:เหด ชาติ:ชาด ญาติ:ยาด คมนาคม:คะมะนาคม กษัตริย์:กะสัด"
+    ).split()
+)
+_INSIDE = sorted((w for w in _RESPELLED if len(w) > 4), key=len, reverse=True)  # these are respelled inside a longer word too
 
 
 def _clean(word: str) -> str | None:
@@ -58,13 +71,21 @@ def _clean(word: str) -> str | None:
 
 def read_thai(word: str) -> list[str] | None:
     """Sounds of one Thai word, or None if it holds anything but Thai letters."""
-    s = _clean(str(word).strip())
+    word = str(word).strip()
+    if word in _RESPELLED:
+        word = _RESPELLED[word]
+    else:
+        for w in _INSIDE:
+            word = word.replace(w, _RESPELLED[w])
+    s = _clean(word)
     if not s:
         return None
     n = len(s)
     out: list[str] = []
     at = lambda k: s[k] if 0 <= k < n else ""
     is_c = lambda k: at(k) in _C
+    if n == 2 and s[0] in "หฮ" and is_c(1) and _C[s[1]][1] and s[1] not in "รอ":  # หก, หด
+        return [_C[s[0]][0], "o", _C[s[1]][1]]
     marked = lambda k: at(k + 1) in _MARKS  # the consonant at k carries a written vowel
     o_vowel = lambda k: (  # ...or the vowel written อ (but not the อ of อย่า, อยู่)
         at(k + 1) == "อ" and not marked(k + 1) and not (at(k + 2) == "ย" and marked(k + 2))
