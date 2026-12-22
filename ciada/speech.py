@@ -175,22 +175,13 @@ class Speech:
     """The loaded speech model. Call it with 16 kHz audio."""
 
     def __init__(self, path: str | None = None, threads: int | None = None):
-        import onnxruntime as ort
-
-        so = ort.SessionOptions()
-        so.log_severity_level = 3
-        # every clip length is a new shape: the planner and the arena would each keep a block per shape
-        so.enable_mem_pattern = False
-        so.enable_cpu_mem_arena = False
-        if threads:
-            so.intra_op_num_threads, so.inter_op_num_threads = int(threads), 1
         names = [n for n, _ in LAYERS]
         with open(path or models.path("speech"), "rb") as f:
             data = f.read()
         try:
-            self.session = ort.InferenceSession(add_outputs(data, names), so, providers=["CPUExecutionProvider"])
+            self.session = models.session(add_outputs(data, names), threads)
         except Exception:  # a file that already lists them
-            self.session = ort.InferenceSession(data, so, providers=["CPUExecutionProvider"])
+            self.session = models.session(data, threads)
         have = {o.name for o in self.session.get_outputs()}
         if not set(names) <= have:
             raise models.ModelError("the speech model file does not give the inner layers the aligner reads")

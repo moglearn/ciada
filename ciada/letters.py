@@ -22,6 +22,7 @@ import numpy as np
 from . import models
 
 EDGE = "<b>"  # stands between a word and its context
+THREADS = 4  # of the shared session. Set before first use.
 
 
 @functools.lru_cache(maxsize=None)
@@ -46,12 +47,7 @@ def letters(word: str, apostrophe: bool = False) -> list[str]:
 
 class LetterModel:
     def __init__(self, path: str | None = None):
-        import onnxruntime as ort
-
-        so = ort.SessionOptions()
-        so.log_severity_level = 3
-        so.intra_op_num_threads = 1
-        self._session = ort.InferenceSession(path or models.path("letters"), so, providers=["CPUExecutionProvider"])
+        self._session = models.session(path or models.path("letters"), THREADS)
         t = _tables()
         self._letter, self._language = t["letters"], t["languages"]
         self._outputs = [list(o) for o in t["outputs"]]

@@ -357,7 +357,7 @@ def _one(item, language, check):
 
 
 def _worker():
-    speech.THREADS = network.THREADS = 1  # one core per process: the processes are the parallelism
+    speech.THREADS = network.THREADS = letters.THREADS = 1  # one core per process: the processes are the parallelism
     speech.AT_ONCE = 1
 
 

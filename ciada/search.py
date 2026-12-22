@@ -40,85 +40,111 @@ class Path(NamedTuple):
 
 
 def _lattice(s: Scores, word: Sequence[int]):
-    """States (a pause before every word and after the last, and the sounds), and the scores of entering each."""
-    K, T = s.change.shape
-    states: list[int] = []  # -1 = pause, k = sound k
+    """The states in order (a pause, -1, before every word and after the last, and the sounds), and for each
+    the score at every step of entering it: `one` from the state before, `two` over a pause that is not there."""
+    states: list[int] = []
+    one: list = []
+    two: list = []
+
+    def add(state, enter, skip=None):
+        states.append(state)
+        one.append(enter)
+        two.append(skip)
+
+    K = s.change.shape[0]
     for k in range(K):
         if k == 0 or word[k] != word[k - 1]:
-            states.append(-1)
-        states.append(k)
-    states.append(-1)
-    n = len(states)
-    stay = np.zeros((T, n), np.float32)
-    one = np.full((T, n), NEG, np.float32)  # entering state j from j - 1
-    two = np.full((T, n), NEG, np.float32)  # entering state j from j - 2, over a pause that is not there
-    nxt = 0
-    for j, k in enumerate(states):
-        if k < 0:
-            stay[:, j] = s.pause
-            if j:
-                one[:, j] = s.to_pause[nxt]
-            continue
-        nxt = k + 1
-        if states[j - 1] < 0:
-            one[:, j] = s.from_pause[k]
-            if j > 1:
-                two[:, j] = s.change[k]
+            add(-1, s.to_pause[k] if k else None)
+            add(k, s.from_pause[k], s.change[k] if k else None)
         else:
-            one[:, j] = s.change[k]
-    return states, stay, one, two
+            add(k, s.change[k])
+    add(-1, s.to_pause[K])
+    return states, one, two
 
 
-def _forward(stay, one, two, keep: bool):
-    T, n = stay.shape
+def _forward(states, one, two, quiet: np.ndarray, keep: bool = True):
+    """-> ([states, T] log weight of every way to be in a state at a step, log of the weight of them all).
+
+    A state is worked out for all steps at once: once entered, it is held at no cost (a sound) or at
+    the summed score of staying in a pause, `quiet`, so holding it is a running sum."""
     la = np.logaddexp
-    a = np.full(n, NEG)
-    a[:2] = stay[0, :2]
-    A = np.empty((T, n)) if keep else None
-    if keep:
-        A[0] = a
-    for t in range(1, T):
-        b = a.copy()
-        la(b[1:], a[:-1] + one[t, 1:], out=b[1:])
-        la(b[2:], a[:-2] + two[t, 2:], out=b[2:])
-        a = b + stay[t]
-        if keep:
-            A[t] = a
-    return A, float(la(a[-1], a[-2]))
+    n, T = len(states), len(quiet)
+    A = np.full((n, T) if keep else (3, T), NEG)
+    A[0] = quiet
+    A[1, 0] = 0.0
+    for j in range(1, n):
+        a, before, two_before = (A[j], A[j - 1], A[j - 2]) if keep else (A[j % 3], A[(j - 1) % 3], A[(j - 2) % 3])
+        x = before[:-1] + one[j][1:]
+        if two[j] is not None:
+            la(x, two_before[:-1] + two[j][1:], out=x)
+        if states[j] < 0:
+            a[0] = NEG
+            a[1:] = la.accumulate(x - quiet[:-1]) + quiet[1:]
+        else:
+            a[0] = 0.0 if j == 1 else NEG
+            a[1:] = x
+            la.accumulate(a, out=a)
+    last, before = (A[-1], A[-2]) if keep else (A[(n - 1) % 3], A[(n - 2) % 3])
+    return A, float(la(last[-1], before[-1]))
+
+
+def _backward(states, one, two, quiet: np.ndarray, last: np.ndarray):
+    """-> (B, into, over): log weight of every way to go on from a state, given `last`, that of stopping in each;
+    into[j][t] and over[j][t]: of moving into state j at step t + 1, from the state before or over a pause, and going on."""
+    la = np.logaddexp
+    n, T = len(states), len(quiet)
+    B = np.full((n, T), NEG)
+    B[:, -1] = last
+    into: list = [None] * (n + 2)
+    over: list = [None] * (n + 2)
+    step = np.diff(quiet)
+    for j in range(n - 1, -1, -1):
+        b = B[j]
+        if into[j + 1] is not None:
+            b[:-1] = into[j + 1]
+        if over[j + 2] is not None:
+            la(b[:-1], over[j + 2], out=b[:-1])
+        if states[j] < 0:
+            b[:] = la.accumulate((b + quiet)[::-1])[::-1] - quiet
+        else:
+            b[:] = la.accumulate(b[::-1])[::-1]
+        if j:
+            x = b[1:] + step if states[j] < 0 else b[1:]
+            into[j] = x + one[j][1:]
+            if two[j] is not None:
+                over[j] = x + two[j][1:]
+    return B, into, over
+
+
+def _quiet(s: Scores) -> np.ndarray:
+    return np.cumsum(np.broadcast_to(s.pause, s.change.shape[1]), dtype=float)
 
 
 def total(s: Scores, word: Sequence[int]) -> float:
     """Log of the summed weight of every alignment of these sounds to this audio: how well the text fits."""
-    _, stay, one, two = _lattice(s, word)
-    return _forward(stay, one, two, keep=False)[1]
+    return _forward(*_lattice(s, word), _quiet(s), keep=False)[1]
 
 
 def decode(s: Scores, word: Sequence[int]) -> Path | None:
     """Times for every sound, or None when the audio is too short to hold them."""
-    states, stay, one, two = _lattice(s, word)
-    T, n = stay.shape
+    states, one, two = _lattice(s, word)
+    T, n = s.change.shape[1], len(states)
     if T < 2:
         return None
-    A, Z = _forward(stay, one, two, keep=True)
+    quiet = _quiet(s)
+    A, Z = _forward(states, one, two, quiet)
     if not Z > NEG / 2:
         return None
-    la = np.logaddexp
-    B = np.full((T, n), NEG)
-    B[-1, -2:] = 0
-    for t in range(T - 2, -1, -1):
-        x = B[t + 1] + stay[t + 1]
-        b = x.copy()
-        la(b[:-1], x[1:] + one[t + 1, 1:], out=b[:-1])
-        la(b[:-2], x[2:] + two[t + 1, 2:], out=b[:-2])
-        B[t] = b
+    last = np.full(n, NEG)
+    last[-2:] = 0
+    _, into, over = _backward(states, one, two, quiet, last)
 
     def entering(j: int, skip: bool) -> np.ndarray:
         """Weight, at each step, of entering state j from the state before it (or from two before, over a pause)."""
         q = np.zeros(T)
-        if 0 < j < n and not skip:
-            q[1:] = np.exp(np.minimum(A[:-1, j - 1] + one[1:, j] + stay[1:, j] + B[1:, j] - Z, 0))
-        elif 1 < j < n and skip:
-            q[1:] = np.exp(np.minimum(A[:-1, j - 2] + two[1:, j] + stay[1:, j] + B[1:, j] - Z, 0))
+        x = (over if skip else into)[j]
+        if x is not None:
+            q[1:] = np.exp(np.minimum(A[j - 2 if skip else j - 1, :-1] + x - Z, 0))
         return q
 
     grid = np.arange(T) * STEP
@@ -247,34 +273,29 @@ def decode_open(s: Scores, word: Sequence[int], penalty: float = OPEN_PENALTY) -
     sound entered therefore costs `penalty`. With the whole text in the audio that cost is the
     same for every alignment and changes nothing; here it makes an unsaid sound pay for itself.
     """
-    states, stay, one, two = _lattice(s, word)
-    T, n = stay.shape
+    states, one, two = _lattice(s, word)
+    T, n = s.change.shape[1], len(states)
     if T < 2:
         return None
-    sound = np.array(states) >= 0
-    one[:, sound] -= penalty
-    two[:, sound] -= penalty
-    A, _ = _forward(stay, one, two, keep=True)
-    Z = float(np.logaddexp.reduce(A[-1]))
+    for j, k in enumerate(states):
+        if k >= 0:
+            one[j] = one[j] - penalty
+            two[j] = None if two[j] is None else two[j] - penalty
+    quiet = _quiet(s)
+    A, _ = _forward(states, one, two, quiet)
+    Z = float(np.logaddexp.reduce(A[:, -1]))
     if not Z > NEG / 2:
         return None
-    la = np.logaddexp
-    B = np.full((T, n), NEG)
-    B[-1] = 0
-    for t in range(T - 2, -1, -1):
-        x = B[t + 1] + stay[t + 1]
-        b = x.copy()
-        la(b[:-1], x[1:] + one[t + 1, 1:], out=b[:-1])
-        la(b[:-2], x[2:] + two[t + 1, 2:], out=b[:-2])
-        B[t] = b
+    B, into, over = _backward(states, one, two, quiet, np.zeros(n))
+
+    def weight(j: int, x) -> np.ndarray:
+        q = np.zeros(T)
+        if x is not None:
+            q[1:] = np.exp(np.minimum(A[j, :-1] + x - Z, 0))
+        return q
 
     def entering(j: int) -> np.ndarray:
-        q = np.zeros(T)
-        if 0 < j < n:
-            q[1:] = np.exp(np.minimum(A[:-1, j - 1] + one[1:, j] + stay[1:, j] + B[1:, j] - Z, 0))
-        if 1 < j < n:
-            q[1:] += np.exp(np.minimum(A[:-1, j - 2] + two[1:, j] + stay[1:, j] + B[1:, j] - Z, 0))
-        return q
+        return weight(j - 1, into[j]) + weight(j - 2, over[j])
 
     grid = np.arange(T) * STEP
     K = s.change.shape[0]
@@ -285,13 +306,11 @@ def decode_open(s: Scores, word: Sequence[int], penalty: float = OPEN_PENALTY) -
         q = entering(j)
         w = q.sum()
         if j <= 1:  # the first sound may also simply be there from the first step
-            w += float(np.exp(min(A[0, j] + B[0, j] - Z, 0)))
+            w += float(np.exp(min(A[j, 0] + B[j, 0] - Z, 0)))
         out[0, k], out[2, k] = (q * grid).sum() / max(q.sum(), 1e-9), min(w, 1.0)
         q = entering(j + 1)
         if j + 2 < n and states[j + 1] < 0:  # over a pause that is not there
-            q2 = np.zeros(T)
-            q2[1:] = np.exp(np.minimum(A[:-1, j] + two[1:, j + 2] + stay[1:, j + 2] + B[1:, j + 2] - Z, 0))
-            q = q + q2
+            q = q + weight(j, over[j + 2])
         out[1, k], out[3, k] = (q * grid).sum() / max(q.sum(), 1e-9), min(q.sum(), 1.0)
     return Partial(out[0], out[1], out[2], out[3])
 

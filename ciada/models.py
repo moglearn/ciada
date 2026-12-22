@@ -1,9 +1,10 @@
 """Where the model files live and how they get there.
 
 Four files: the speech model (ZIPA small with 8-bit weights, 71 MB, CC BY 4.0), the two graphs
-of the aligner itself, and the letter model that reads English spelling. Setting CIADA_SPEECH=small
-picks a 52 MB copy of the speech model instead: the same word times, about a quarter slower. They are kept in one folder, `~/.cache/ciada` unless CIADA_CACHE
-names another, and fetched on first use. Every download is checked against a recorded SHA-256.
+of the aligner itself (the first, `listen`, also with 8-bit weights), and the letter model that
+reads English spelling. Setting CIADA_SPEECH=small picks a 52 MB copy of the speech model instead:
+the same word times, about a quarter slower. They are kept in one folder, `~/.cache/ciada` unless
+CIADA_CACHE names another, and fetched on first use. Every download is checked against a recorded SHA-256.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ FILES = {
         "zipa-small-crctc-500k/model.q4.onnx",
         "17156f4e9342140d795fc24f65637a51109a0c5f4958771801f5fbfa4dc042d5",
     ),
-    "listen": ("c6/listen.onnx", None, "69d79b2dcd25bf29d967c7b7040dc8094db5bec409fa701b138f773a0105bade"),
+    "listen": ("c6/listen-int8.onnx", None, "91fd868ecf2dc4485f717d22cc3c3a2b57fa2c5983f9c5144ba600bf71b25506"),
     "pairs": ("c6/pairs.onnx", None, "1f0abe27d36e36883433e8b1fcc3e0c2343c678fd944599ae249b264fca97d00"),
     "letters": ("letters.onnx", None, "9bac9629d9a9a635c84397e40b369992ee67f99d48efcc9d1254581c2c18f04e"),
 }
@@ -95,3 +96,19 @@ def path(name: str) -> str:
         raise ModelError(f"{file} is not published yet. Put it at {dest}, or set CIADA_CACHE to the folder that holds it.")
     fetch(url, dest, digest)
     return dest
+
+
+def session(model, threads: int | None = None):
+    """An ONNX Runtime session for a model file (or its bytes), set up for calls that all differ in length."""
+    import onnxruntime as ort
+
+    so = ort.SessionOptions()
+    so.log_severity_level = 3
+    # every clip length is a new shape: the planner and the arena would each keep a block per shape
+    so.enable_mem_pattern = False
+    so.enable_cpu_mem_arena = False
+    # the models run one after another; threads left waiting by one would take cores from the next
+    so.add_session_config_entry("session.force_spinning_stop", "1")
+    if threads:
+        so.intra_op_num_threads, so.inter_op_num_threads = int(threads), 1
+    return ort.InferenceSession(model, so, providers=["CPUExecutionProvider"])

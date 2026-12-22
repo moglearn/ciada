@@ -38,19 +38,8 @@ class Scores(NamedTuple):
 
 class Network:
     def __init__(self, listen: str | None = None, pairs: str | None = None, threads: int | None = None):
-        import onnxruntime as ort
-
-        def session(path: str):
-            so = ort.SessionOptions()
-            so.log_severity_level = 3
-            so.enable_mem_pattern = False
-            so.enable_cpu_mem_arena = False  # every call has its own shape; the arena would keep a block for each
-            if threads:
-                so.intra_op_num_threads, so.inter_op_num_threads = int(threads), 1
-            return ort.InferenceSession(path, so, providers=["CPUExecutionProvider"])
-
-        self._listen = session(listen or models.path("listen"))
-        self._pairs = session(pairs or models.path("pairs"))
+        self._listen = models.session(listen or models.path("listen"), threads)
+        self._pairs = models.session(pairs or models.path("pairs"), threads)
         self._layer_names = [i.name for i in self._pairs.get_inputs() if i.name not in ("ph", "ws")]
 
     def listen(self, mel: np.ndarray, layers: np.ndarray, log_probs: np.ndarray) -> Heard:
