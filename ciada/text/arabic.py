@@ -90,6 +90,28 @@ def _with_marks(word: str) -> str:
 
 
 _URDU_FINAL_H = "ہۂۃ"
+# The commonest Urdu words that the letter table reads wrongly.
+_URDU_WORDS = {w: s.split() for w, s in (pair.split("=") for pair in (
+    "کہ=k e|نہ=n a|یہ=j e|وہ=w o|و=o|پہ=p e|بہ=b a|چہ=tʃ e|اور=o r|اوپر=u p a r|ایک=e k|این=i n|ایم=e m|کیوں=k j u|کیونکہ=k j u n k e|کیا=k j a|"
+    "پیار=p j a r|پیارے=p j a r e|پیارا=p j a r a|پیاری=p j a r i|پیاس=p j a s|دھیان=d j a n|نہیں=n a h i|کہیں=k a h i|یہیں=j a h i|وہیں=w a h i|تھیں=t i|گئیں=ɡ a i|"
+    "گئی=ɡ a i|گئے=ɡ a e|گیا=ɡ a j a|نئی=n a i|نئے=n a e|کئی=k a i|لئے=l i e|کیلئے=k e l i e|چاہئے=tʃ a h i e|ہوئی=h u i|ہوئے=h u e|ہوا=h u a|ہوں=h u|ہے=h e|ہیں=h e|میں=m e|"
+    "بلکہ=b a l k e|حالانکہ=h a l a n k e|چونکہ=tʃ u n k e|تاکہ=t a k e|جبکہ=dʒ a b k e|اگرچہ=a ɡ a r tʃ e|چنانچہ=tʃ u n a n tʃ e"
+).split("|"))}  # fmt: skip
+
+
+def _urdu(word: str) -> str:
+    """Urdu spelling made ready for the letter table: letters that only carry or stand for a vowel."""
+    if word[0] == "آ":
+        word = "ا" + word[1:]  # a long a, no catch in the throat before it
+    elif len(word) > 2 and word[:2] in ("ای", "او") and word[2] not in "اویےئںؤ":
+        word = ("ے" if word[1] == "ی" else "ۆ") + word[2:]  # the alif carries the vowel after it
+    elif len(word) > 1 and word[0] == "ع" and word[1] not in "اآیوے":
+        word = "ا" + word[1:]
+    if len(word) > 3 and word.endswith("یں"):
+        word = word[:-2] + "ے"  # the plural and the verb ending
+    if len(word) > 2 and word[-1] == "ع" and word[-2] not in "اویے":
+        word = word[:-1] + "ا"
+    return word
 
 
 def is_vowel(sound: str) -> bool:
@@ -106,6 +128,10 @@ def read_arabic_script(word: str, lang: str = "ar") -> list[str] | None:
     word = str(word)
     if lang not in _TABLES and re.search("[" + _MARKS + "]", word):
         word = _with_marks(word)
+    if lang == "ur" and word:
+        if word in _URDU_WORDS:
+            return list(_URDU_WORDS[word])
+        word = _urdu(word)
     if lang == "ur" and len(word) > 2 and word[-1] in _URDU_FINAL_H:
         word = word[:-1] + "ا"  # a final h-letter is a vowel in Urdu
     out: list[str] = []
@@ -137,6 +163,8 @@ def read_arabic_script(word: str, lang: str = "ar") -> list[str] | None:
             return None
         else:
             out.extend(sound.split())
+    if lang == "ur" and len(out) > 1 and word[-2:] == "ئی" and out[-1] == "j":
+        out[-1] = "i"  # koi, bhai: a vowel of its own
     return (out + tail) or None
 
 

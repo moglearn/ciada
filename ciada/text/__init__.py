@@ -1,12 +1,13 @@
 """Text side of the aligner: turning written words into sounds without a pronunciation dictionary.
 
-Five pieces, each usable on its own:
+Six pieces, each usable on its own:
 
 - script readers (`arabic`, `cantonese`, `french`, `greek`, `japanese`, `korean`, `mandarin`,
   `russian`, `spanish`, `tamil`, `thai`, `vietnamese`): letters, romanization or kana to sounds, by table and rule;
 - `numbers.readings`: numbers, dates, prices, units, initials and short forms in words, every way
   they are said, and `choose.settle`: the recording picks the way;
 - `choose.insert_vowels`: where a script leaves vowels out, the recording picks them;
+- `arabic_words.by_ear`: the same for Arabic, with its word endings, its article and a table of common words;
 - `choose.prefer`: where a word has another way of being said (`OTHER_WAYS`), the recording
   picks it when it clearly has it;
 - `choose.fill_unreadable`: a token no reader handles (a sign, another script) takes

@@ -16,7 +16,7 @@ from .audio import SAMPLE_RATE, load_audio, raise_by, with_floor
 from .codes import known
 from .sounds import symbol, unit_table, units
 from .text import LANGUAGES as RULE_LANGUAGES
-from .text import OTHER_WAYS, fill_unreadable, insert_vowels, numbers, prefer, settle, share_silent, simple, sounds_for
+from .text import OTHER_WAYS, arabic_words, fill_unreadable, insert_vowels, numbers, prefer, settle, share_silent, simple, sounds_for
 
 MOST_SOUNDS = 50  # sounds a second: twice the fastest speech
 TOO_SHORT = "the recording is too short for this text"
@@ -458,7 +458,9 @@ def align(
         if sum(len(w) for w in word_sounds) > len(wav) / SAMPLE_RATE * MOST_SOUNDS:
             raise ValueError(TOO_SHORT)
         heard = net.listen(mel, layers, lp)
-        if by_ear:
+        if by_ear and known(language) == "ar":
+            word_sounds = arabic_words.by_ear([bare(plain(w)) for w in words], word_sounds, lp, units)
+        elif by_ear:
             flat, word = _flat(word_sounds)
             first = search.decode(net.pairs(heard, flat, word), word)
             if first is not None:
@@ -501,6 +503,10 @@ def align(
         word_sounds = list(word_sounds)
         for f0, f1, ws in long.pieces(ev):
             part = [word_sounds[w] for w in ws]
+            if known(language) == "ar":
+                for w, with_vowels in zip(ws, arabic_words.by_ear([bare(plain(words[w])) for w in ws], part, lp[f0:f1], units)):
+                    word_sounds[w] = with_vowels
+                continue
             flat, word = _flat(part)
             path = search.decode(net.pairs(listen(f0, f1), flat, word), word)
             if path is not None:
