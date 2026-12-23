@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+title: "Ciada: a small forced aligner for 102 languages"
+message: "If you use this software, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: Sun
+    given-names: Bill
+    affiliation: Moglearn
+repository-code: "https://github.com/moglearn/ciada"
+url: "https://ciada.dev"
+license: Apache-2.0
+version: 0.1.0
+keywords:
+  - forced alignment
+  - phonetics
+  - speech
+  - word timestamps

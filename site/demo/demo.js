@@ -1,0 +1,117 @@
+import { load, decode } from "../engine/index.js";
+import { draw, peaks } from "../assets/clip.js";
+
+const $ = (s) => document.querySelector(s);
+const go = $("#go"), say = $("#say"), text = $("#text"), lang = $("#lang"), what = $("#what"), meter = $(".meter"), audio = $("audio");
+let engine = null, sound = null, busy = false, recorder = null;
+
+const tell = (message, bad = false) => { say.textContent = message; say.classList.toggle("bad", bad); };
+const ready = () => { go.disabled = busy || !sound || !text.value.trim(); if (!busy && !go.disabled) tell(""); };
+
+async function take(blob, name) {
+  $(".result").hidden = true;
+  what.innerHTML = "<strong></strong>";
+  what.firstChild.textContent = name;
+  try {
+    const got = await decode(blob);
+    sound = { blob, name, ...got };
+    what.firstChild.textContent = `${name}, ${(got.samples.length / got.rate).toFixed(1)} s`;
+  } catch {
+    sound = null;
+    tell("The browser could not read that file. WAV, MP3, M4A and OGG usually work.", true);
+  }
+  ready();
+}
+
+$("#pick").onclick = () => $("#file").click();
+$("#file").onchange = (e) => e.target.files[0] && take(e.target.files[0], e.target.files[0].name);
+const drop = $(".drop");
+for (const k of ["dragenter", "dragover"]) drop.addEventListener(k, (e) => { e.preventDefault(); drop.classList.add("over"); });
+for (const k of ["dragleave", "drop"]) drop.addEventListener(k, (e) => { e.preventDefault(); drop.classList.remove("over"); });
+drop.addEventListener("drop", (e) => e.dataTransfer.files[0] && take(e.dataTransfer.files[0], e.dataTransfer.files[0].name));
+text.oninput = ready;
+
+$("#mic").onclick = async () => {
+  if (recorder) return recorder.stop();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const parts = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => parts.push(e.data);
+    recorder.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(parts, { type: recorder.mimeType });
+      recorder = null;
+      $("#mic").textContent = "Record";
+      take(blob, "Your recording");
+    };
+    recorder.start();
+    $("#mic").textContent = "Stop";
+    what.textContent = "Recording";
+  } catch {
+    tell("The microphone is not available. Allow it in the browser, or choose a file.", true);
+  }
+};
+
+document.querySelectorAll(".samples button").forEach((b) => (b.onclick = async () => {
+  const code = b.dataset.code, clip = await (await fetch(`../samples/${code}.json`)).json();
+  text.value = clip.text;
+  lang.value = code;
+  await take(await (await fetch(`../samples/${code}.mp3`)).blob(), `${b.textContent} example`);
+  if (!busy) align();
+}));
+
+async function align() {
+  if (busy || !sound || !text.value.trim()) return;
+  busy = true;
+  ready();
+  try {
+    if (!engine) {
+      meter.hidden = false;
+      tell("Downloading Ciada. This happens once.");
+      engine = await load({ progress: (p) => { meter.firstElementChild.style.width = `${Math.round(100 * p)}%`; } });
+      meter.hidden = true;
+    }
+    tell("Aligning");
+    const long = sound.samples.length / sound.rate, t = performance.now();
+    const { result, files } = await engine.align({ samples: sound.samples, rate: sound.rate }, text.value, lang.value, { check: false });
+    show(result, files, long, (performance.now() - t) / 1000);
+    tell("");
+  } catch (e) {
+    meter.hidden = true;
+    tell(e.message, true);
+  }
+  busy = false;
+  go.disabled = !sound;
+}
+go.onclick = align;
+
+const KINDS = { ".srt": "SRT", ".vtt": "WebVTT", ".textgrid": "TextGrid", ".json": "JSON", ".csv": "CSV", ".txt": "Audacity" };
+let address = null;
+function show(result, files, long, took) {
+  const box = $(".result");
+  box.hidden = false;
+  if (address) URL.revokeObjectURL(address);
+  audio.src = address = URL.createObjectURL(sound.blob);
+  const words = result.words.map((w) => ({ text: w.text, start: w.start, end: w.end, sounds: w.sounds.map((s) => [s.ipa, s.start, s.end]) }));
+  draw($(".lane"), $(".play"), audio, { duration: result.duration, words, peaks: peaks(sound.samples, Math.max(420, Math.round(long * 70))) });
+  $("#note").textContent = result.warning ? result.warning[0].toUpperCase() + result.warning.slice(1) + "." : `${long.toFixed(1)} s of audio aligned in ${took.toFixed(2)} s on this device. Click a word to hear it alone.`;
+  const list = $(".files"), stem = sound.name.replace(/\.\w+$/, "").replace(/\s+/g, "-").toLowerCase();
+  list.textContent = "";
+  for (const kind in KINDS) {
+    const a = document.createElement("a");
+    a.className = "pill small light";
+    a.textContent = KINDS[kind];
+    a.download = stem + (kind === ".textgrid" ? ".TextGrid" : kind);
+    a.href = URL.createObjectURL(new Blob([files[kind]], { type: "text/plain;charset=utf-8" }));
+    list.append(a);
+  }
+  const body = $("tbody");
+  body.textContent = "";
+  for (const w of result.words) {
+    const row = body.insertRow();
+    const cells = w.said ? [w.text, w.start.toFixed(3), w.end.toFixed(3), `± ${Math.round(1000 * Math.max(w.start_margin || 0, w.end_margin || 0))} ms`, w.sounds.map((s) => s.ipa).join(" ")] : [w.text, "", "", "", "not said"];
+    cells.forEach((c, i) => { const td = row.insertCell(); td.textContent = c; if (i > 0 && i < 4) td.className = "n"; });
+  }
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}

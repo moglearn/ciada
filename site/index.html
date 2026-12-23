@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ciada: forced alignment for 102 languages</title>
+<meta name="description" content="Open-source forced aligner. Give it a recording and its text, and it returns when each word and each sound starts and ends. 102 languages, 21 MB, runs on a CPU.">
+<meta property="og:title" content="Ciada: forced alignment for 102 languages">
+<meta property="og:description" content="Open-source forced aligner. Give it a recording and its text, and it returns when each word and each sound starts and ends. 102 languages, 21 MB, runs on a CPU.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ciada.dev/">
+<meta property="og:image" content="https://ciada.dev/assets/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://ciada.dev/">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&family=Geist+Mono:wght@400..500&family=Inter:opsz,wght@14..32,400..600&display=swap" rel="stylesheet" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ciada", "url": "https://ciada.dev/", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": "0.1.0", "description": "Open-source forced aligner for 102 languages.", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/ciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": ["https://github.com/moglearn/ciada"]}</script>
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="name" href="./" aria-label="Ciada, home"><img src="assets/logo-light.svg" alt="Ciada"></a>
+  <nav class="nav" aria-label="Site"><a href="demo/">Demo</a><a href="benchmarks/">Benchmarks</a><a href="languages/">Languages</a><a href="docs/">Docs</a></nav>
+  <div class="acts"><a class="pill small light" href="https://github.com/moglearn/ciada" aria-label="Ciada on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a></div>
+</div></header>
+<main>
+<section class="hero">
+<h1>Forced alignment for 102 languages, in 21 MB</h1>
+<p class="lead">Give Ciada a recording and the words that were said. It tells you when each word and each sound starts and ends. It runs on your own computer, on the CPU, and works offline.</p>
+<div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a><button class="pill light copy" type="button" data-text="pip install ciada"><code>pip install ciada</code></button></div>
+<div class="clip" style="margin-top:60px">
+<div class="tabs" role="group" aria-label="Language of the recording"><button type="button" data-code="en" aria-pressed="false">English</button><button type="button" data-code="es" aria-pressed="false">Spanish</button><button type="button" data-code="zh" aria-pressed="false">Mandarin</button><button type="button" data-code="ru" aria-pressed="false">Russian</button><button type="button" data-code="de" aria-pressed="false">German</button><button type="button" data-code="ko" aria-pressed="false">Korean</button><button type="button" data-code="sw" aria-pressed="false">Swahili</button><button type="button" data-code="vi" aria-pressed="false">Vietnamese</button></div>
+<div class="lane"></div>
+<div class="foot"><button class="play" type="button" aria-label="Play"></button><p>Click a word to hear it alone.</p></div>
+<audio preload="none"></audio>
+</div>
+<div class="figures">
+<div><b>10 of 10</b><span>languages where it is more accurate than the Montreal Forced Aligner</span></div>
+<div><b>102</b><span>languages read from plain text, no pronunciation dictionary to install</span></div>
+<div><b>21<small>MB</small></b><span>for every model file, inside the package</span></div>
+
+</div>
+</section>
+
+<section>
+<div class="intro"><h2>Closer to the reference than MFA in all 10 languages</h2>
+<p>These are the ten languages with an MFA model and an open or research recording set whose word edges were not made with MFA. Both systems got the audio and plain words. Ciada put 82.4% of word edges within 25 milliseconds of the reference, and MFA 72.1%. <a href="benchmarks/">See how it was measured</a>.</p></div>
+<div class="dots">
+<div class="key"><span><i class="own"></i>Ciada</span><span><i></i>Montreal Forced Aligner 3.4.5</span><span class="what">Word edges within 25 ms of the reference, %</span></div>
+<div class="dr"><div class="who">Mandarin<small>Databaker, 1 speaker</small></div><div class="line" role="img" aria-label="MFA 80.3%, Ciada 91.0%"><i class="gap" style="left:60.60%;width:21.40%"></i><i class="dot" style="left:60.60%"></i><i class="dot own" style="left:82.00%"></i><span class="v" style="right:calc(39.40% + 15px)">80.3</span><span class="v own" style="left:calc(82.00% + 15px)">91.0</span></div></div><div class="dr"><div class="who">Korean<small>Seoul Corpus, 40 speakers, conversation</small></div><div class="line" role="img" aria-label="MFA 76.3%, Ciada 87.3%"><i class="gap" style="left:52.60%;width:22.00%"></i><i class="dot" style="left:52.60%"></i><i class="dot own" style="left:74.60%"></i><span class="v" style="right:calc(47.40% + 15px)">76.3</span><span class="v own" style="left:calc(74.60% + 15px)">87.3</span></div></div><div class="dr"><div class="who">French<small>MARC-Fr, 35 speakers</small></div><div class="line" role="img" aria-label="MFA 81.7%, Ciada 86.8%"><i class="gap" style="left:63.40%;width:10.20%"></i><i class="dot" style="left:63.40%"></i><i class="dot own" style="left:73.60%"></i><span class="v" style="right:calc(36.60% + 15px)">81.7</span><span class="v own" style="left:calc(73.60% + 15px)">86.8</span></div></div><div class="dr"><div class="who">German<small>LeaP, 7 native speakers</small></div><div class="line" role="img" aria-label="MFA 73.4%, Ciada 86.6%"><i class="gap" style="left:46.80%;width:26.40%"></i><i class="dot" style="left:46.80%"></i><i class="dot own" style="left:73.20%"></i><span class="v" style="right:calc(53.20% + 15px)">73.4</span><span class="v own" style="left:calc(73.20% + 15px)">86.6</span></div></div><div class="dr"><div class="who">Swedish<small>Waxholm, 68 speakers</small></div><div class="line" role="img" aria-label="MFA 70.2%, Ciada 83.1%"><i class="gap" style="left:40.40%;width:25.80%"></i><i class="dot" style="left:40.40%"></i><i class="dot own" style="left:66.20%"></i><span class="v" style="right:calc(59.60% + 15px)">70.2</span><span class="v own" style="left:calc(66.20% + 15px)">83.1</span></div></div><div class="dr"><div class="who">Dutch<small>IFA, 2 speakers</small></div><div class="line" role="img" aria-label="MFA 65.2%, Ciada 82.8%"><i class="gap" style="left:30.40%;width:35.20%"></i><i class="dot" style="left:30.40%"></i><i class="dot own" style="left:65.60%"></i><span class="v" style="right:calc(69.60% + 15px)">65.2</span><span class="v own" style="left:calc(65.60% + 15px)">82.8</span></div></div><div class="dr"><div class="who">Brazilian Portuguese<small>FalaBrasil, 2 speakers</small></div><div class="line" role="img" aria-label="MFA 74.3%, Ciada 80.7%"><i class="gap" style="left:48.60%;width:12.80%"></i><i class="dot" style="left:48.60%"></i><i class="dot own" style="left:61.40%"></i><span class="v" style="right:calc(51.40% + 15px)">74.3</span><span class="v own" style="left:calc(61.40% + 15px)">80.7</span></div></div><div class="dr"><div class="who">Thai<small>C-COST, 49 speakers, reading and interviews</small></div><div class="line" role="img" aria-label="MFA 71.6%, Ciada 79.3%"><i class="gap" style="left:43.20%;width:15.40%"></i><i class="dot" style="left:43.20%"></i><i class="dot own" style="left:58.60%"></i><span class="v" style="right:calc(56.80% + 15px)">71.6</span><span class="v own" style="left:calc(58.60% + 15px)">79.3</span></div></div><div class="dr"><div class="who">English<small>LeaP, 4 native speakers</small></div><div class="line" role="img" aria-label="MFA 68.2%, Ciada 77.0%"><i class="gap" style="left:36.40%;width:17.60%"></i><i class="dot" style="left:36.40%"></i><i class="dot own" style="left:54.00%"></i><span class="v" style="right:calc(63.60% + 15px)">68.2</span><span class="v own" style="left:calc(54.00% + 15px)">77.0</span></div></div><div class="dr"><div class="who">Italian<small>LaMIT, 4 speakers</small></div><div class="line" role="img" aria-label="MFA 59.9%, Ciada 69.6%"><i class="gap" style="left:19.80%;width:19.40%"></i><i class="dot" style="left:19.80%"></i><i class="dot own" style="left:39.20%"></i><span class="v" style="right:calc(80.20% + 15px)">59.9</span><span class="v own" style="left:calc(39.20% + 15px)">69.6</span></div></div>
+<div class="dr avg"><div class="who">Average of 10</div><div class="line" role="img" aria-label="MFA 72.1%, Ciada 82.4%"><i class="gap" style="left:44.20%;width:20.60%"></i><i class="dot" style="left:44.20%"></i><i class="dot own" style="left:64.80%"></i><span class="v" style="right:calc(55.80% + 15px)">72.1</span><span class="v own" style="left:calc(64.80% + 15px)">82.4</span></div></div>
+<p class="note">The axis starts at 50%.</p>
+</div>
+</section>
+
+<section>
+<div class="intro"><h2>One command, and the file you need</h2>
+<p>Subtitles for a video editor, a TextGrid for Praat, JSON for code. The kind of file is read from its name. Below is what Ciada writes for the German recording above.</p></div>
+<div class="outs"><div class="pick" role="group" aria-label="Kind of file"><button type="button" aria-pressed="true">Table<small>ciada clip.mp3 script.txt de</small></button><button type="button" aria-pressed="false">SRT<small>-o clip.srt</small></button><button type="button" aria-pressed="false">WebVTT<small>-o clip.vtt, a time before every word</small></button><button type="button" aria-pressed="false">Praat<small>-o clip.TextGrid, words and sounds</small></button><button type="button" aria-pressed="false">JSON<small>-o clip.json, with margins</small></button><button type="button" aria-pressed="false">CSV<small>-o clip.csv</small></button><button type="button" aria-pressed="false">Audacity<small>-o clip.txt, a label track</small></button></div><div><pre tabindex="0">word         start     end   sounds
+Löwen         0.88    1.28   l ø v ə n
+sind          1.28    1.49   z i n t
+die           1.49    1.57   d iː
+sozialsten    1.57    2.22   z o ts i a l s t ə n
+Katzen.       2.22    2.68   k a ts ə n
+Sie           2.85    2.99   z iː
+leben         2.99    3.26   l e b ə n
+in            3.26    3.36   i n
+großen        3.36    3.72   g r o s ə n
+Gruppen,      3.72    4.01   g r u p ə n
+die           4.01    4.13   d iː
+Rudel         4.13    4.42   r u d ə l
+genannt       4.42    4.74   g e n a n t
+werden.       4.74    5.05   v e r d ə n</pre><pre hidden tabindex="0">1
+00:00:00,877 --&gt; 00:00:02,676
+Löwen sind die sozialsten Katzen.
+
+2
+00:00:02,854 --&gt; 00:00:05,046
+Sie leben in großen Gruppen,
+die Rudel genannt werden.</pre><pre hidden tabindex="0">WEBVTT
+
+00:00:00.877 --&gt; 00:00:02.676
+Löwen &lt;00:00:01.284&gt;sind &lt;00:00:01.491&gt;die &lt;00:00:01.568&gt;sozialsten &lt;00:00:02.217&gt;Katzen.
+
+00:00:02.854 --&gt; 00:00:05.046
+Sie &lt;00:00:02.989&gt;leben &lt;00:00:03.262&gt;in &lt;00:00:03.357&gt;großen &lt;00:00:03.716&gt;Gruppen, &lt;00:00:04.013&gt;die &lt;00:00:04.132&gt;Rudel &lt;00:00:04.421&gt;genannt &lt;00:00:04.737&gt;werden.</pre><pre hidden tabindex="0">File type = &quot;ooTextFile&quot;
+Object class = &quot;TextGrid&quot;
+
+xmin = 0
+xmax = 5.6400
+tiers? &lt;exists&gt;
+size = 2
+item []:
+    item [1]:
+        class = &quot;IntervalTier&quot;
+        name = &quot;words&quot;
+        xmin = 0
+        xmax = 5.6400
+        intervals: size = 17
+        intervals [1]:
+            xmin = 0.0000
+            xmax = 0.8767
+            text = &quot;&quot;
+        intervals [2]:
+            xmin = 0.8767
+            xmax = 1.2839
+            text = &quot;Löwen&quot;
+        intervals [3]:
+            xmin = 1.2839
+            xmax = 1.4913
+            text = &quot;sind&quot;
+        intervals [4]:
+            xmin = 1.4913
+            xmax = 1.5678
+            text = &quot;die&quot;
+        intervals [5]:
+            xmin = 1.5678
+            xmax = 2.2173
+            text = &quot;sozialsten&quot;
+        intervals [6]:
+            xmin = 2.2173
+            xmax = 2.6765
+            text = &quot;Katzen.&quot;
+        intervals [7]:
+            xmin = 2.6765
+            xmax = 2.8541
+            text = &quot;&quot;
+        intervals [8]:
+            xmin = 2.8541
+            xmax = 2.9888
+            text = &quot;Sie&quot;
+        intervals [9]:
+            xmin = 2.9888
+            xmax = 3.2624
+            text = &quot;leben&quot;
+        intervals [10]:
+            xmin = 3.2624
+            xmax = 3.3568
+            text = &quot;in&quot;
+        intervals [11]:
+            xmin = 3.3568
+            xmax = 3.7163
+            text = &quot;großen&quot;
+        intervals [12]:
+            xmin = 3.7163
+            xmax = 4.0132
+            text = &quot;Gruppen,&quot;
+        intervals [13]:
+            xmin = 4.0132
+            xmax = 4.1324
+            text = &quot;die&quot;
+        intervals [14]:
+            xmin = 4.1324
+            xmax = 4.4213
+            text = &quot;Rudel&quot;
+        intervals [15]:
+            xmin = 4.4213
+            xmax = 4.7371
+            text = &quot;genannt&quot;
+        intervals [16]:
+            xmin = 4.7371
+            xmax = 5.0462
+            text = &quot;werden.&quot;
+        intervals [17]:
+            xmin = 5.0462
+            xmax = 5.6400
+            text = &quot;&quot;
+    item [2]:
+        class = &quot;IntervalTier&quot;
+        name = &quot;sounds&quot;
+        xmin = 0
+        xmax = 5.6400
+        intervals: size = 69
+        intervals [1]:
+            xmin = 0.0000
+            xmax = 0.8767
+            text = &quot;&quot;
+        intervals [2]:
+            xmin = 0.8767
+            xmax = 0.9767
+            text = &quot;l&quot;
+        intervals [3]:
+            xmin = 0.9767
+            xmax = 1.1183
+            text = &quot;ø&quot;
+        intervals [4]:
+            xmin = 1.1183
+            xmax = 1.1906
+            text = &quot;v&quot;
+        intervals [5]:
+            xmin = 1.1906
+            xmax = 1.2202
+            text = &quot;ə&quot;
+        intervals [6]:
+            xmin = 1.2202
+            xmax = 1.2839
+            text = &quot;n&quot;
+        intervals [7]:
+            xmin = 1.2839
+            xmax = 1.3424
+            text = &quot;z&quot;
+        intervals [8]:
+            xmin = 1.3424
+            xmax = 1.3954
+            text = &quot;i&quot;
+        intervals [9]:
+            xmin = 1.3954
+            xmax = 1.4502
+            text = &quot;n&quot;
+        intervals [10]:
+            xmin = 1.4502
+            xmax = 1.4913
+            text = &quot;t&quot;
+        intervals [11]:
+            xmin = 1.4913
+            xmax = 1.5154
+            text = &quot;d&quot;
+        intervals [12]:
+            xmin = 1.5154
+            xmax = 1.5678
+            text = &quot;iː&quot;
+        intervals [13]:
+            xmin = 1.5678
+            xmax = 1.6385
+            text = &quot;z&quot;
+        intervals [14]:
+            xmin = 1.6385
+            xmax = 1.7015
+            text = &quot;o&quot;
+        intervals [15]:
+            xmin = 1.7015
+            xmax = 1.8180
+            text = &quot;ts&quot;
+        intervals [16]:
+            xmin = 1.8180
+            xmax = 1.8622
+            text = &quot;i&quot;
+        intervals [17]:
+            xmin = 1.8622
+            xmax = 1.9788
+            text = &quot;a&quot;
+        intervals [18]:
+            xmin = 1.9788
+            xmax = 2.0228
+            text = &quot;l&quot;
+        intervals [19]:
+            xmin = 2.0228
+            xmax = 2.1028
+            text = &quot;s&quot;
+        intervals [20]:
+            xmin = 2.1028
+            xmax = 2.1565
+            text = &quot;t&quot;
+        intervals [21]:
+            xmin = 2.1565
+            xmax = 2.1791
+            text = &quot;ə&quot;
+        intervals [22]:
+            xmin = 2.1791
+            xmax = 2.2173
+            text = &quot;n&quot;
+        intervals [23]:
+            xmin = 2.2173
+            xmax = 2.2875
+            text = &quot;k&quot;
+        intervals [24]:
+            xmin = 2.2875
+            xmax = 2.3743
+            text = &quot;a&quot;
+        intervals [25]:
+            xmin = 2.3743
+            xmax = 2.5461
+            text = &quot;ts&quot;
+        intervals [26]:
+            xmin = 2.5461
+            xmax = 2.5788
+            text = &quot;ə&quot;
+        intervals [27]:
+            xmin = 2.5788
+            xmax = 2.6765
+            text = &quot;n&quot;
+        intervals [28]:
+            xmin = 2.6765
+            xmax = 2.8541
+            text = &quot;&quot;
+        intervals [29]:
+            xmin = 2.8541
+            xmax = 2.9304
+            text = &quot;z&quot;
+        intervals [30]:
+            xmin = 2.9304
+            xmax = 2.9888
+            text = &quot;iː&quot;
+        intervals [31]:
+            xmin = 2.9888
+            xmax = 3.0471
+            text = &quot;l&quot;
+        intervals [32]:
+            xmin = 3.0471
+            xmax = 3.1688
+            text = &quot;e&quot;
+        intervals [33]:
+            xmin = 3.1688
+            xmax = 3.2096
+            text = &quot;b&quot;
+        intervals [34]:
+            xmin = 3.2096
+            xmax = 3.2359
+            text = &quot;ə&quot;
+        intervals [35]:
+            xmin = 3.2359
+            xmax = 3.2624
+            text = &quot;n&quot;
+        intervals [36]:
+            xmin = 3.2624
+            xmax = 3.2932
+            text = &quot;i&quot;
+        intervals [37]:
+            xmin = 3.2932
+            xmax = 3.3568
+            text = &quot;n&quot;
+        intervals [38]:
+            xmin = 3.3568
+            xmax = 3.3988
+            text = &quot;g&quot;
+        intervals [39]:
+            xmin = 3.3988
+            xmax = 3.4619
+            text = &quot;r&quot;
+        intervals [40]:
+            xmin = 3.4619
+            xmax = 3.5580
+            text = &quot;o&quot;
+        intervals [41]:
+            xmin = 3.5580
+            xmax = 3.6504
+            text = &quot;s&quot;
+        intervals [42]:
+            xmin = 3.6504
+            xmax = 3.6763
+            text = &quot;ə&quot;
+        intervals [43]:
+            xmin = 3.6763
+            xmax = 3.7163
+            text = &quot;n&quot;
+        intervals [44]:
+            xmin = 3.7163
+            xmax = 3.7614
+            text = &quot;g&quot;
+        intervals [45]:
+            xmin = 3.7614
+            xmax = 3.8051
+            text = &quot;r&quot;
+        intervals [46]:
+            xmin = 3.8051
+            xmax = 3.8759
+            text = &quot;u&quot;
+        intervals [47]:
+            xmin = 3.8759
+            xmax = 3.9540
+            text = &quot;p&quot;
+        intervals [48]:
+            xmin = 3.9540
+            xmax = 3.9768
+            text = &quot;ə&quot;
+        intervals [49]:
+            xmin = 3.9768
+            xmax = 4.0132
+            text = &quot;n&quot;
+        intervals [50]:
+            xmin = 4.0132
+            xmax = 4.0570
+            text = &quot;d&quot;
+        intervals [51]:
+            xmin = 4.0570
+            xmax = 4.1324
+            text = &quot;iː&quot;
+        intervals [52]:
+            xmin = 4.1324
+            xmax = 4.1960
+            text = &quot;r&quot;
+        intervals [53]:
+            xmin = 4.1960
+            xmax = 4.3040
+            text = &quot;u&quot;
+        intervals [54]:
+            xmin = 4.3040
+            xmax = 4.3549
+            text = &quot;d&quot;
+        intervals [55]:
+            xmin = 4.3549
+            xmax = 4.3814
+            text = &quot;ə&quot;
+        intervals [56]:
+            xmin = 4.3814
+            xmax = 4.4213
+            text = &quot;l&quot;
+        intervals [57]:
+            xmin = 4.4213
+            xmax = 4.4618
+            text = &quot;g&quot;
+        intervals [58]:
+            xmin = 4.4618
+            xmax = 4.5030
+            text = &quot;e&quot;
+        intervals [59]:
+            xmin = 4.5030
+            xmax = 4.5482
+            text = &quot;n&quot;
+        intervals [60]:
+            xmin = 4.5482
+            xmax = 4.6253
+            text = &quot;a&quot;
+        intervals [61]:
+            xmin = 4.6253
+            xmax = 4.6840
+            text = &quot;n&quot;
+        intervals [62]:
+            xmin = 4.6840
+            xmax = 4.7371
+            text = &quot;t&quot;
+        intervals [63]:
+            xmin = 4.7371
+            xmax = 4.7827
+            text = &quot;v&quot;
+        intervals [64]:
+            xmin = 4.7827
+            xmax = 4.8802
+            text = &quot;e&quot;
+        intervals [65]:
+            xmin = 4.8802
+            xmax = 4.9290
+            text = &quot;r&quot;
+        intervals [66]:
+            xmin = 4.9290
+            xmax = 4.9406
+            text = &quot;d&quot;
+        intervals [67]:
+            xmin = 4.9406
+            xmax = 4.9505
+            text = &quot;ə&quot;
+        intervals [68]:
+            xmin = 4.9505
+            xmax = 5.0462
+            text = &quot;n&quot;
+        intervals [69]:
+            xmin = 5.0462
+            xmax = 5.6400
+            text = &quot;&quot;</pre><pre hidden tabindex="0">{
+  &quot;text&quot;: &quot;Katzen.&quot;,
+  &quot;start&quot;: 2.2173,
+  &quot;end&quot;: 2.6765,
+  &quot;start_margin&quot;: 0.0109,
+  &quot;end_margin&quot;: 0.0134,
+  &quot;said&quot;: true,
+  &quot;sounds&quot;: [
+    { &quot;ipa&quot;: &quot;k&quot;, &quot;start&quot;: 2.2173, &quot;end&quot;: 2.2875 },
+    { &quot;ipa&quot;: &quot;a&quot;, &quot;start&quot;: 2.2875, &quot;end&quot;: 2.3743 },
+    { &quot;ipa&quot;: &quot;ts&quot;, &quot;start&quot;: 2.3743, &quot;end&quot;: 2.5461 },
+    { &quot;ipa&quot;: &quot;ə&quot;, &quot;start&quot;: 2.5461, &quot;end&quot;: 2.5788 },
+    { &quot;ipa&quot;: &quot;n&quot;, &quot;start&quot;: 2.5788, &quot;end&quot;: 2.6765 }
+  ]
+}</pre><pre hidden tabindex="0">word,start,end,start_margin,end_margin,said,sounds
+Löwen,0.8767,1.2839,0.0109,0.0109,true,l ø v ə n
+sind,1.2839,1.4913,0.0109,0.0238,true,z i n t
+die,1.4913,1.5678,0.0238,0.0134,true,d iː
+sozialsten,1.5678,2.2173,0.0134,0.0109,true,z o ts i a l s t ə n
+Katzen.,2.2173,2.6765,0.0109,0.0134,true,k a ts ə n
+Sie,2.8541,2.9888,0.0182,0.0109,true,z iː
+leben,2.9888,3.2624,0.0109,0.0134,true,l e b ə n
+in,3.2624,3.3568,0.0134,0.0109,true,i n
+großen,3.3568,3.7163,0.0109,0.0109,true,g r o s ə n
+&quot;Gruppen,&quot;,3.7163,4.0132,0.0109,0.0109,true,g r u p ə n
+die,4.0132,4.1324,0.0109,0.0182,true,d iː
+Rudel,4.1324,4.4213,0.0182,0.0150,true,r u d ə l
+genannt,4.4213,4.7371,0.0150,0.0109,true,g e n a n t
+werden.,4.7371,5.0462,0.0109,0.0150,true,v e r d ə n</pre><pre hidden tabindex="0">0.8767	1.2839	Löwen
+1.2839	1.4913	sind
+1.4913	1.5678	die
+1.5678	2.2173	sozialsten
+2.2173	2.6765	Katzen.
+2.8541	2.9888	Sie
+2.9888	3.2624	leben
+3.2624	3.3568	in
+3.3568	3.7163	großen
+3.7163	4.0132	Gruppen,
+4.0132	4.1324	die
+4.1324	4.4213	Rudel
+4.4213	4.7371	genannt
+4.7371	5.0462	werden.</pre></div></div>
+</section>
+
+<section>
+<div class="intro"><h2>Made for real recordings</h2></div>
+<div class="rows">
+<div><h3>Hours at a time</h3><p>A long recording is first matched roughly to its text, then aligned piece by piece. Passages that were never read are marked as such, and speech the text does not have is listed.</p></div>
+<div><h3>Words that were never said</h3><p>With <code>check=True</code>, a word in the text that the speaker skipped comes back marked as not said, with no times.</p></div>
+<div><h3>Rooms and noise</h3><p>Echo is found and taken out before alignment. On meetings recorded by a table microphone, 86.9% of word edges fell within 25 ms of where Ciada places them on the speaker's own headset recording.</p></div>
+<div><h3>A margin on every edge</h3><p>Each start and end comes with how far off it may be. On recordings marked by hand, about four edges in five were inside their margin.</p></div>
+<div><h3>Numbers as they are written</h3><p>"$3.50", "1996" and "km/h" can stay as they are. Ciada tries the usual ways of saying them, in 30 languages, and the recording decides.</p></div>
+</div>
+</section>
+
+<section>
+<div class="names"><ul><li lang="es">español</li><li lang="ar">العربية</li><li lang="hi">हिन्दी</li><li lang="zh">中文</li><li lang="en">English</li><li lang="bn">বাংলা</li><li lang="pt">português</li><li lang="ru">русский</li><li lang="ja">日本語</li><li lang="ur">اردو</li><li lang="vi">Tiếng Việt</li><li lang="tr">Türkçe</li><li lang="ko">한국어</li><li lang="fr">français</li><li lang="de">Deutsch</li><li lang="ta">தமிழ்</li><li lang="te">తెలుగు</li><li lang="mr">मराठी</li><li lang="th">ไทย</li><li lang="fa">فارسی</li><li lang="sw">Kiswahili</li><li lang="am">አማርኛ</li><li lang="ka">ქართული</li><li lang="hy">հայերեն</li><li lang="el">Ελληνικά</li><li lang="he">עברית</li><li lang="my">မြန်မာ</li><li lang="km">ខ្មែរ</li><li lang="lo">ລາວ</li><li lang="uk">українська</li><li lang="pl">polski</li><li lang="ha">Hausa</li><li lang="yo">Èdè Yorùbá</li><li lang="zu">isiZulu</li></ul>
+<p>And 68 more. A language that is not on the list is read letter by letter. <a href="languages/">All languages, and how far each one has been checked</a>.</p></div>
+</section>
+
+<section>
+<div class="intro"><h2>What it does not do</h2></div>
+<div class="rows">
+<div><h3>It does not transcribe</h3><p>Ciada needs the words that were said. If you do not have them, run a speech recognizer first and align what it wrote.</p></div>
+<div><h3>Most languages are untested on hand-placed marks</h3><p>Nineteen of the 102 have been compared with marks a person placed. For the others we know that the reading fits the audio, not how close the times are.</p></div>
+<div><h3>Some scripts need one more package</h3><p>Chinese characters, kanji and Thai word splitting come from optional packages, for example <code>pip install "ciada[zh]"</code>.</p></div>
+</div>
+</section>
+
+<section style="margin-bottom:80px"><div class="end"><h2>Align your first recording</h2><div class="pills"><button class="pill light copy" type="button" data-text="pip install ciada"><code>pip install ciada</code></button><a class="pill light" href="docs/">Read the docs</a></div></div></section>
+<script type="module">
+import { gallery } from "./assets/clip.js";
+gallery(document.querySelector(".clip"), "samples/");
+const p = [...document.querySelectorAll(".outs .pick button")], t = document.querySelectorAll(".outs pre");
+p.forEach((b, i) => b.onclick = () => p.forEach((c, k) => { c.setAttribute("aria-pressed", k === i); t[k].hidden = k !== i; }));
+</script>
+<footer>
+  <div class="f-top"><img src="assets/logo-light.svg" alt="Ciada">
+  <nav aria-label="Footer"><a href="demo/">Demo</a><a href="benchmarks/">Benchmarks</a><a href="languages/">Languages</a><a href="docs/">Docs</a><a href="https://github.com/moglearn/ciada">GitHub</a><a href="https://pypi.org/project/ciada/">PyPI</a><a href="https://pronunciada.dev/">Pronunciada</a></nav></div>
+  <p>Apache-2.0. The speech model is cut down from ZIPA small (CC BY 4.0). The sample recordings are from FLEURS (CC BY 4.0). The English reader was taught from the CMU Pronouncing Dictionary, copyright Carnegie Mellon University.</p>
+</footer>
+</main>
+<script>document.querySelectorAll(".copy").forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.text).then(()=>{b.classList.add("done");setTimeout(()=>b.classList.remove("done"),1600)}).catch(()=>{}))</script>
+</body>
+</html>

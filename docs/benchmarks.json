@@ -1,0 +1,93 @@
+{
+  "within_ms": 25,
+  "mfa_version": "3.4.5",
+  "sets": [
+    {
+      "code": "zh",
+      "language": "Mandarin",
+      "set": "Databaker",
+      "what": "1 speaker",
+      "ciada": 91.0,
+      "mfa": 80.3
+    },
+    {
+      "code": "ko",
+      "language": "Korean",
+      "set": "Seoul Corpus",
+      "what": "40 speakers, conversation",
+      "ciada": 87.3,
+      "mfa": 76.3
+    },
+    {
+      "code": "fr",
+      "language": "French",
+      "set": "MARC-Fr",
+      "what": "35 speakers",
+      "ciada": 86.8,
+      "mfa": 81.7
+    },
+    {
+      "code": "de",
+      "language": "German",
+      "set": "LeaP",
+      "what": "7 native speakers",
+      "ciada": 86.6,
+      "mfa": 73.4
+    },
+    {
+      "code": "sv",
+      "language": "Swedish",
+      "set": "Waxholm",
+      "what": "68 speakers",
+      "ciada": 83.1,
+      "mfa": 70.2
+    },
+    {
+      "code": "nl",
+      "language": "Dutch",
+      "set": "IFA",
+      "what": "2 speakers",
+      "ciada": 82.8,
+      "mfa": 65.2
+    },
+    {
+      "code": "pt",
+      "language": "Brazilian Portuguese",
+      "set": "FalaBrasil",
+      "what": "2 speakers",
+      "ciada": 80.7,
+      "mfa": 74.3
+    },
+    {
+      "code": "th",
+      "language": "Thai",
+      "set": "C-COST",
+      "what": "49 speakers, reading and interviews",
+      "ciada": 79.3,
+      "mfa": 71.6
+    },
+    {
+      "code": "en",
+      "language": "English",
+      "set": "LeaP",
+      "what": "4 native speakers",
+      "ciada": 77.0,
+      "mfa": 68.2
+    },
+    {
+      "code": "it",
+      "language": "Italian",
+      "set": "LaMIT",
+      "what": "4 speakers",
+      "ciada": 69.6,
+      "mfa": 59.9
+    }
+  ],
+  "average": {
+    "ciada": 82.4,
+    "mfa": 72.1
+  },
+  "size_mb": 21,
+  "languages": 102,
+  "speed": null
+}

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Docs
+    url: https://ciada.dev/docs/
+    about: Installing Ciada and using it from a terminal, Python or a web page.

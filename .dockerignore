@@ -1,0 +1,8 @@
+.git
+site
+docs
+scripts
+tests
+web
+packaging
+**/__pycache__

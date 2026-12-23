@@ -1,0 +1,51 @@
+# For conda-forge/staged-recipes, after 0.1.0 is on PyPI: fill in the sha256 from
+#   https://pypi.org/pypi/ciada/0.1.0/json
+schema_version: 1
+
+context:
+  version: "0.1.0"
+  python_min: "3.10"
+
+package:
+  name: ciada
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/c/ciada/ciada-${{ version }}.tar.gz
+  sha256: FILL_IN
+
+build:
+  number: 0
+  noarch: python
+  script: python -m pip install . -vv --no-deps --no-build-isolation
+  python:
+    entry_points:
+      - ciada = ciada.__main__:main
+
+requirements:
+  host:
+    - python ${{ python_min }}.*
+    - pip
+    - setuptools >=77
+  run:
+    - python >=${{ python_min }}
+    - numpy >=1.24
+    - onnxruntime >=1.23
+    - pysoundfile >=0.12
+
+tests:
+  - python:
+      imports: [ciada]
+      python_version: ${{ python_min }}.*
+  - script:
+      - ciada --version
+
+about:
+  homepage: https://ciada.dev
+  repository: https://github.com/moglearn/ciada
+  license: Apache-2.0
+  license_file: [LICENSE, NOTICE]
+  summary: Forced aligner for 102 languages with the models inside
+
+extra:
+  recipe-maintainers: [kimitonatsu]

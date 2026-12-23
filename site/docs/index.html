@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ciada docs</title>
+<meta name="description" content="Install Ciada and align a recording from a terminal, from Python or in a web page.">
+<meta property="og:title" content="Ciada docs">
+<meta property="og:description" content="Install Ciada and align a recording from a terminal, from Python or in a web page.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ciada.dev/docs/">
+<meta property="og:image" content="https://ciada.dev/assets/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://ciada.dev/docs/">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&family=Geist+Mono:wght@400..500&family=Inter:opsz,wght@14..32,400..600&display=swap" rel="stylesheet" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="name" href="../" aria-label="Ciada, home"><img src="../assets/logo-light.svg" alt="Ciada"></a>
+  <nav class="nav" aria-label="Site"><a href="../demo/">Demo</a><a href="../benchmarks/">Benchmarks</a><a href="../languages/">Languages</a><a href="../docs/" aria-current=page>Docs</a></nav>
+  <div class="acts"><a class="pill small light" href="https://github.com/moglearn/ciada" aria-label="Ciada on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a></div>
+</div></header>
+<main>
+<section style="margin-bottom:96px"><h1>Docs</h1>
+<p class="lead">Python 3.10 or later on macOS, Linux or Windows. The models are inside the package, so nothing is downloaded after the install.</p>
+<div class="rows">
+<div><h3>Install</h3><div><pre>pip install ciada</pre><p>Or run it once without installing, with <a href="https://docs.astral.sh/uv/">uv</a>:</p><pre>uvx ciada clip.wav &quot;what was said&quot; en</pre></div></div>
+<div><h3>From a terminal</h3><div><pre>ciada clip.wav &quot;¿Dónde está la biblioteca?&quot; es
+ciada talk.mp3 script.txt en -o talk.srt -o talk.TextGrid</pre><p>The text can be written in the command or kept in a file. Without <code>-o</code> a table is printed. File kinds: <code>.srt</code>, <code>.vtt</code>, <code>.TextGrid</code>, <code>.json</code>, <code>.csv</code>, and <code>.txt</code> for Audacity labels. WAV, FLAC, Ogg and MP3 are read directly.</p></div></div>
+<div><h3>From Python</h3><div><pre>import ciada
+
+result = ciada.align(&quot;clip.wav&quot;, &quot;¿Dónde está la biblioteca?&quot;, &quot;es&quot;)
+
+for word in result.words:
+    print(word.text, word.start, word.end, word.end_margin)
+    for sound in word.sounds:
+        print(&quot;   &quot;, sound.ipa, sound.start, sound.end)
+
+result.save(&quot;clip.srt&quot;)</pre><p>Times are in seconds. The audio can also be an array of samples with its rate, <code>(samples, 44100)</code>.</p></div></div>
+<div><h3>Is the text right?</h3><div><pre>result = ciada.align(&quot;clip.wav&quot;, text, &quot;en&quot;, check=True)
+
+result.warning                                # set when text and audio do not belong together
+[w.text for w in result.words if not w.said]  # words that were never said
+result.uncovered                              # speech the text does not have, in long recordings</pre></div></div>
+<div><h3>Many recordings</h3><div><pre>if __name__ == &quot;__main__&quot;:
+    results = ciada.align_many([(&quot;a.wav&quot;, &quot;first text&quot;), (&quot;b.wav&quot;, &quot;second text&quot;)], &quot;en&quot;)</pre><p>Several run at once, each in a process of its own, and come back in order.</p></div></div>
+<div><h3>While the audio arrives</h3><div><pre>live = ciada.Live(&quot;el gato duerme en la cama&quot;, &quot;es&quot;)
+
+for chunk in microphone:            # 16 kHz samples, any size
+    for word in live.feed(chunk):   # words that are now final
+        print(word.text, word.start, word.end)
+
+rest = live.finish()</pre><p>A word is final about half a second after it was said. This part is experimental.</p></div></div>
+<div><h3>Your own pronunciations</h3><div><pre>ciada.align(&quot;clip.wav&quot;, &quot;guten Morgen&quot;, sounds=[
+    [&quot;ɡ&quot;, &quot;uː&quot;, &quot;t&quot;, &quot;ə&quot;, &quot;n&quot;],
+    [&quot;m&quot;, &quot;ɔ&quot;, &quot;ɐ&quot;, &quot;ɡ&quot;, &quot;ə&quot;, &quot;n&quot;],
+])</pre><p>One list of IPA sounds per word. No reader is used, so any language works.</p></div></div>
+<div><h3>Chinese, Japanese, Thai and other scripts</h3><div><pre>pip install &quot;ciada[zh]&quot;     # Mandarin
+pip install &quot;ciada[yue]&quot;    # Cantonese
+pip install &quot;ciada[ja]&quot;     # Japanese
+pip install &quot;ciada[th]&quot;     # Thai
+pip install &quot;ciada[any]&quot;    # languages without a reader, in other scripts
+pip install &quot;ciada[all]&quot;    # all of these</pre></div></div>
+<div><h3>In a web page</h3><div><pre>import { load } from &quot;@moglearn/ciada&quot;;
+
+const ciada = await load();
+const { result, files } = await ciada.align(file, &quot;what was said&quot;, &quot;en&quot;);</pre><p>This is what the <a href="../demo/">demo</a> runs. The page must be served with the headers <code>Cross-Origin-Opener-Policy: same-origin</code> and <code>Cross-Origin-Embedder-Policy: require-corp</code>.</p></div></div>
+<div><h3>Docker</h3><div><pre>docker run --rm -v &quot;$PWD:/work&quot; ghcr.io/moglearn/ciada clip.wav script.txt en -o clip.srt</pre></div></div>
+</div></section>
+<footer>
+  <div class="f-top"><img src="../assets/logo-light.svg" alt="Ciada">
+  <nav aria-label="Footer"><a href="../demo/">Demo</a><a href="../benchmarks/">Benchmarks</a><a href="../languages/">Languages</a><a href="../docs/">Docs</a><a href="https://github.com/moglearn/ciada">GitHub</a><a href="https://pypi.org/project/ciada/">PyPI</a><a href="https://pronunciada.dev/">Pronunciada</a></nav></div>
+  <p>Apache-2.0. The speech model is cut down from ZIPA small (CC BY 4.0). The sample recordings are from FLEURS (CC BY 4.0). The English reader was taught from the CMU Pronouncing Dictionary, copyright Carnegie Mellon University.</p>
+</footer>
+</main>
+<script>document.querySelectorAll(".copy").forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.text).then(()=>{b.classList.add("done");setTimeout(()=>b.classList.remove("done"),1600)}).catch(()=>{}))</script>
+</body>
+</html>

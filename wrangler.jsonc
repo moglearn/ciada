@@ -1,0 +1,6 @@
+{
+  // ciada.dev: the static files in site/, built with scripts/graphics/site.py --wheel dist/ciada-X.whl
+  "name": "ciada-site",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./site", "not_found_handling": "404-page" }
+}

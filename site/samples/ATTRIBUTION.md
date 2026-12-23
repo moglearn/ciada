@@ -1,0 +1,1 @@
+The recordings here are from FLEURS (Conneau et al., 2022, https://huggingface.co/datasets/google/fleurs), licensed CC BY 4.0. They were cut at the ends, made mono and saved as MP3. The JSON files hold the text and the times Ciada gave.

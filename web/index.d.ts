@@ -1,0 +1,35 @@
+export interface Sound { ipa: string; start: number; end: number }
+export interface Word {
+  text: string;
+  /** false when the word is in the text but was not spoken; its times are then null */
+  said: boolean;
+  start: number | null;
+  end: number | null;
+  start_margin: number | null;
+  end_margin: number | null;
+  sounds: Sound[];
+}
+export interface Alignment {
+  words: Word[];
+  /** Stretches of speech the text does not have, in recordings over 30 seconds */
+  uncovered: [number, number][];
+  duration: number;
+  /** About 4 for clear speech and its own words, under 1 for other words */
+  fit: number | null;
+  /** Set when the text and the recording do not seem to belong together */
+  warning: string | null;
+}
+export interface Samples { samples: Float32Array; rate: number }
+export interface Aligned {
+  result: Alignment;
+  /** The same result as files, by ending: ".srt", ".vtt", ".textgrid", ".json", ".csv", ".txt" */
+  files: Record<string, string>;
+  seconds: number;
+}
+export interface Ciada {
+  languages: string[];
+  align(source: Blob | ArrayBuffer | string | URL | Samples, text: string, language: string, options?: { check?: boolean }): Promise<Aligned>;
+  close(): void;
+}
+export function decode(source: Blob | ArrayBuffer | string | URL): Promise<Samples>;
+export function load(options?: { wheel?: string; progress?: (part: number) => void }): Promise<Ciada>;

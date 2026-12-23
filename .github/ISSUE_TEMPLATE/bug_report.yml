@@ -1,0 +1,21 @@
+name: Bug report
+description: A crash, or times that are wrong
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes: {label: Ciada version, placeholder: "output of: ciada --version"}
+    validations: {required: true}
+  - type: input
+    id: language
+    attributes: {label: Language, placeholder: "en"}
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The text, the command or code, and the output. Attach a short recording if you are allowed to share it.
+    validations: {required: true}
+  - type: input
+    id: platform
+    attributes: {label: Platform, placeholder: "macOS 15 arm64, Python 3.12"}

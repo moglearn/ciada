@@ -1,0 +1,14 @@
+{
+  "name": "@moglearn/ciada",
+  "version": "0.1.0",
+  "description": "Forced aligner for 102 languages in the browser: when each word and each sound was said",
+  "type": "module",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
+  "types": "./index.d.ts",
+  "files": ["index.js", "index.d.ts", "python.js", "models.js", "*.whl"],
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "git+https://github.com/moglearn/ciada.git", "directory": "web" },
+  "homepage": "https://ciada.dev",
+  "keywords": ["forced alignment", "speech", "word timestamps", "subtitles", "phonetics"],
+  "publishConfig": { "access": "public" }
+}

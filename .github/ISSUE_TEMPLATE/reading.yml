@@ -1,0 +1,15 @@
+name: A word is read wrong
+description: Ciada gives a word the wrong sounds in your language
+labels: [reading]
+body:
+  - type: input
+    id: language
+    attributes: {label: Language}
+    validations: {required: true}
+  - type: textarea
+    id: words
+    attributes:
+      label: Words
+      description: For each word, what Ciada gave and how it is said. IPA is best.
+      placeholder: "word | Ciada | should be"
+    validations: {required: true}
