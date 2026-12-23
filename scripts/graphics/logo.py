@@ -2,8 +2,7 @@
 
     python scripts/graphics/logo.py
 
-Pronunciada's mark is three squares that touch at the corners and step out to the right. This one is its mirror image,
-which makes it a C.
+The mark is Pronunciada's, unchanged: three squares that touch at the corners, the middle one stepped out to the right.
 The lettering is Geist.
 """
 from __future__ import annotations
@@ -38,7 +37,7 @@ def outline(text: str, weight: float = WEIGHT, tracking: float = TRACKING):
 def mark(height: float, color: str) -> tuple[str, float]:
     """The mark centered on y = 0 with its left edge at x = 0 -> (svg, width)"""
     s = height / 3
-    squares = "".join(f"M{x * s:.2f} {(y - 1.5) * s:.2f}h{s:.2f}v{s:.2f}h{-s:.2f}z" for x, y in ((1, 0), (0, 1), (1, 2)))
+    squares = "".join(f"M{x * s:.2f} {(y - 1.5) * s:.2f}h{s:.2f}v{s:.2f}h{-s:.2f}z" for x, y in ((0, 0), (1, 1), (0, 2)))
     return f'<path d="{squares}" fill="{color}"/>', 2 * s
 
 
@@ -65,5 +64,9 @@ if __name__ == "__main__":
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "logo-light.svg").write_text(wordmark("#000"), encoding="utf-8")
         (folder / "logo-dark.svg").write_text(wordmark("#fff"), encoding="utf-8")
+    from kin import name
+    (ROOT / "docs/assets/pronunciada-light.svg").write_text(name("#9aa39f", "#0c8a5a"), encoding="utf-8")
+    (ROOT / "docs/assets/pronunciada-dark.svg").write_text(name("#77807c", "#7df0b8"), encoding="utf-8")
+    (ROOT / "site/assets/pronunciada.svg").write_text(name("#aab5af", "#000"), encoding="utf-8")
     (ROOT / "docs/assets/logo-mark.svg").write_text(tile(None), encoding="utf-8")
     (ROOT / "site/assets/favicon.svg").write_text(tile(), encoding="utf-8")

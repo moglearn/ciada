@@ -119,6 +119,12 @@ pre .c{color:var(--faint)}
 .names ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 26px;font:300 25px/40px var(--display);letter-spacing:-.015em}
 .names p{margin:30px 0 0;font-size:14.5px;line-height:22px;color:rgba(255,255,255,.84);max-width:70ch}
 
+.built{display:block;border-radius:28px;padding:56px 48px 48px;color:#000;text-decoration:none;background:#eef3f0}
+.built img{display:block;width:min(100%,560px);height:auto}
+.built p{margin:32px 0 0;max-width:54ch;color:#26292a}
+.built code{display:block;margin:20px 0 0;font-size:14px;color:var(--soft)}
+.built:hover{background:#e5ede8}
+
 .end{border-radius:28px;padding:56px 48px;color:#fff;background:#04110c url(gradient.jpg) center/cover}
 .end h2{color:#fff;margin:0 0 26px}
 .end .pill.light{box-shadow:none}
@@ -154,7 +160,20 @@ select{height:48px;padding:0 13px;font-size:16px}
 
 footer{border-top:1px solid var(--rule);padding-top:30px;font-size:13.5px;line-height:21px;color:var(--soft)}
 footer .f-top{display:flex;justify-content:space-between;align-items:center;gap:16px 28px;flex-wrap:wrap;margin:0 0 20px}
-footer img{height:21px;display:block}
+.kin{display:block;color:#000;height:21px;width:auto;overflow:visible}
+.kin *{transition:transform .5s cubic-bezier(.3,.7,.2,1),opacity .3s}
+.kin .big,.kin .pro{opacity:var(--o)}
+.kin .big{--o:1}.kin .pro{--o:0}.kin .tl{transform:none}
+.kin.long .big{--o:0}.kin.long .pro{--o:1}.kin.long .tl{transform:translateX(var(--far))}
+@media (hover:hover){
+footer:has([data-kin]:hover) .kin:not(.long) .big{--o:0}
+footer:has([data-kin]:hover) .kin:not(.long) .pro{--o:1}
+footer:has([data-kin]:hover) .kin:not(.long) .tl{transform:translateX(var(--far))}
+footer:has([data-kin]:hover) .kin.long .big{--o:1}
+footer:has([data-kin]:hover) .kin.long .pro{--o:0}
+footer:has([data-kin]:hover) .kin.long .tl{transform:none}
+}
+@media (prefers-reduced-motion:reduce){.kin *{transition:none}}
 footer nav{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:14px}
 footer nav a{text-decoration:none;color:var(--soft)}
 footer nav a:hover{color:#000}

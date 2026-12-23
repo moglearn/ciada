@@ -152,7 +152,16 @@ ciada.align("clip.wav", "guten Morgen", sounds=[["ɡ", "uː", "t", "ə", "n"], [
 | Docker | `docker run --rm -v "$PWD:/work" ghcr.io/moglearn/ciada clip.wav script.txt en -o clip.srt` |
 | In a notebook | [ciada.ipynb](docs/ciada.ipynb) |
 
-Ciada also places the word and sound timings in [Pronunciada](https://github.com/moglearn/pronunciada), which scores pronunciation.
+## Pronunciada
+
+<a href="https://github.com/moglearn/pronunciada">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pronunciada-dark.svg">
+    <img src="docs/assets/pronunciada-light.svg" width="300" alt="Pronunciada">
+  </picture>
+</a>
+
+[Pronunciada](https://github.com/moglearn/pronunciada) scores pronunciation. It is being rebuilt as an extension of Ciada.
 
 ## Credits
 

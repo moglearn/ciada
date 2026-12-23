@@ -14,6 +14,7 @@ import sys
 import ciada
 from ciada import formats
 from common import ROOT
+from kin import kin
 
 SITE, URL, GITHUB = ROOT / "site", "https://ciada.dev/", "https://github.com/moglearn/ciada"
 B = json.loads((ROOT / "docs/benchmarks.json").read_text(encoding="utf-8"))
@@ -23,6 +24,9 @@ PAGES = (("demo", "Demo"), ("benchmarks", "Benchmarks"), ("languages", "Language
 esc = html.escape
 GH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>'
 COPY = """<script>document.querySelectorAll(".copy").forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.text).then(()=>{b.classList.add("done");setTimeout(()=>b.classList.remove("done"),1600)}).catch(()=>{}))</script>"""
+
+
+KIN = kin("ciada")
 
 
 def page(path: str, title: str, desc: str, body: str, head: str = "") -> None:
@@ -59,8 +63,8 @@ def page(path: str, title: str, desc: str, body: str, head: str = "") -> None:
 <main>
 {body.strip()}
 <footer>
-  <div class="f-top"><img src="{up}assets/logo-light.svg" alt="Ciada">
-  <nav aria-label="Footer">{links.replace(" aria-current=page", "")}<a href="{GITHUB}">GitHub</a><a href="https://pypi.org/project/ciada/">PyPI</a><a href="https://pronunciada.dev/">Pronunciada</a></nav></div>
+  <div class="f-top">{KIN}
+  <nav aria-label="Footer">{links.replace(" aria-current=page", "")}<a href="{GITHUB}">GitHub</a><a href="https://pypi.org/project/ciada/">PyPI</a><a href="https://pronunciada.dev/" data-kin>Pronunciada</a></nav></div>
   <p>Apache-2.0. The speech model is cut down from ZIPA small (CC BY 4.0). The sample recordings are from FLEURS (CC BY 4.0). The English reader was taught from the CMU Pronouncing Dictionary, copyright Carnegie Mellon University.</p>
 </footer>
 </main>
@@ -172,6 +176,12 @@ def home() -> None:
 <div><h3>Most languages are untested on hand-placed marks</h3><p>Nineteen of the 102 have been compared with marks a person placed. For the others we know that the reading fits the audio, not how close the times are.</p></div>
 <div><h3>Some scripts need one more package</h3><p>Chinese characters, kanji and Thai word splitting come from optional packages, for example <code>pip install "ciada[zh]"</code>.</p></div>
 </div>
+</section>
+
+<section>
+<a class="built" href="https://pronunciada.dev/"><img src="assets/pronunciada.svg" alt="Pronunciada">
+<p>Pronunciada scores pronunciation. It is being rebuilt as an extension of Ciada, so it finds each sound first and then judges it.</p>
+<code>"pronunciada"[6:]</code></a>
 </section>
 
 <section style="margin-bottom:80px"><div class="end"><h2>Align your first recording</h2><div class="pills">{install()}<a class="pill light" href="docs/">Read the docs</a></div></div></section>
