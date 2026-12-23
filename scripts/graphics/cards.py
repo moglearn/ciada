@@ -69,7 +69,7 @@ def scripts() -> str:
 def noise() -> str:
     """Clean, with talkers and with hiss: Ciada and MFA on the same recordings."""
     def bar(name, own, v):
-        return f'<div class="nb{" own" if own else ""}"><span>{name}</span><i style="width:{v * 0.72:.1f}%"></i><b>{v}</b></div>'
+        return f'<div class="nb{" own" if own else ""}"><span>{name}</span><i style="--v:{v / 100:.3f}"></i><b>{v}</b></div>'
     return '<div class="noise">' + "".join(f'<div><h4>{r["name"]}</h4>{bar("Ciada", True, r["ciada"])}{bar("MFA", False, r["mfa"])}</div>' for r in B["noise"]["rows"]) + "</div>"
 
 
@@ -88,7 +88,7 @@ def cards() -> str:
         q, c = B["noise"], {r["key"]: r for r in B["noise"]["rows"]}
         loud = f"""
 <article class="card wide"><h3>It keeps working when the room is loud</h3>
-<p>We mixed talkers and hiss into {q["clips"]} recordings in {q["languages"]} languages, 10 dB under the speaker. With talkers in the background, Ciada put {c["chatter"]["ciada"]}% of word edges within 25 milliseconds of the reference, and MFA {c["chatter"]["mfa"]}%. <a href="benchmarks/">How it was tested</a>.</p>
+<p>We mixed talkers and hiss into {q["clips"]} recordings in {q["languages"]} languages, 10 dB under the speaker. With talkers in the background, Ciada put {c["chatter"]["ciada"]}% of word edges within 25 milliseconds of the reference, and MFA {c["chatter"]["mfa"]}%. Ciada was ahead in all {q["languages"]} languages with either kind of noise. <a href="benchmarks/">How it was tested</a>.</p>
 {noise()}</article>"""
     return f"""<div class="cards">
 <article class="card wide deep"><h3>An hour of audio in {h["seconds"]} seconds</h3>

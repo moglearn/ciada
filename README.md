@@ -35,7 +35,7 @@ pip install ciada
 
 <picture>
   <source media="(max-width: 610px)" srcset="docs/assets/abilities-compact.png">
-  <img src="docs/assets/abilities.png" width="100%" alt="No dictionary to install: Hindi, Georgian, Vietnamese, Amharic, Welsh and Greek words with the sounds Ciada read. The recording decides: two readers said 9400 as ninety-four hundred and as nine thousand four hundred, and Ciada followed each. It finds words nobody said: two added words come back struck out. It tells you how sure it is: each edge has a margin in milliseconds.">
+  <img src="docs/assets/abilities.png" width="100%" alt="It keeps working when the room is loud: with people talking in the background Ciada placed 76.4% of word edges within 25 ms and MFA 57.4%. No dictionary to install: Hindi, Georgian, Vietnamese, Amharic, Welsh and Greek words with the sounds Ciada read. The recording decides: two readers said 9400 as ninety-four hundred and as nine thousand four hundred, and Ciada followed each. It finds words nobody said: two added words come back struck out. It tells you how sure it is: each edge has a margin in milliseconds.">
 </picture>
 
 It also takes room echo out before aligning, [runs in a web page](https://ciada.dev/demo/), and can align [while someone is speaking](https://ciada.dev/docs/). [How to use each of these](#real-recordings)
@@ -61,6 +61,18 @@ We do not use WildPhonemes as a main test because its reference marks were initi
 [More on the sets and the scoring](https://ciada.dev/benchmarks/)
 
 </details>
+
+### In noise
+
+We mixed two kinds of noise into 570 of these recordings, up to 60 per language, 10 dB under the speaker. Ciada was ahead in all ten languages in both.
+
+| Word edges within 25 ms, average of ten languages | Ciada | MFA |
+| --- | ---: | ---: |
+| Clean | **82.2%** | 71.8% |
+| Four people talking in the background | **76.4%** | 57.4% |
+| Hiss | **79.6%** | 55.4% |
+
+Ciada was trained with noise of these two kinds added to its recordings. MFA's released models were used as they are. [Every language](https://ciada.dev/benchmarks/)
 
 ### Speed and size
 
