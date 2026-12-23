@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import re
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -52,6 +53,9 @@ class Word:
     sounds: list[Sound] = field(default_factory=list)
 
 
+_GAP = 0.015  # seconds between two words that make a pause
+
+
 @dataclass
 class Alignment:
     """words: every word of the text, in order. uncovered: (start, end) of speech the text does not
@@ -69,6 +73,28 @@ class Alignment:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+    def tightened(self, file_edge: float = 0.1, pause: float = 0.01) -> "Alignment":
+        """A copy for corpora that mark words tightly, or cut their files at the first and last word.
+
+        file_edge: a first word that starts this close to the start of the recording starts there, and
+            a last word that ends this close to its end ends there. Seconds.
+        pause: how far a word's edge beside a pause moves into the word. Seconds, never more than a
+            third of the word."""
+        new = copy.deepcopy(self)
+        said = [w for w in new.words if w.said]
+        old = [(w.start, w.end) for w in said]
+        for i, (w, (a, b)) in enumerate(zip(said, old)):
+            most = min(pause, (b - a) / 3)
+            if i == 0 or a - old[i - 1][1] > _GAP:
+                w.start = 0.0 if i == 0 and a < file_edge else round(a + most, 4)
+            if i == len(said) - 1 or old[i + 1][0] - b > _GAP:
+                w.end = round(self.duration, 4) if i == len(said) - 1 and self.duration - b < file_edge else round(b - most, 4)
+            for s in w.sounds:
+                s.start, s.end = min(max(s.start, w.start), w.end), max(min(s.end, w.end), w.start)
+            if w.sounds:
+                w.sounds[0].start, w.sounds[-1].end = w.start, w.end
+        return new
 
     def to_srt(self) -> str:
         """Subtitles, cut at the ends of sentences and at pauses."""

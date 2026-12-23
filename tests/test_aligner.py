@@ -633,3 +633,18 @@ def test_levelling_ignores_silence_and_brings_a_quiet_speaker_closer():
     on = speech.active(long)
     assert not on[:29000].any() and on[30000:].all()
     assert np.allclose(speech.level(long.copy(), on=on)[30000:], speech.level(talk.copy()), atol=0.15)
+
+
+def test_tightened_moves_edges_beside_pauses_and_at_the_ends_of_the_file():
+    from ciada import aligner
+
+    W, S = aligner.Word, aligner.Sound
+    words = [W("a", 0.06, 0.30, sounds=[S("a", 0.06, 0.30)]), W("b", 0.30, 0.50, sounds=[S("b", 0.30, 0.40), S("i", 0.40, 0.50)]),
+             W("x", None, None, said=False), W("c", 0.80, 0.812, sounds=[S("s", 0.80, 0.812)]), W("d", 1.0, 1.5, sounds=[S("d", 1.0, 1.5)])]  # fmt: skip
+    before = aligner.Alignment(words, [], 2.0)
+    after = before.tightened()
+    assert [(w.start, w.end) for w in after.words] == [(0.0, 0.30), (0.30, 0.49), (None, None), (0.804, 0.808), (1.01, 1.49)]
+    assert after.words[1].sounds[-1].end == 0.49 and before.words[0].start == 0.06
+    assert aligner.Alignment(words, [], 1.55).tightened().words[-1].end == 1.55
+    same = before.tightened(file_edge=0, pause=0)
+    assert [(w.start, w.end) for w in same.words] == [(w.start, w.end) for w in words]
