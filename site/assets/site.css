@@ -40,6 +40,7 @@ section{margin:0 0 132px}
 h1{font-family:var(--display);font-weight:300;font-size:min(76px,calc((100vw - 40px)/12.2));line-height:1.03;letter-spacing:-.04em;margin:0 0 30px;max-width:16ch;text-wrap:balance}
 h2{font-family:var(--display);font-weight:300;font-size:46px;line-height:50px;letter-spacing:-.03em;margin:0 0 22px;text-wrap:balance;max-width:22ch}
 h3{font-family:var(--display);font-weight:400;font-size:23px;line-height:30px;letter-spacing:-.015em;margin:0 0 10px}
+.hero h1{font-size:min(97px,calc((100vw - 40px)/12.2));max-width:none}
 p{margin:0 0 24px}
 .lead{max-width:660px;font-size:21px;line-height:33px;margin:0 0 34px}
 .intro{max-width:680px;margin:0 0 44px}
@@ -107,6 +108,52 @@ pre .c{color:var(--faint)}
 .outs .pick button small{display:block;font:400 13.5px/20px var(--sans);color:var(--faint);margin-top:2px}
 .outs .pick button[aria-pressed=true]{background:#eef3f0;color:#000}
 .outs pre{height:532px}
+
+/* what it can do */
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.card{display:flex;flex-direction:column;border-radius:28px;padding:40px 40px 38px;background:var(--card);box-shadow:0 0 0 1px rgba(0,0,0,.07);min-width:0}
+.card.wide{grid-column:1/-1;padding:48px 48px 42px}
+.card h3{font-weight:300;font-size:32px;line-height:37px;letter-spacing:-.028em;margin:0 0 14px;text-wrap:balance}
+.card.wide h3{font-size:46px;line-height:50px}
+.card p{margin:0;font-size:16px;line-height:26px;color:#26292a;max-width:72ch}
+.card>:last-child{margin-top:auto}
+.card.deep{color:#fff;box-shadow:none;background:linear-gradient(rgba(2,8,6,.22),rgba(2,8,6,.22)),#04110c url(gradient.jpg) center/cover}
+.card.deep p{color:rgba(255,255,255,.86)}
+.wave{display:block;width:100%;height:auto;overflow:visible}
+.wave .b{fill:#b9c2bd}
+.wave .b .on{fill:var(--green)}
+.wave line{stroke:var(--green);stroke-width:1.5}
+.wave .band{fill:var(--green);opacity:.16}
+.wave text{font:400 13px var(--sans);fill:var(--soft)}
+.wave .w{font:500 17px var(--display);fill:#000}
+.deep .wave{padding-top:44px}
+.deep .wave .b{fill:rgba(255,255,255,.72)}
+.deep .wave line{stroke:var(--mint);stroke-width:2}
+.deep .wave text{fill:rgba(255,255,255,.72)}
+.deep .wave .on{fill:var(--mint);font-weight:500;font-size:14.5px}
+.card>.wave{padding-top:36px}
+.wave.slim{display:none}
+.ipa{font-family:var(--mono),"Geist","Noto Sans",sans-serif;font-size:14.5px;color:var(--soft)}
+.read{list-style:none;margin:0;padding:26px 0 0}
+.read li{display:grid;grid-template-columns:minmax(0,10fr) minmax(0,9fr) 88px;gap:16px;align-items:baseline;padding:11px 0;border-top:1px solid var(--rule)}
+.read li>span:first-child{font:400 21px/30px var(--display),"Noto Sans",sans-serif}
+.read small{font-size:13.5px;color:var(--faint);text-align:right}
+.readings{display:grid;gap:22px;padding-top:32px}
+.reading{display:grid;grid-template-columns:46px minmax(0,1fr);gap:18px;align-items:start}
+.reading .play{margin-top:5px;background:#000;color:#fff}
+.reading p{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline;margin:4px 0 0;font-size:15.5px}
+.reading b{font-weight:500;flex:0 0 100%}
+.card.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 44px}
+.card.three h3{font-size:25px;line-height:30px;margin:0 0 10px}
+.card.three>:last-child{margin:0}
+.script{font:300 27px/42px var(--display)!important;letter-spacing:-.018em;color:#000!important;padding-top:32px}
+.script del{color:var(--faint);text-decoration-color:var(--green);text-decoration-thickness:2px}
+.noise{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;padding-top:38px}
+.noise h4{font:500 15px/22px var(--sans);margin:0 0 12px}
+.nb{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;font-size:14px;line-height:20px;color:var(--soft);margin:0 0 8px;position:relative}
+.nb i{grid-column:2;grid-row:1;height:22px;border-radius:0 4px 4px 0;background:#c3cac6}
+.nb.own i{background:var(--green)}
+.nb b{grid-column:2;grid-row:1;justify-self:end;font-weight:500;color:#000;font-variant-numeric:tabular-nums}
 
 .rows{border-top:1px solid var(--rule)}
 .rows>div{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:12px 40px;padding:30px 0;border-bottom:1px solid var(--rule)}
@@ -189,12 +236,13 @@ footer p{margin:0;max-width:110ch}
   .outs .pick small{display:none!important}
   .figures{grid-template-columns:1fr 1fr;justify-content:stretch}
   .try{grid-template-columns:1fr}
+  .cards{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:660px){
   body{font-size:16px;line-height:28px}
   main{padding:52px 20px 72px}
   section{margin-bottom:88px}
-  h1{font-size:42px;line-height:45px;margin-bottom:22px}
+  h1,.hero h1{font-size:42px;line-height:45px;margin-bottom:22px}
   h2{font-size:32px;line-height:36px}
   .lead{font-size:18px;line-height:29px}
   .clip{padding:20px 20px 22px;border-radius:20px}
@@ -211,6 +259,16 @@ footer p{margin:0;max-width:110ch}
   .names ul{font-size:19px;line-height:32px;gap:2px 18px}
   .end{padding:38px 24px;border-radius:20px}
   .panel{padding:20px}
+  .card,.card.wide{padding:28px 24px 26px;border-radius:20px}
+  .card h3,.card.wide h3{font-size:29px;line-height:33px}
+  .script{font-size:23px!important;line-height:36px!important}
+  .noise,.card.three{grid-template-columns:1fr;gap:24px}
+  .wave.slim{display:block}
+  .deep .wave:not(.slim){display:none}
+  .read li{grid-template-columns:minmax(0,12fr) minmax(0,10fr) 70px;gap:10px}
+  .read li>span:first-child{font-size:18px}
+  .read .ipa{font-size:13.5px}
+  .read small{font-size:12.5px}
   pre{padding:20px;font-size:12.5px;line-height:21px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import json
 
+import cards
 import logo
-from common import INK, ROOT, font_css, render
+from common import INK, ROOT, font_css, height_of, render
 
 B = json.loads((ROOT / "docs/benchmarks.json").read_text(encoding="utf-8"))
 SETS, AVG, SPEED = sorted(B["sets"], key=lambda r: -r["ciada"]), B["average"], B["speed"]
@@ -84,7 +85,20 @@ def figures(name: str, w: int, h: int, columns: int) -> None:
                 "b{display:block;font:300 62px/1 Geist;letter-spacing:-.045em}em{font:300 28px Geist;margin-left:6px;letter-spacing:0}span{display:block;margin-top:14px;font-size:16px;line-height:1.4;color:#d4efe2}"), OUT / name, w, h)
 
 
+def abilities(w: int, compact: bool) -> None:
+    """The cards of the home page as two pictures"""
+    css = (ROOT / "site/assets/site.css").read_text(encoding="utf-8").replace("url(gradient.jpg)", f"url({FIELD})") + "body{background:transparent;line-height:30px}.reading{grid-template-columns:1fr}.reading .play{display:none}"
+    if compact:
+        css += ".cards{grid-template-columns:1fr}.wave.slim{display:block}.deep .wave:not(.slim){display:none}.card,.card.wide{padding:34px 32px}.card.wide h3{font-size:36px;line-height:40px}.noise{grid-template-columns:1fr;gap:24px}"
+    end, (hour, rest) = "-compact" if compact else "", cards.pictures()
+    for name, body, more in ((f"hour{end}.jpg", hour, "body{background:#04110c}.card.deep{border-radius:0}"), (f"abilities{end}.png", f'<div class="cards">{rest}</div>', ".cards{padding:2px 2px 8px}")):
+        page = html(f"<title>0</title>{body}", "").replace("</style>", css + more + "</style>")
+        render(page, OUT / name, w, height_of(page, w), transparent=name.endswith("png"))
+
+
 if __name__ == "__main__":
+    abilities(1000, False)
+    abilities(520, True)
     cover("cover.jpg", 1200, 390, 60, 74, 36, 26, wave("en", 0, 4, 560, 250), "right:52px;top:74px")
     cover("cover-compact.jpg", 760, 520, 48, 62, 33, 25, wave("en", 0, 4, 664, 190, size=25), "left:48px;bottom:30px", top=True)
     cover("site/assets/social.jpg", 1200, 630, 72, 92, 44, 31, wave("en", 0, 4, 1056, 220, size=27), "left:72px;bottom:44px", 1, True)

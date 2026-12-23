@@ -7,7 +7,7 @@ language: @CODES@
 
 # Ciada
 
-A next-gen forced aligner. Give it a recording and the words that were said, and it returns when each word and each sound starts and ends. 102 languages, 21 MB in all, on a CPU.
+A new forced aligner for general use. Give it a recording and the words that were said, and it returns when each word and each sound starts and ends. 102 languages, 21 MB in all, on a CPU.
 
 ```sh
 pip install ciada

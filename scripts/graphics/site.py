@@ -13,6 +13,7 @@ import sys
 
 import ciada
 from ciada import formats
+from cards import SCRIPT, cards
 from common import ROOT
 from kin import kin
 
@@ -125,7 +126,7 @@ def home() -> None:
     body = f"""
 <section class="hero">
 <h1>Next-gen forced alignment</h1>
-<p class="lead">Give Ciada a recording and the words that were said. It tells you when each word and each sound starts and ends, in 102 languages, with 21 MB of models. It runs on your own computer, on the CPU, and works offline.</p>
+<p class="lead">Ciada is a new forced aligner for general use. Give it a recording and the words that were said, and it tells you when each word and each sound starts and ends. It is one 21 MB package for 102 languages, and it runs offline on an ordinary CPU.</p>
 <div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a>{install()}</div>
 <div class="clip" style="margin-top:60px">
 <div class="tabs" role="group" aria-label="Language of the recording">{tabs}</div>
@@ -142,6 +143,12 @@ def home() -> None:
 </section>
 
 <section>
+<div class="intro"><h2>A forced aligner for recordings as they are</h2>
+<p>The Montreal Forced Aligner, the usual tool, needs a model and a dictionary for each language, and a script that matches the audio. We built Ciada for the rest: plain text, hour-long recordings, noisy rooms, and scripts that do not quite match.</p></div>
+{cards()}
+</section>
+
+<section>
 <div class="intro"><h2>Closer to the reference than MFA in all 10 languages</h2>
 <p>These are the ten languages with an MFA model and an open or research recording set whose word edges were not made with MFA. Both systems got the audio and plain words. Ciada put {AVG["ciada"]}% of word edges within 25 milliseconds of the reference, and MFA {AVG["mfa"]}%. <a href="benchmarks/">See how it was measured</a>.</p></div>
 {dots()}
@@ -151,17 +158,6 @@ def home() -> None:
 <div class="intro"><h2>One command, and the file you need</h2>
 <p>Subtitles for a video editor, a TextGrid for Praat, JSON for code. The kind of file is read from its name. Below is what Ciada writes for the German recording above.</p></div>
 <div class="outs"><div class="pick" role="group" aria-label="Kind of file">{picks}</div><div>{pres}</div></div>
-</section>
-
-<section>
-<div class="intro"><h2>Made for real recordings</h2></div>
-<div class="rows">
-<div><h3>Hours at a time</h3><p>A long recording is first matched roughly to its text, then aligned piece by piece. Passages that were never read are marked as such, and speech the text does not have is listed.</p></div>
-<div><h3>Words that were never said</h3><p>With <code>check=True</code>, a word in the text that the speaker skipped comes back marked as not said, with no times.</p></div>
-<div><h3>Rooms and noise</h3><p>Echo is found and taken out before alignment. On meetings recorded by a table microphone, 86.9% of word edges fell within 25 ms of where Ciada places them on the speaker's own headset recording.</p></div>
-<div><h3>A margin on every edge</h3><p>Each start and end comes with how far off it may be. On recordings marked by hand, about four edges in five were inside their margin.</p></div>
-<div><h3>Numbers as they are written</h3><p>"$3.50", "1996" and "km/h" can stay as they are. Ciada tries the usual ways of saying them, in 30 languages, and the recording decides.</p></div>
-</div>
 </section>
 
 <section>
@@ -190,6 +186,7 @@ import {{ gallery }} from "./assets/clip.js";
 gallery(document.querySelector(".clip"), "samples/");
 const p = [...document.querySelectorAll(".outs .pick button")], t = document.querySelectorAll(".outs pre");
 p.forEach((b, i) => b.onclick = () => p.forEach((c, k) => {{ c.setAttribute("aria-pressed", k === i); t[k].hidden = k !== i; }}));
+{SCRIPT}
 </script>"""
     ld = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ciada", "url": URL, "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": ciada.__version__,
           "description": "Open-source forced aligner for 102 languages.", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/ciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": [GITHUB]}
@@ -235,10 +232,18 @@ def benchmarks() -> None:
         fast = f"""<section><div class="intro"><h2>Speed</h2><p>{esc(SPEED["how"])}</p></div>
 <div class="scroll"><table><thead><tr><th>System</th><th class="n">Time for {SPEED["minutes"]} minutes of speech</th><th class="n">Times real time</th><th class="n">Peak memory of one process</th></tr></thead><tbody>
 {"".join(f'<tr><td>{esc(r["name"])}</td><td class="n">{r["seconds"]} s</td><td class="n">{r["times"]}×</td><td class="n">{r["memory"]}</td></tr>' for r in SPEED["rows"])}</tbody></table></div></section>"""
+    loud = ""
+    if "noise" in B:
+        q = B["noise"]
+        loud = f"""<section><div class="intro"><h2>In noise</h2><p>{esc(q["how"])}</p></div>
+<div class="scroll"><table><thead><tr><th>Language</th>{"".join(f'<th class="n">{esc(r["name"])}, Ciada</th><th class="n">MFA</th>' for r in q["rows"])}</tr></thead><tbody>
+{"".join(f'<tr><td>{esc(k)}</td>{"".join(f'<td class="n">{v}</td>' for v in vs)}</tr>' for k, vs in q["sets"])}
+<tr><td><b>Average of {q["languages"]}</b></td>{"".join(f'<td class="n"><b>{r["ciada"]}</b></td><td class="n"><b>{r["mfa"]}</b></td>' for r in q["rows"])}</tr></tbody></table></div></section>"""
     body = f"""
 <section><h1>Benchmarks</h1>
 <p class="lead">Ciada against the Montreal Forced Aligner, the usual tool for this job, on recordings whose word edges were marked without either of them.</p>
 {dots()}</section>
+{loud}
 {fast}
 <section><div class="intro"><h2>How it was measured</h2></div>
 <div class="rows">
@@ -315,7 +320,7 @@ for chunk in microphone:            # 16 kHz samples, any size
     for word in live.feed(chunk):   # words that are now final
         print(word.text, word.start, word.end)
 
-rest = live.finish()''')}<p>A word is final about half a second after it was said. This part is experimental.</p></div></div>
+rest = live.finish()''')}<p>A word is final about 0.6 seconds after it was said. This part is experimental.</p></div></div>
 <div><h3>Your own pronunciations</h3><div>{P('''ciada.align("clip.wav", "guten Morgen", sounds=[
     ["ɡ", "uː", "t", "ə", "n"],
     ["m", "ɔ", "ɐ", "ɡ", "ə", "n"],

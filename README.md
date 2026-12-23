@@ -15,7 +15,7 @@
   <a href="https://ciada.dev/docs/">Docs</a>
 </p>
 
-**Ciada** is a next-gen forced aligner for 102 languages. It takes a recording and the words that were said, and returns when each word and each sound starts and ends. It runs on a CPU, offline, and needs no pronunciation dictionary and no PyTorch.
+**Ciada** is a new forced aligner for general use. Give it a recording and the words that were said, and it returns when each word and each sound starts and ends. One 21 MB package covers 102 languages. It runs offline on a CPU and needs no pronunciation dictionary and no PyTorch.
 
 ```sh
 pip install ciada
@@ -25,6 +25,20 @@ pip install ciada
   <source media="(max-width: 610px)" srcset="docs/assets/figures-compact.jpg">
   <img src="docs/assets/figures.jpg" width="100%" alt="More accurate than the Montreal Forced Aligner in 10 of 10 languages. 102 languages read from plain text. 200 times real time on an Apple M3 Pro CPU.">
 </picture>
+
+## What it can do
+
+<picture>
+  <source media="(max-width: 610px)" srcset="docs/assets/hour-compact.jpg">
+  <img src="docs/assets/hour.jpg" width="100%" alt="An hour of audio in 29 seconds. 341 English recordings joined into one and aligned in one go on a laptop CPU. The script had 150 words that nobody read. Ciada marked all 150 as never said, and none of the 7,207 that were.">
+</picture>
+
+<picture>
+  <source media="(max-width: 610px)" srcset="docs/assets/abilities-compact.png">
+  <img src="docs/assets/abilities.png" width="100%" alt="No dictionary to install: Hindi, Georgian, Vietnamese, Amharic, Welsh and Greek words with the sounds Ciada read. The recording decides: two readers said 9400 as ninety-four hundred and as nine thousand four hundred, and Ciada followed each. It finds words nobody said: two added words come back struck out. It tells you how sure it is: each edge has a margin in milliseconds.">
+</picture>
+
+It also takes room echo out before aligning, [runs in a web page](https://ciada.dev/demo/), and can align [while someone is speaking](https://ciada.dev/docs/). [How to use each of these](#real-recordings)
 
 ## Accuracy
 
@@ -125,7 +139,7 @@ ciada.align("clip.wav", "guten Morgen", sounds=[["ɡ", "uː", "t", "ə", "n"], [
 
 ## Real recordings
 
-**Long recordings.** Anything over 30 seconds is first matched roughly to its text and then aligned in pieces. Passages that were never read come back marked as not said, and speech the text does not have is listed in `result.uncovered`.
+**Long recordings.** Anything over 30 seconds is first matched roughly to its text and then aligned in pieces. Passages that were never read come back marked as not said, and speech the text does not have is listed in `result.uncovered`. An hour of audio took 29 seconds on an Apple M3 Pro and 3.3 GB of memory. In that test 341 clips were joined with half a second of silence between them, and all but one of the 7,207 words that were read landed inside its own clip.
 
 **Wrong or missing words.** `result.warning` is set when the text and the recording do not seem to belong together. With `check=True`, single words that were never said come back with `said=False` and no times.
 
@@ -135,7 +149,7 @@ ciada.align("clip.wav", "guten Morgen", sounds=[["ɡ", "uː", "t", "ə", "n"], [
 
 **Many files.** `ciada.align_many([(path, text), ...], "es")` runs several at once in separate processes and returns the results in order.
 
-**Live audio.** `ciada.Live` aligns while the audio arrives, and a word is final about half a second after it was said. This part is experimental. [How to use it](https://ciada.dev/docs/)
+**Live audio.** `ciada.Live` aligns while the audio arrives, and a word is final about 0.6 seconds after it was said. This part is experimental. [How to use it](https://ciada.dev/docs/)
 
 ## Limits
 
