@@ -82,6 +82,8 @@ def test_every_number_can_be_counted():
         ("zh", "增长 25% 了", "25%", ["百分之二十五"]),
         ("ko", "오후 3시에", "3시에", ["세시에"]),
         ("tr", "yaklaşık %50 daha", "%50", ["yüzde elli"]),
+        ("ro", "are 5 km2 acum", "km2", ["kilometri pătrați"]),
+        ("th", "มี 5 km2 นะ", "km2", ["ตาราง กิโลเมตร"]),
     ],
 )  # fmt: skip
 def test_readings(language, text, token, said):
