@@ -133,7 +133,7 @@ Times are in seconds. Each edge has a margin, which says how far off it may be. 
 
 ## Languages
 
-Ciada reads all 102 languages of the [FLEURS](https://huggingface.co/datasets/google/fleurs) set. Nineteen have been compared with word edges a person placed. The rest were read from their spelling rules and compared only with how well the reading fits real recordings. [docs/LANGUAGES.md](docs/LANGUAGES.md) lists every language and how far it has been checked.
+Ciada reads all 102 languages of the [FLEURS](https://huggingface.co/datasets/google/fleurs) set. Nineteen have been compared with word edges a person placed. The rest were read from their spelling rules and compared only with how well the reading fits real recordings. [docs/LANGUAGES.md](docs/LANGUAGES.md) lists every language and how far it has been checked. [docs/TRAINING-DATA.md](docs/TRAINING-DATA.md) lists the recordings the models learned from.
 
 Chinese characters, kanji and Thai word splitting need one more package:
 
