@@ -115,7 +115,7 @@ def home() -> None:
     picks = "".join(f'<button type="button" aria-pressed="{str(i == 0).lower()}">{n}<small>{esc(s)}</small></button>' for i, (n, s, _) in enumerate(outs))
     pres = "".join(f'<pre{"" if i == 0 else " hidden"} tabindex="0">{esc(t.rstrip())}</pre>' for i, (_, _, t) in enumerate(outs))
     tabs = "".join(f'<button type="button" data-code="{c}" aria-pressed="false">{json.loads((SITE / f"samples/{c}.json").read_text(encoding="utf-8"))["name"]}</button>' for c in CARD)
-    fast = f"<div><b>{SPEED['ciada']}×</b><span>real time on a laptop CPU, {SPEED['ratio']} times the speed of the Montreal Forced Aligner</span></div>" if SPEED else ""
+    fast = f"<div><b>{SPEED['ciada']}×</b><span>real time on an Apple M3 Pro laptop, on the CPU</span></div>" if SPEED else ""
     ends = {k: v[1] for k, v in NAMES.items()}
     row = "es ar hi zh en bn pt ru ja ur vi tr ko fr de ta te mr th fa sw am ka hy el he my km lo uk pl ha yo zu".split()
     body = f"""
@@ -222,7 +222,7 @@ def benchmarks() -> None:
     rows = "".join(f'<tr><td>{esc(r["language"])}</td><td>{esc(r["set"])}, {esc(r["what"])}</td><td class="n">{r["ciada"]}</td><td class="n">{r["mfa"]}</td><td class="n">+{r["ciada"] - r["mfa"]:.1f}</td></tr>' for r in SETS)
     fast = ""
     if SPEED:
-        fast = f"""<section><div class="intro"><h2>{SPEED["ratio"]} times faster on the same laptop</h2><p>{esc(SPEED["how"])}</p></div>
+        fast = f"""<section><div class="intro"><h2>Speed</h2><p>{esc(SPEED["how"])}</p></div>
 <div class="scroll"><table><thead><tr><th>System</th><th class="n">Time for {SPEED["minutes"]} minutes of speech</th><th class="n">Times real time</th><th class="n">Peak memory of one process</th></tr></thead><tbody>
 {"".join(f'<tr><td>{esc(r["name"])}</td><td class="n">{r["seconds"]} s</td><td class="n">{r["times"]}×</td><td class="n">{r["memory"]}</td></tr>' for r in SPEED["rows"])}</tbody></table></div></section>"""
     body = f"""

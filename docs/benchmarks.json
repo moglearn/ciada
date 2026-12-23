@@ -89,5 +89,30 @@
   },
   "size_mb": 21,
   "languages": 102,
-  "speed": null
+  "speed": {
+    "ciada": 200,
+    "minutes": 30,
+    "machine": "Apple M3 Pro, 12 CPU cores",
+    "how": "162 English recordings from FLEURS, 30 minutes in all, on an Apple M3 Pro laptop. Each command was timed from launch to its last file. MFA was fastest with six processes, shown here, and it aligned 160 of the 162. A run on half the recordings suggests that about 32 of its 48 seconds go to starting up, so on a large collection the gap narrows to roughly double.",
+    "rows": [
+      {
+        "name": "Ciada, align_many",
+        "seconds": 9.0,
+        "times": 200,
+        "memory": "0.7 GB"
+      },
+      {
+        "name": "Ciada, one recording at a time",
+        "seconds": 12.0,
+        "times": 151,
+        "memory": "0.8 GB"
+      },
+      {
+        "name": "MFA 3.4.5, six processes",
+        "seconds": 48.2,
+        "times": 38,
+        "memory": "1.8 GB"
+      }
+    ]
+  }
 }

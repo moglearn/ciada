@@ -23,7 +23,7 @@ pip install ciada
 
 <picture>
   <source media="(max-width: 610px)" srcset="docs/assets/figures-compact.jpg">
-  <img src="docs/assets/figures.jpg" width="100%" alt="More accurate than the Montreal Forced Aligner in 10 of 10 languages. 102 languages read from plain text. 21 MB for every model file, inside the package.">
+  <img src="docs/assets/figures.jpg" width="100%" alt="More accurate than the Montreal Forced Aligner in 10 of 10 languages. 102 languages read from plain text. 200 times real time on an Apple M3 Pro CPU.">
 </picture>
 
 ## Accuracy
@@ -47,7 +47,17 @@ We do not use WildPhonemes as a main test because its reference marks were initi
 [More on the sets and the scoring](https://ciada.dev/benchmarks/)
 
 </details>
-@SPEED@
+
+### Speed and size
+
+| 30 minutes of speech on an Apple M3 Pro | Time | Peak memory of one process |
+| --- | ---: | ---: |
+| **Ciada**, several recordings at once | **9.0 s** | **0.7 GB** |
+| **Ciada**, one at a time | 12.0 s | 0.8 GB |
+| MFA 3.4.5, six processes | 48.2 s | 1.8 GB |
+
+These are 162 English recordings from FLEURS, timed from launch. About 32 of MFA's 48 seconds go to starting up, so on a large collection the gap narrows to roughly double. Ciada's model files are 21 MB in all.
+
 ## Quick start
 
 ```sh
