@@ -523,7 +523,7 @@ def romanize(word: str) -> str:
         try:
             import uroman
         except ImportError as e:  # pragma: no cover
-            raise ImportError("text in a script without a reader of its own needs uroman: pip install 'ciada[any]'") from e
+            raise ImportError('text in a script without a reader of its own needs uroman: pip install "ciada[any]"') from e
         _ROMANIZER.append(uroman.Uroman())
     return "".join(c for c in _ROMANIZER[0].romanize_string(word).lower() if unicodedata.category(c)[0] in "LM") or word
 

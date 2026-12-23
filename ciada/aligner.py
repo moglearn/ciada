@@ -149,7 +149,7 @@ def split(text: str, language: str | None = None) -> list[str]:
         try:
             from pythainlp.tokenize import word_tokenize
         except ImportError:
-            raise ImportError("Thai is written without spaces: install pythainlp (pip install 'ciada[th]') or give the words as a list") from None
+            raise ImportError('Thai is written without spaces: install pythainlp (pip install "ciada[th]") or give the words as a list') from None
         cut = [w for t in tokens for w in word_tokenize(t, engine="newmm", keep_whitespace=False)]
         tokens = [w for i, w in enumerate(cut) if lettered(w) or w == "%" and i and cut[i - 1][-1:].isdigit()]
     return tokens
