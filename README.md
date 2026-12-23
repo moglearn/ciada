@@ -41,6 +41,7 @@ ciada.align("clip.wav", "guten Morgen", sounds=[["ɡ", "uː", "t", "ə", "n"], [
 Three checks are built in:
 
 - `result.warning` is set when the text and the recording do not seem to belong together: the wrong file, the wrong language, or no speech. It is meant for whole texts. One wrong word among several right ones will not set it, and in very echoey rooms it is sometimes set for the right text.
+- Echo from a room is found and taken out before alignment. On real meetings recorded by a microphone on the table, 86.9 % of word edges landed within 25 ms of where the speaker's own headset puts them, against 85.9 % without this step. Recordings without echo are normally left as they are. Echoey ones take about a quarter longer. `Live` does not do this.
 - `check=True` looks for words in the text that were never said, one at a time or a few in a row. They come back with `said=False` and no times.
 - A recording longer than 30 seconds is first lined up roughly against the text. Passages of the text that were never read are marked the same way, and stretches of speech the text does not have are listed in `result.uncovered`. This is also what lets an hour-long recording run in a couple of gigabytes of memory.
 

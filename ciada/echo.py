@@ -1,0 +1,103 @@
+"""Taking the room out of a recording made at a distance.
+
+In a room the end of every sound rings on, so its edges are heard late. Weighted prediction error
+(Nakatani and others, 2010) predicts what is still ringing in each frequency from what was heard
+there 16 to 90 ms earlier, and takes it away. It needs no training and one microphone. Recordings
+without echo are left exactly as they are.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+_FFT, _HOP = 512, 128  # samples: 32 ms windows every 8 ms
+_TAPS, _DELAY = 10, 2  # steps of the past used for the prediction, and how many of the latest are left out
+_BLOCK = 2500  # steps (20 s) that share one prediction
+_WINDOW = np.hanning(_FFT + 1)[:_FFT].astype(np.float32)
+_BANDS = ((8, 16), (16, 28), (28, 44), (44, 64), (64, 96), (96, 140), (140, 224))  # bins of 31 Hz
+FALL = -160.0  # dB per second; without echo the bands fall faster than this
+TAKEN = 0.15  # share of the energy the prediction must explain
+
+
+def _steps(n: int) -> int:
+    """How many windows a recording of n samples is cut into."""
+    return (_FFT + _HOP - n % _HOP + n) // _HOP + 1
+
+
+def _spectrum(wav: np.ndarray, start: int = 0, stop: int | None = None) -> np.ndarray:
+    """The windows from start to stop as [steps, bins]; the first begins a window's length before the audio."""
+    stop = _steps(len(wav)) if stop is None else stop
+    a, b = (start - _FFT // _HOP) * _HOP, (stop - 1) * _HOP
+    x = np.pad(np.asarray(wav[max(a, 0) : max(b, 0)], np.float32), (max(-a, 0), max(b - max(len(wav), 0), 0)))
+    return np.fft.rfft(np.lib.stride_tricks.sliding_window_view(x, _FFT)[::_HOP] * _WINDOW, axis=1).astype(np.complex64)
+
+
+def _add(out: np.ndarray, spectrum: np.ndarray, start: int) -> None:
+    """Add the windows from step start on to `out`, which begins where the first window of all does."""
+    frames = np.fft.irfft(spectrum, _FFT, axis=1).astype(np.float32) * _WINDOW
+    for k in range(_FFT // _HOP):
+        part = frames[k :: _FFT // _HOP].reshape(-1)
+        out[(start + k) * _HOP : (start + k) * _HOP + len(part)] += part
+
+
+def _levels(spectrum: np.ndarray) -> np.ndarray:
+    power = spectrum.real**2 + spectrum.imag**2
+    return np.stack([10 * np.log10(power[:, a:b].sum(1) + 1e-9) for a, b in _BANDS], 1)
+
+
+def fall(levels: np.ndarray) -> float:
+    """How fast the bands die away, in dB per second: the middle one of all 64 ms stretches of steady fall."""
+    slopes = []
+    for level in levels.T:
+        falling = np.convolve(np.diff(level) < 0, np.ones(8), "valid") >= 7
+        loud = level[: len(falling)] > np.percentile(level, 95) - 25
+        slopes.append((level[8:] - level[:-8])[falling & loud] / (8 * _HOP / 16000))
+    slopes = np.concatenate(slopes)
+    return float(np.median(slopes)) if len(slopes) > 10 else -np.inf
+
+
+def _without_ringing(y: np.ndarray, start: int, stop: int) -> np.ndarray:
+    first = max(0, start - _DELAY - _TAPS)
+    past = np.zeros((y.shape[1], stop - start, _TAPS + 1), np.complex64)  # [bins, steps, taps, then the step itself]
+    for k in range(_TAPS):
+        lag = _DELAY + k
+        a = max(start, first + lag, lag)
+        past[:, a - start :, k] = y[a - lag : stop - lag].T
+    now = y[start:stop].T
+    past[:, :, _TAPS] = now
+    clean = now
+    ridge = np.eye(_TAPS, dtype=np.complex64)
+    for _ in range(2):
+        power = clean.real**2 + clean.imag**2
+        power[:, 1:-1] = (power[:, :-2] + power[:, 1:-1] + power[:, 2:]) / 3
+        power = np.maximum(power, power.max(1, keepdims=True) * 1e-6 + 1e-12)
+        both = np.matmul((past[:, :, :_TAPS] / power[:, :, None]).conj().transpose(0, 2, 1), past)
+        size = np.trace(both[:, :, :_TAPS], axis1=1, axis2=2).real[:, None, None] / _TAPS
+        filters = np.linalg.solve(both[:, :, :_TAPS] + (size * 1e-3 + 1e-8) * ridge, both[:, :, _TAPS:])
+        clean = now - np.matmul(past[:, :, :_TAPS], filters)[:, :, 0]
+    return clean.T
+
+
+def reduce_echo(wav: np.ndarray) -> np.ndarray:
+    """The recording with its late echo taken away, or the same array when it has none.
+
+    Works through the recording in stretches of about 20 s, so that an hour needs no more memory than a minute."""
+    n = _steps(len(wav))
+    if n < 100:
+        return wav
+    cuts = [round(q) for q in np.linspace(0, n, max(1, round(n / _BLOCK)) + 1)]
+    pieces = list(zip(cuts, cuts[1:]))
+    if fall(np.concatenate([_levels(_spectrum(wav, a, b)) for a, b in pieces])) < FALL:
+        return wav
+    out = np.zeros((n + _FFT // _HOP) * _HOP, np.float32)
+    before = after = 0.0
+    for a, b in pieces:
+        first = max(0, a - _DELAY - _TAPS)
+        y = _spectrum(wav, first, b)
+        clean = _without_ringing(y, a - first, b - first)
+        before += np.vdot(y[a - first :], y[a - first :]).real
+        after += np.vdot(clean, clean).real
+        _add(out, clean, a)
+    if 1 - after / max(before, 1e-12) < TAKEN:
+        return wav
+    return out[_FFT : _FFT + len(wav)] / 1.5  # what the squared windows add up to

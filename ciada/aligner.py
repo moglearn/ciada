@@ -13,6 +13,7 @@ import numpy as np
 from . import check as checks
 from . import letters, long, network, search, speech
 from .audio import SAMPLE_RATE, load_audio, raise_by, with_floor
+from .echo import reduce_echo
 from .codes import known
 from .sounds import symbol, unit_table, units
 from .text import LANGUAGES as RULE_LANGUAGES
@@ -431,7 +432,7 @@ def align(
 
     if float(wav.min()) == float(wav.max()):
         raise ValueError("the recording is silent: every sample is the same")
-    wav = with_floor(wav * np.float32(raise_by(wav)))
+    wav = with_floor(reduce_echo(wav * np.float32(raise_by(wav))))
     own = language if sounds is None else None
     if speech.THREADS == 1:
         lp, layers = speech.default()(wav)
