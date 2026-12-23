@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ciada"
 version = "0.1.0"
-description = "Forced aligner for 102 languages: when each word and each sound was said, from a 21 MB model that runs on a CPU"
+description = "Next-gen forced alignment for 102 languages: when each word and each sound was said, from a 21 MB model that runs on a CPU"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"

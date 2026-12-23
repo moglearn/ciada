@@ -2,7 +2,7 @@
   <a href="https://ciada.dev/">
     <picture>
       <source media="(max-width: 610px)" srcset="docs/assets/cover-compact.jpg">
-      <img src="docs/assets/cover.jpg" width="100%" alt="Ciada. Forced alignment, 102 languages, 21 MB model. A waveform with a line at every word edge.">
+      <img src="docs/assets/cover.jpg" width="100%" alt="Ciada. Next-gen forced alignment, 102 languages, 21 MB model. A waveform with a line at every word edge.">
     </picture>
   </a>
 </p>
@@ -15,7 +15,7 @@
   <a href="https://ciada.dev/docs/">Docs</a>
 </p>
 
-**Ciada** takes a recording and the words that were said, and returns when each word and each sound starts and ends. It runs on a CPU, offline, and needs no pronunciation dictionary and no PyTorch.
+**Ciada** is a next-gen forced aligner for 102 languages. It takes a recording and the words that were said, and returns when each word and each sound starts and ends. It runs on a CPU, offline, and needs no pronunciation dictionary and no PyTorch.
 
 ```sh
 pip install ciada

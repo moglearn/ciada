@@ -120,8 +120,8 @@ def home() -> None:
     row = "es ar hi zh en bn pt ru ja ur vi tr ko fr de ta te mr th fa sw am ka hy el he my km lo uk pl ha yo zu".split()
     body = f"""
 <section class="hero">
-<h1>Forced alignment for 102 languages, in 21 MB</h1>
-<p class="lead">Give Ciada a recording and the words that were said. It tells you when each word and each sound starts and ends. It runs on your own computer, on the CPU, and works offline.</p>
+<h1>Next-gen forced alignment</h1>
+<p class="lead">Give Ciada a recording and the words that were said. It tells you when each word and each sound starts and ends, in 102 languages, with 21 MB of models. It runs on your own computer, on the CPU, and works offline.</p>
 <div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a>{install()}</div>
 <div class="clip" style="margin-top:60px">
 <div class="tabs" role="group" aria-label="Language of the recording">{tabs}</div>
@@ -183,7 +183,7 @@ p.forEach((b, i) => b.onclick = () => p.forEach((c, k) => {{ c.setAttribute("ari
 </script>"""
     ld = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ciada", "url": URL, "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": ciada.__version__,
           "description": "Open-source forced aligner for 102 languages.", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/ciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": [GITHUB]}
-    page("", "Ciada: forced alignment for 102 languages", "Open-source forced aligner. Give it a recording and its text, and it returns when each word and each sound starts and ends. 102 languages, 21 MB, runs on a CPU.", body, f'<script type="application/ld+json">{json.dumps(ld)}</script>\n')
+    page("", "Ciada: next-gen forced alignment", "Open-source forced aligner. Give it a recording and its text, and it returns when each word and each sound starts and ends. 102 languages, 21 MB, runs on a CPU.", body, f'<script type="application/ld+json">{json.dumps(ld)}</script>\n')
 
 
 def shown(a) -> str:

@@ -2,8 +2,8 @@
 
     python scripts/graphics/logo.py
 
-Five squares on a grid two wide and three high make a C that is also an opening bracket, the sign for where
-something starts. Pronunciada's mark is three squares on the same grid, and its middle one fits the gap in this one.
+Pronunciada's mark is three squares that touch at the corners and step out to the right. This one is its mirror image,
+which makes it a C.
 The lettering is Geist.
 """
 from __future__ import annotations
@@ -38,8 +38,8 @@ def outline(text: str, weight: float = WEIGHT, tracking: float = TRACKING):
 def mark(height: float, color: str) -> tuple[str, float]:
     """The mark centered on y = 0 with its left edge at x = 0 -> (svg, width)"""
     s = height / 3
-    d = f"M0 {-height / 2:.2f}h{2 * s:.2f}v{s:.2f}h{-s:.2f}v{s:.2f}h{s:.2f}v{s:.2f}h{-2 * s:.2f}z"
-    return f'<path d="{d}" fill="{color}"/>', 2 * s
+    squares = "".join(f"M{x * s:.2f} {(y - 1.5) * s:.2f}h{s:.2f}v{s:.2f}h{-s:.2f}z" for x, y in ((1, 0), (0, 1), (1, 2)))
+    return f'<path d="{squares}" fill="{color}"/>', 2 * s
 
 
 def wordmark(color: str) -> str:

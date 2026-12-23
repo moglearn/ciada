@@ -47,7 +47,7 @@ def wave(code: str, first: int, last: int, width: float, height: float, step: fl
 
 def cover(name: str, w: int, h: int, pad: int, mark: int, line: int, small: int, art: str, place: str, scale: int = 2, top: bool = False) -> None:
     sign = logo.wordmark("#fff").replace("<svg ", f'<svg height="{mark}" ')
-    render(html(f'<div class="c"><div class="t">{sign}<p>Forced alignment</p><small>102 languages&ensp;·&ensp;21 MB model</small></div><div class="a">{art}</div></div>',
+    render(html(f'<div class="c"><div class="t">{sign}<p>Next-gen forced alignment</p><small>102 languages&ensp;·&ensp;21 MB model</small></div><div class="a">{art}</div></div>',
                 f".c{{position:relative;width:{w}px;height:{h}px;background:#030e0b url({FIELD}) center/100% 100%;overflow:hidden}}"
                 f".t{{position:absolute;left:{pad}px;top:{pad if top else 0}px;height:{'auto' if top else '100%'};display:flex;flex-direction:column;justify-content:center;align-items:flex-start;color:#fff}}"
                 f".t svg{{display:block}}p{{font:400 {line}px Geist;letter-spacing:-.02em;margin-top:{line * .95:.0f}px}}small{{font:400 {small}px Geist;color:#b9ecd3;margin-top:{small * .8:.0f}px}}"
