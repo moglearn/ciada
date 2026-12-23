@@ -130,7 +130,7 @@ def split(text: str, language: str | None = None) -> list[str]:
 
     Chinese is written without spaces, so there every character is a word, and so is a number or a
     run of Latin letters. Japanese is cut into words by pyopenjtalk unless it already is, and Thai
-    by pythainlp (`pip install ciada[th]`); to cut Thai yourself, give its words as a list.
+    by pythainlp (`pip install "ciada[th]"`); to cut Thai yourself, give its words as a list.
     """
     text = _BREAKS.sub(" ", text)
     lettered = lambda t: any(unicodedata.category(c)[0] in "LN" or c in "۽۾" for c in t)  # the two Sindhi signs are words
@@ -149,7 +149,7 @@ def split(text: str, language: str | None = None) -> list[str]:
         try:
             from pythainlp.tokenize import word_tokenize
         except ImportError:
-            raise ImportError("Thai is written without spaces: install pythainlp (pip install ciada[th]) or give the words as a list") from None
+            raise ImportError("Thai is written without spaces: install pythainlp (pip install 'ciada[th]') or give the words as a list") from None
         cut = [w for t in tokens for w in word_tokenize(t, engine="newmm", keep_whitespace=False)]
         tokens = [w for i, w in enumerate(cut) if lettered(w) or w == "%" and i and cut[i - 1][-1:].isdigit()]
     return tokens

@@ -67,7 +67,7 @@ def _mandarin(words: Sequence[str]) -> list[Sounds]:
     try:
         from pypinyin import Style, lazy_pinyin
     except ImportError as e:  # pragma: no cover
-        raise ImportError("Mandarin in characters needs pypinyin: pip install ciada[zh]") from e
+        raise ImportError("Mandarin in characters needs pypinyin: pip install 'ciada[zh]'") from e
     text = "".join(words)
     # the whole sentence at once, so characters with two readings are read in context
     syllables = lazy_pinyin(text, style=Style.TONE3, neutral_tone_with_five=True, errors=lambda run: [None] * len(run))
@@ -80,7 +80,7 @@ def _cantonese(words: Sequence[str]) -> list[Sounds]:
     try:
         import pycantonese
     except ImportError as e:  # pragma: no cover
-        raise ImportError("Cantonese in characters needs pycantonese: pip install ciada[yue]") from e
+        raise ImportError("Cantonese in characters needs pycantonese: pip install 'ciada[yue]'") from e
     text = "".join(words)
     syllables: list[str | None] = []
     for chunk, jyutping in pycantonese.characters_to_jyutping(text):
@@ -104,7 +104,7 @@ def japanese_morphemes(text: str) -> list[tuple[str, str]]:
     try:
         import pyopenjtalk
     except ImportError as e:  # pragma: no cover
-        raise ImportError("Japanese written with kanji needs pyopenjtalk: pip install ciada[ja]") from e
+        raise ImportError("Japanese written with kanji needs pyopenjtalk: pip install 'ciada[ja]'") from e
     out = []
     for m in pyopenjtalk.run_frontend(text):
         reading = m["pron"].replace("’", "")

@@ -31,7 +31,7 @@ jobs:
           test "v$v" = "$t" || test "$v" = "$t"
       - run: |
           python -m pip install --upgrade pip build twine pytest
-          pip install -e .
+          pip install -e ".[any,th,zh,yue]"
           pytest -q
           # PyPI shows the README outside the repository: make its links absolute, pinned to this tag
           python scripts/pypi_readme.py "${{ github.event.release.tag_name || 'main' }}"

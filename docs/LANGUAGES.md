@@ -41,7 +41,7 @@ Live alignment cannot wait for the recording, so there each number is read its l
 
 ## Any other language
 
-Pass its two- or three-letter code. The text is turned into Latin letters if it is in another script (this needs `pip install ciada[any]`), and each letter is read at its commonest value across the world's spellings. Text in Arabic or Hebrew script gets its unwritten vowels picked by the audio.
+Pass its two- or three-letter code. The text is turned into Latin letters if it is in another script (this needs `pip install "ciada[any]"`), and each letter is read at its commonest value across the world's spellings. Text in Arabic or Hebrew script gets its unwritten vowels picked by the audio.
 
 Measured on field recordings of 28 languages nobody wrote a reader for, with word times corrected by hand (DoReCo): 83.5 % of word edges within 25 ms, against 84.4 % with the linguists' own phonetic transcription of the same recordings.
 
