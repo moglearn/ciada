@@ -11,7 +11,7 @@ from typing import Sequence
 import numpy as np
 
 from . import check as checks
-from . import letters, long, network, search, speech
+from . import formats, letters, long, network, search, speech
 from .audio import SAMPLE_RATE, load_audio, raise_by, with_floor
 from .echo import reduce_echo
 from .codes import known
@@ -69,6 +69,18 @@ class Alignment:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+    def to_srt(self) -> str:
+        """Subtitles, cut at the ends of sentences and at pauses."""
+        return formats.srt(self)
+
+    def to_vtt(self) -> str:
+        """WebVTT subtitles with a time before every word."""
+        return formats.vtt(self)
+
+    def save(self, path) -> None:
+        """Write a file, its kind read from the name: .srt, .vtt, .TextGrid (Praat), .txt (Audacity labels), .csv or .json."""
+        formats.save(self, path)
 
     def to_textgrid(self) -> str:
         """The alignment as a Praat TextGrid with a "words" and a "sounds" tier. Words that were not said are left out."""

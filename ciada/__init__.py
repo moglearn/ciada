@@ -3,5 +3,5 @@
 from .aligner import Alignment, Sound, Word, align, align_many, languages
 from .live import Live
 
-__version__ = "0.0.1"
+__version__ = "0.1.0"
 __all__ = ["align", "align_many", "languages", "Live", "Alignment", "Word", "Sound", "__version__"]

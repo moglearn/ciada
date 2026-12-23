@@ -1,5 +1,9 @@
+import re
+from pathlib import Path
+
 import ciada
 
 
 def test_version():
-    assert ciada.__version__ == "0.0.1"
+    text = (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    assert re.search(r'^version = "(.+)"', text, re.M).group(1) == ciada.__version__

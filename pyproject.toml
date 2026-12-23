@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ciada"
-version = "0.0.1"
-description = "Forced aligner: word and sound timings for speech in many languages"
+version = "0.1.0"
+description = "Forced aligner for 102 languages: when each word and each sound was said, from a 21 MB model that runs on a CPU"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
@@ -14,12 +14,15 @@ authors = [{ name = "Bill Sun" }]
 dependencies = ["numpy>=1.24", "onnxruntime>=1.23", "soundfile>=0.12"]
 keywords = ["forced alignment", "speech", "phonetics", "word timestamps", "onnx", "on-device"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
     "Topic :: Multimedia :: Sound/Audio :: Speech",
 ]
+
+[project.scripts]
+ciada = "ciada.__main__:main"
 
 [project.optional-dependencies]
 any = ["uroman"]
@@ -27,13 +30,16 @@ ja = ["pyopenjtalk"]
 th = ["pythainlp"]
 zh = ["pypinyin"]
 yue = ["pycantonese"]
+all = ["uroman", "pyopenjtalk", "pythainlp", "pypinyin", "pycantonese"]
 
 [project.urls]
-Homepage = "https://github.com/moglearn/ciada"
+Homepage = "https://ciada.dev"
+Repository = "https://github.com/moglearn/ciada"
+Issues = "https://github.com/moglearn/ciada/issues"
 Pronunciada = "https://github.com/moglearn/pronunciada"
 
 [tool.setuptools.packages.find]
 include = ["ciada*"]
 
 [tool.setuptools.package-data]
-ciada = ["data/*"]
+ciada = ["data/*", "weights/*"]
