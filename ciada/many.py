@@ -5,6 +5,7 @@ from __future__ import annotations
 import collections
 import os
 import pickle
+import sys
 from concurrent.futures import BrokenExecutor, Future
 from typing import Iterable, Iterator
 
@@ -64,7 +65,7 @@ def align_each(items: Iterable, language: str | None = None, *, check: bool = Fa
             try:
                 result = under_way[0][1].result()
             except BrokenExecutor:
-                pool.shutdown()
+                _stop(pool)
                 lost = [isinstance(job.exception(), BrokenExecutor) for _, job in under_way]
                 again = iter(_one_at_a_time([item for (item, _), gone in zip(under_way, lost) if gone], language, check))
                 under_way = collections.deque((item, _done(next(again)) if gone else job) for (item, job), gone in zip(under_way, lost))
@@ -75,7 +76,7 @@ def align_each(items: Iterable, language: str | None = None, *, check: bool = Fa
             under_way.popleft()
             yield result
     finally:
-        pool.shutdown(cancel_futures=True)
+        _stop(pool)
 
 
 def _pool(workers: int):
@@ -83,6 +84,19 @@ def _pool(workers: int):
     from concurrent.futures import ProcessPoolExecutor
 
     return ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"), initializer=_worker)
+
+
+def _stop(pool) -> None:
+    """Ends the pool's processes. When one has died, Python 3.10 and early 3.11 wait forever for the audio still
+    on its way to it (python/cpython#94777). Closing the end nobody reads from lets go of it, as later versions do."""
+    if sys.version_info >= (3, 12):
+        return pool.shutdown(cancel_futures=True)
+    waits, queue, unanswered = pool._executor_manager_thread, pool._call_queue, pool._pending_work_items
+    pool.shutdown(wait=False, cancel_futures=True)
+    while waits is not None and waits.is_alive():
+        waits.join(0.05)
+        if pool._broken and not unanswered:  # every recording has been told by now
+            queue._reader.close()
 
 
 def _worker():
@@ -116,14 +130,14 @@ def _one_at_a_time(items: list, language, check) -> list:
             try:
                 out.append(pool.submit(_one, item, language, check).result())
             except BrokenExecutor:
-                pool.shutdown()
+                _stop(pool)
                 pool = None
                 out.append(RuntimeError("the process aligning this recording died (out of memory?)"))
             except Exception as e:  # the item could not be sent
                 out.append(e)
     finally:
         if pool is not None:
-            pool.shutdown()
+            _stop(pool)
     return out
 
 
