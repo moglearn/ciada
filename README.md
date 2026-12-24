@@ -150,7 +150,7 @@ ciada.align("clip.wav", "guten Morgen", sounds=[["ɡ", "uː", "t", "ə", "n"], [
 
 ## Real recordings
 
-**Long recordings.** Anything over 30 seconds is first matched roughly to its text and then aligned in pieces. Passages that were never read come back marked as not said, and speech the text does not have is listed in `result.uncovered`. An hour of audio took 24 seconds on an Apple M3 Pro and 1.4 GB of memory. In that test 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip.
+**Long recordings.** Anything over 30 seconds is first matched roughly to its text and then aligned in pieces. Passages that were never read come back marked as not said, and speech the text does not have is listed in `result.uncovered`. An hour of audio took 24 seconds on an Apple M3 Pro and 1.4 GB of memory. In that test 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip. Memory and time grow evenly with the length: 9.8 hours in one file took 5 minutes and 7.2 GB.
 
 **Wrong or missing words.** `result.warning` is set when the text and the recording do not seem to belong together. With `check=True`, single words that were never said come back with `said=False` and no times.
 
@@ -158,7 +158,7 @@ ciada.align("clip.wav", "guten Morgen", sounds=[["ɡ", "uː", "t", "ə", "n"], [
 
 **Numbers.** "$3.50", "1996" and "km/h" can stay as written. Ciada tries the usual ways of saying them, in 30 languages, and the recording decides.
 
-**Many files.** `ciada.align_many([(path, text), ...], "es")` runs several at once in separate processes and returns the results in order.
+**Many files.** `ciada.align_each(pairs, "es")` runs several at once in separate processes and hands back each result in order as soon as it is ready. A broken file comes back as an error, and a process that dies is started again. `ciada.align_many` returns them all as a list.
 
 **Live audio.** `ciada.Live` aligns while the audio arrives, and a word is final about 0.6 seconds after it was said. This part is experimental. [How to use it](docs/GUIDE.md#while-the-audio-arrives)
 

@@ -1,5 +1,9 @@
 """Real files, real text and odd calls: each test is a fault that was found by using the package as a stranger would."""
 
+import os
+import subprocess
+import sys
+
 import numpy as np
 import pytest
 
@@ -232,6 +236,62 @@ def test_command_line_errors_are_one_line(tmp_path, capsys):
 def test_align_many_says_what_is_wrong_with_an_item():
     out = ciada.align_many([None, "clip.wav", (np.zeros(4),)], "es", workers=1)
     assert all(isinstance(e, ValueError) and "(audio, text)" in str(e) for e in out)
+
+
+class _Kills:
+    """Takes down the process it arrives in, as a machine out of memory does."""
+
+    def __reduce__(self):
+        return os._exit, (1,)
+
+
+class _Odd(Exception):
+    def __init__(self, a, b):  # copying it calls this with one argument
+        super().__init__(f"{a} {b}")
+
+
+class _OnlyHere:
+    def __reduce__(self):
+        raise TypeError("stays in this process")
+
+
+def _clips(n):
+    wav = _voice(1)
+    return [(wav, "hola mundo")] * n
+
+
+def test_a_file_that_kills_its_process_fails_alone():
+    items = _clips(9)
+    items[4] = (_Kills(), "hola")
+    items[7] = (_OnlyHere(), "hola")
+    out = ciada.align_many(items, "es", workers=2)
+    assert [k for k, r in enumerate(out) if isinstance(r, Exception)] == [4, 7]
+    assert "died" in str(out[4]) and "stays in this process" in str(out[7])
+
+
+def test_align_each_takes_a_few_items_at_a_time_and_can_be_left_early():
+    taken = []
+
+    def items():
+        for k, item in enumerate(_clips(1000)):
+            taken.append(k)
+            yield item
+
+    results = ciada.align_each(items(), "es", workers=2)
+    assert [w.text for w in next(results).words] == ["hola", "mundo"] and len(taken) <= 4
+    results.close()
+    assert len(taken) <= 4
+
+
+def test_ciada_loads_where_there_are_no_processes():
+    code = "import sys; sys.modules['multiprocessing'] = sys.modules['concurrent.futures.process'] = None; import ciada; print(ciada.align_each)"
+    assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True).returncode == 0
+
+
+def test_an_exception_that_cannot_be_copied_is_put_into_words():
+    from ciada.many import _portable
+
+    assert str(_portable(_Odd("no", "luck"))) == "_Odd: no luck" and isinstance(_portable(ValueError("x")), ValueError)
 
 
 # ---------------------------------------------------------------- live

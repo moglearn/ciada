@@ -49,7 +49,9 @@ result.warning                                # set when text and audio do not b
 [w.text for w in result.words if not w.said]  # words that were never said
 result.uncovered                              # speech the text does not have, in long recordings</pre></div></div>
 <div><h3>Many recordings</h3><div><pre>if __name__ == &quot;__main__&quot;:
-    results = ciada.align_many([(&quot;a.wav&quot;, &quot;first text&quot;), (&quot;b.wav&quot;, &quot;second text&quot;)], &quot;en&quot;)</pre><p>Several run at once, each in a process of its own, and come back in order.</p></div></div>
+    pairs = ((path, text) for path, text in corpus)          # any number of them
+    for result in ciada.align_each(pairs, &quot;en&quot;, workers=8):  # an Alignment, or the error of that file
+        ...</pre><p>Several run at once, each in a process of its own, and come back in order. <code>align_each</code> hands over each result as soon as it is ready and takes the recordings a few at a time. A file that cannot be read, or that takes its process down, comes back as an error, and the rest carry on. <code>align_many</code> does the same and returns a list at the end.</p></div></div>
 <div><h3>While the audio arrives</h3><div><pre>live = ciada.Live(&quot;el gato duerme en la cama&quot;, &quot;es&quot;)
 
 for chunk in microphone:            # 16 kHz samples, any size

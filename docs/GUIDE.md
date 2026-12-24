@@ -52,10 +52,12 @@ result.uncovered                              # speech the text does not have, i
 
 ```python
 if __name__ == "__main__":
-    results = ciada.align_many([("a.wav", "first text"), ("b.wav", "second text")], "en")
+    pairs = ((path, text) for path, text in corpus)          # any number of them
+    for result in ciada.align_each(pairs, "en", workers=8):  # an Alignment, or the error of that file
+        ...
 ```
 
-Several run at once, each in a process of its own, and come back in order.
+Several run at once, each in a process of its own, and come back in order. `align_each` hands over each result as soon as it is ready and takes the recordings a few at a time. A file that cannot be read, or that takes its process down, comes back as an error, and the rest carry on. `align_many` does the same and returns a list at the end.
 
 ## While the audio arrives
 
