@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import time
 
 import numpy as np
 import pytest
@@ -281,6 +282,28 @@ def test_a_file_that_kills_its_process_fails_alone():
     out = ciada.align_many(items, "es", workers=2)
     assert [k for k, r in enumerate(out) if isinstance(r, Exception)] == [4, 7]
     assert "died" in str(out[4]) and "stays in this process" in str(out[7])
+
+
+class _Sleeps:
+    """Keeps the process it arrives in busy for a while."""
+
+    def __reduce__(self):
+        return time.sleep, (3,)
+
+
+def test_a_process_that_dies_while_audio_is_on_its_way_to_it_stops_nothing(tmp_path):
+    code = """if 1:
+        import sys, numpy as np, ciada
+        sys.path.insert(0, sys.argv[1])
+        from test_resilience import _Kills, _Sleeps
+        if __name__ == "__main__":
+            late = (np.zeros(400_000, "float32"), "hola")  # more than a pipe holds, and nobody is left to take it
+            print([str(r) for r in ciada.align_many([(_Sleeps(), "hola"), (_Kills(), "hola"), late, late], "es", workers=2)])
+    """
+    script = tmp_path / "script.py"
+    script.write_text(code)
+    out = subprocess.run([sys.executable, str(script), os.path.dirname(__file__)], capture_output=True, text=True, timeout=100)
+    assert "died" in out.stdout, out.stderr
 
 
 def test_align_each_takes_a_few_items_at_a_time_and_can_be_left_early():

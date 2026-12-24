@@ -17,12 +17,14 @@ jobs:
   test:
     name: tests (${{ matrix.os }}, py${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
         python: ["3.10", "3.12", "3.14"]
         include:
+          - {os: windows-latest, python: "3.10"}
           - {os: windows-latest, python: "3.12"}
     steps:
       - uses: actions/checkout@v7
