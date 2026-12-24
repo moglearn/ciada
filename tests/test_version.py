@@ -1,4 +1,4 @@
-"""The version is written in six places; they have to agree."""
+"""The version is written in seven places; they have to agree."""
 
 import re
 from pathlib import Path
@@ -16,6 +16,7 @@ ROOT = Path(__file__).parents[1]
         ("pyproject.toml", r'^version = "(.+)"'),
         ("web/package.json", r'^\s*"version": "(.+)"'),
         ("web/index.js", r"ciada-([\d.]+)-py3-none-any\.whl"),
+        ("site/index.html", r'"softwareVersion": ?"([\d.]+)"'),
         ("CITATION.cff", r"^version: (.+)"),
         ("packaging/conda/recipe.yaml", r'^  version: "(.+)"'),
     ],

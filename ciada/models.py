@@ -12,7 +12,7 @@ FILES = {"speech": "speech.onnx", "listen": "listen.onnx", "pairs": "pairs.onnx"
 
 
 class ModelError(RuntimeError):
-    """A model file is missing."""
+    """A model file is missing or damaged."""
 
 
 def folder() -> str:
@@ -29,6 +29,7 @@ def path(name: str) -> str:
 
 def session(model, threads: int | None = None):
     """An ONNX Runtime session for a model file (or its bytes), set up for calls that all differ in length."""
+    os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")  # its own builds report usage to Microsoft unless this is set before they load
     import onnxruntime as ort
 
     so = ort.SessionOptions()
@@ -40,4 +41,8 @@ def session(model, threads: int | None = None):
     so.add_session_config_entry("session.force_spinning_stop", "1")
     if threads:
         so.intra_op_num_threads, so.inter_op_num_threads = int(threads), 1
-    return ort.InferenceSession(model, so, providers=["CPUExecutionProvider"])
+    try:
+        return ort.InferenceSession(model, so, providers=["CPUExecutionProvider"])
+    except Exception as e:
+        name = model if isinstance(model, str) else "a model"
+        raise ModelError(f"{name} could not be loaded; the file may be damaged. Installing the package again puts it back: pip install --force-reinstall ciada ({e})") from None

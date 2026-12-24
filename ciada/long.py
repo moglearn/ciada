@@ -450,7 +450,7 @@ def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, rea
 
         tried = functools.partial(score, f0, f1)
         everything = tried(word_sounds[lo:hi])  # first and alone, so that the audio is listened to once
-        shifts = range(-min(reach, s - lo - 1), min(reach, hi - e - 1) + 1)
+        shifts = range(-min(reach, max(s - lo - 1, 0)), min(reach, max(hi - e - 1, 0)) + 1)  # 0 is always among them, also where the passage touches an end of the text
         with ThreadPoolExecutor(at_once) as pool:
             got = pool.map(tried, [list(word_sounds[lo : s + d]) + list(word_sounds[e + d : hi]) for d in shifts])
             fit = {d: z for d, z in zip(shifts, got) if z is not None}

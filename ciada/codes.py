@@ -12,7 +12,7 @@ CODES = {
     "en": "english eng", "es": "spanish spa castilian", "et": "estonian est ekk", "fa": "persian farsi fas per pes", "ff": "fula fulah ful",
     "fi": "finnish fin", "fil": "filipino tagalog tl tgl", "fr": "french fra fre", "ga": "irish gle", "gl": "galician glg", "gu": "gujarati guj",
     "ha": "hausa hau", "he": "hebrew heb iw", "hi": "hindi hin", "hr": "croatian hrv", "hu": "hungarian hun", "hy": "armenian hye arm",
-    "id": "indonesian ind", "ig": "igbo ibo", "is": "icelandic isl ice", "it": "italian ita", "ja": "japanese jpn", "jv": "javanese jav",
+    "id": "indonesian ind", "ig": "igbo ibo", "is": "icelandic isl ice", "it": "italian ita", "ja": "japanese jpn", "jv": "javanese jav jw",
     "ka": "georgian kat geo", "kam": "kamba", "kea": "kabuverdianu", "kk": "kazakh kaz", "km": "khmer khm", "kn": "kannada kan", "ko": "korean kor",
     "ky": "kyrgyz kir", "lb": "luxembourgish ltz", "lg": "ganda luganda lug", "ln": "lingala lin", "lo": "lao", "lt": "lithuanian lit", "luo": "dholuo",
     "lv": "latvian lav lvs", "mi": "maori mri mao", "mk": "macedonian mkd mac", "ml": "malayalam mal", "mn": "mongolian mon khk", "mr": "marathi mar",

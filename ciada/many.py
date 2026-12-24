@@ -32,7 +32,8 @@ def align_each(items: Iterable, language: str | None = None, *, check: bool = Fa
 
     Each process loads its own copy of the models, about 0.3 GB, and a long recording needs its own
     memory on top (about 0.7 GB for every hour), so keep `workers` small for long recordings.
-    Call it under `if __name__ == "__main__":` in a script.
+    Call it under `if __name__ == "__main__":` in a script. With one worker (or one recording) the work is
+    done in the calling process, which a recording that needs more memory than there is then ends.
     """
     if workers is None:
         workers = max(1, min(8, (os.cpu_count() or 2) // 2))
@@ -44,12 +45,21 @@ def align_each(items: Iterable, language: str | None = None, *, check: bool = Fa
         return
     rest = iter(items)
     under_way: collections.deque[tuple[object, Future]] = collections.deque()
-    pool = _pool(workers)
+    pool, failed = _pool(workers), None
     try:
         while True:
-            for _, item in zip(range(workers * AHEAD - len(under_way)), rest):
+            while failed is None and len(under_way) < workers * AHEAD:
+                try:
+                    item = next(rest)
+                except StopIteration:
+                    break
+                except Exception as e:  # raised once the recordings already taken are given back
+                    failed = e
+                    break
                 under_way.append((item, _submit(pool, item, language, check)))
             if not under_way:
+                if failed is not None:
+                    raise failed
                 return
             try:
                 result = under_way[0][1].result()

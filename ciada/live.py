@@ -161,7 +161,7 @@ class Live:
             return []
         out = self._take(self._stream.finish())
         self._done = True
-        out += self._pass(0.0) if self.position < len(self._text) else []
+        out += self._pass(0.0, last=True) if self.position < len(self._text) else []
         rest = [Word(t, None, None, said=False) for t in self._text[self.position :]]
         self.words += rest
         return out + rest
@@ -191,8 +191,8 @@ class Live:
         self._mel_at = max(keep, at - len(old))
         return lp, layers, speech.level(mel, self._mel)
 
-    def _pass(self, delay: float) -> list[Word]:
-        """Search the open stretch once more; returns the words that became final."""
+    def _pass(self, delay: float, last: bool = False) -> list[Word]:
+        """Search the open stretch once more; returns the words that became final. last: the audio is over."""
         self._last_pass = self._total
         got = self._hear()
         if got is None:
@@ -227,10 +227,10 @@ class Live:
             j = at + len(sounds) - 1
             if not (got.ended[j] > 0.5 and got.started[at] > 0.5 and got.end[j] <= newest - delay):
                 break
-            if delay and got.sure[j] < SURE and got.end[j] > newest - delay - WAIT:
+            if not last and got.sure[j] < SURE and got.end[j] > newest - delay - WAIT:
                 break
             ripe.append((at, j, sounds))
-            if not delay or quick.backs(sounds, got.start[at], got.end[j]):  # once the audio is over nothing more will be learned
+            if last or quick.backs(sounds, got.start[at], got.end[j]):  # once the audio is over nothing more will be learned
                 backed = len(ripe)
             at = j + 1
         for k, j, sounds in ripe[:backed]:

@@ -43,7 +43,7 @@ Times are in seconds. The audio can also be an array of samples with its rate, `
 ```python
 result = ciada.align("clip.wav", text, "en", check=True)
 
-result.warning                                # set when text and audio do not belong together
+result.warning                                # set when text and audio do not belong together, or most of the text was not found
 [w.text for w in result.words if not w.said]  # words that were never said
 result.uncovered                              # speech the text does not have, in long recordings
 ```

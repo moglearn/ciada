@@ -1,9 +1,14 @@
 // Runs the networks. It has a thread of its own because the Python side calls them the way it does on a
 // computer, waiting for each answer, and a browser only lets a worker wait on another thread.
-import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.mjs";
+const FROM = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+let ort = null;
 
-ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
-ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, navigator.hardwareConcurrency >> 1)) : 1;
+async function runtime() {
+  const got = await import(/* @vite-ignore */ /* webpackIgnore: true */ FROM + "ort.wasm.min.mjs"); // by its address, which a bundler would refuse to resolve
+  got.env.wasm.wasmPaths = FROM;
+  got.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, navigator.hardwareConcurrency >> 1)) : 1;
+  return got;
+}
 
 const ARRAYS = { float32: Float32Array, float16: Uint16Array, int64: BigInt64Array, int32: Int32Array, int8: Int8Array, uint8: Uint8Array, bool: Uint8Array };
 const sessions = [];
@@ -24,6 +29,7 @@ function pack(value) {
 }
 
 async function open(bytes) {
+  ort ||= await runtime();
   const s = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], enableCpuMemArena: false, enableMemPattern: false });
   sessions.push(s);
   return { head: { id: sessions.length - 1, inputs: s.inputNames, outputs: s.outputNames } };

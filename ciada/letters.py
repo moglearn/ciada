@@ -53,6 +53,17 @@ def letters(word: str, apostrophe: bool = False) -> list[str]:
     return [c for c in s if unicodedata.category(c)[0] in "LM" or (apostrophe and c == "'")]
 
 
+_TWO = {"ß": "ss", "æ": "ae", "œ": "oe", "ø": "o", "đ": "d", "ł": "l", "ð": "th", "þ": "th", "ı": "i"}
+
+
+def _plainer(spelled: list[str], known) -> list[str]:
+    """The word in letters the model was taught: é as e, ß as ss. A letter of another script is dropped."""
+    out: list[str] = []
+    for c in spelled:
+        out += [c] if c in known else [x for x in _TWO.get(c) or unicodedata.normalize("NFD", c)[0] if x in known]
+    return out
+
+
 class LetterModel:
     def __init__(self, path: str | None = None):
         self._session = models.session(path or models.path("letters"), THREADS)
@@ -67,11 +78,11 @@ class LetterModel:
         return tuple(sorted(self._language))
 
     def read(self, words: Sequence[str], language: str) -> list[list[str] | None]:
-        """The sounds of each word of a sentence; None for a word without letters."""
+        """The sounds of each word of a sentence; None for a word without letters it knows."""
         code = language if language in self._language else language.split("-")[0].lower()
         if code not in self._language:
             raise ValueError(f"the letter model does not know {language!r}; it knows {', '.join(self.languages)}")
-        spelled = [letters(w, "'" in self._letter) for w in words]
+        spelled = [_plainer(letters(w, "'" in self._letter), self._letter) for w in words]
         real = [k for k, s in enumerate(spelled) if s]
         out: list[list[str] | None] = [None] * len(words)
         if not real:

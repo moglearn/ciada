@@ -241,7 +241,7 @@ def test_ranges_grow_with_spread():
 def test_split():
     assert split("Hola, ¿qué tal?") == ["Hola,", "¿qué", "tal?"]
     assert split("a - b") == ["a", "b"]
-    assert split("你好，世界", "zh") == ["你", "好", "世", "界"]
+    assert split("你好，世界", "zh") == ["你", "好，", "世", "界"]
 
 
 def test_punctuation_against_a_word_does_not_stop_it_being_read():

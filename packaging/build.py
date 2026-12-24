@@ -26,7 +26,8 @@ if __name__ == "__main__":
 
     shutil.copytree(ROOT / "web", OUT / "npm", ignore=shutil.ignore_patterns("*.whl"))
     shutil.copy(wheel, OUT / "npm")
-    shutil.copy(ROOT / "LICENSE", OUT / "npm")
+    for f in ("LICENSE", "NOTICE"):
+        shutil.copy(ROOT / f, OUT / "npm")
 
     figures = json.loads((ROOT / "docs/benchmarks.json").read_text(encoding="utf-8"))["average"]
     codes = json.loads((ROOT / "docs/languages.json").read_text(encoding="utf-8"))

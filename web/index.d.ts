@@ -14,7 +14,7 @@ export interface Alignment {
   /** Stretches of speech the text does not have, in recordings over 30 seconds */
   uncovered: [number, number][];
   duration: number;
-  /** About 4 for clear speech and its own words, under 1 for other words */
+  /** About 6 for clear speech and its own words, under 2.5 for nearly all other words */
   fit: number | null;
   /** Set when the text and the recording do not seem to belong together */
   warning: string | null;

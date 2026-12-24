@@ -30,11 +30,14 @@ _IBERIAN = "ch=tʃ ll=ʎ ñ=ɲ c/eiéí=s qu/eiéí=k qu=k.w gu/eiéí=g gü=g.w
 # code: (vowel letters, tables in the order they apply, later ones override)
 _TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "de": ("aeiouyäöü", (_LATIN, "tsch=tʃ sch=ʃ chs=k.s ch=x ck=k ph=f qu=k.v ^sp=ʃ.p ^st=ʃ.t ie=iː ei=aɪ ai=aɪ eu=ɔʏ äu=ɔʏ au=aʊ ä=ɛ ö=ø ü=y ß=s z=ts tz=ts v=f w=v s/V=z ss=s th=t dt=t ng=ŋ nk=ŋ.k "
-                         "ah=aː eh=eː ih=iː oh=oː uh=uː äh=ɛː öh=øː üh=yː aa=aː ee=eː oo=oː b/$=p d/$=t g/$=k ig/$=ɪ.ç er/$=ɐ e/$=ə en/$=ə.n el/$=ə.l y=y pf=pf c=k")),
-    "nl": ("aeiouyĳ", (_LATIN, "ij=ɛi ĳ=ɛi ei=ɛi ui=œy ou=ʌu au=ʌu oe=u eu=ø ie=i aa=aː ee=eː oo=oː uu=y u=ʏ sch=s.x ch=x g=ɣ sj=ʃ tj=tʃ nj=ɲ ng=ŋ nk=ŋ.k w=ʋ c/eiy=s d/$=t b/$=p e/$=ə en/$=ə.n h=ɦ y=i x=k.s ^en/$=ɛ.n ^een/$=ə.n ^het/$=ə.t ^uh/$=ə ^uhm/$=ə.m ^t/$=ə.t ^n/$=ə.n ^k/$=k ^s/$=s ^m/$=m")),
+                         "ah=aː eh=eː ih=iː oh=oː uh=uː äh=ɛː öh=øː üh=yː aa=aː ee=eː oo=oː b/$=p d/$=t g/$=k ig/$=ɪ.ç er/$=ɐ e/$=ə en/$=ə.n el/$=ə.l y=y pf=pf c=k tion=ts.i.o.n ien/$=i.ə.n ^familie/$=f.a.m.iː.l.i.ə ^linie/$=l.iː.n.i.ə ^serie/$=z.eː.r.i.ə ^studie/$=ʃ.t.uː.d.i.ə")),
+    "nl": ("aeiouyĳ", (_LATIN, "ij=ɛi ĳ=ɛi ei=ɛi ui=œy ou=ʌu au=ʌu oe=u eu=ø ie=i aa=aː ee=eː oo=oː uu=y u=ʏ sch=s.x ch=x g=ɣ sj=ʃ tj=tʃ nj=ɲ ng=ŋ nk=ŋ.k w=ʋ c/eiy=s d/$=t b/$=p e/$=ə en/$=ə.n h=ɦ y=i x=k.s ^en/$=ɛ.n ^een/$=ə.n ^het/$=ə.t ^uh/$=ə ^uhm/$=ə.m ^t/$=ə.t ^n/$=ə.n ^k/$=k ^s/$=s ^m/$=m "
+                         "tie/$=ts.i ties/$=ts.i.s stie/$=s.t.i lijk/$=l.ə.k lijke/$=l.ə.k.ə lijks/$=l.ə.k.s lijkse/$=l.ə.k.s.ə ^lijk/$=l.ɛi.k ^lijken/$=l.ɛi.k.ə.n ^gelijk=ɣ.ə.l.ɛi.k tegelijk=t.ə.ɣ.ə.l.ɛi.k ongelijk=ɔ.n.ɣ.ə.l.ɛi.k vergelijk=v.ə.r.ɣ.ə.l.ɛi.k th=t")),
     "af": ("aeiouyêëôû", (_LATIN, "g=x v=f w=v oe=u ie=i eu=øə ui=œy y=əi tj=c dj=c sj=ʃ ng=ŋ nk=ŋ.k aa=ɑː ee=eə oo=oə ou=œu ê=ɛː ë=ə e/$=ə ch=x c=k d/$=t b/$=p")),
-    "sv": ("aeiouyåäö", (_LATIN, "skj=ɧ stj=ɧ sj=ɧ sch=ɧ ch=ɧ sk/eiyäö=ɧ tj=ɕ kj=ɕ k/eiyäö=ɕ g/eiyäö=j ng=ŋ nk=ŋ.k gn=ŋ.n å=o ä=ɛ ö=ø u=ʉ o=u y=y c/eiy=s ck=k z=s w=v rs=ʂ rt=ʈ rd=ɖ rn=ɳ rl=ɭ dj=j gj=j hj=j lj=j")),
-    "nb": ("aeiouyåæø", (_LATIN, "skj=ʃ sj=ʃ sk/iy=ʃ kj=ç k/iy=ç tj=ç g/iy=j gj=j hj=j hv=v lj=j rs=ʂ rt=ʈ rd=ɖ rn=ɳ rl=ɭ ng=ŋ nk=ŋ.k å=ɔ æ=æ ø=ø u=ʉ o=u y=y c/eiy=s ck=k z=s w=v")),
+    "sv": ("aeiouyåäö", (_LATIN, "skj=ɧ stj=ɧ sj=ɧ sch=ɧ ch=ɧ sk/eiyäö=ɧ tj=ɕ kj=ɕ k/eiyäö=ɕ g/eiyäö=j ng=ŋ nk=ŋ.k gn=ŋ.n å=o ä=ɛ ö=ø u=ʉ o=u y=y c/eiy=s ck=k z=s w=v rs=ʂ rt=ʈ rd=ɖ rn=ɳ rl=ɭ dj=j gj=j hj=j lj=j "
+                         "^och/$=ɔ ^dem/$=d.ɔ.m ^det/$=d.e ^mig/$=m.ɛ.j ^dig/$=d.ɛ.j ^sig/$=s.ɛ.j")),
+    "nb": ("aeiouyåæø", (_LATIN, "skj=ʃ sj=ʃ sk/iy=ʃ kj=ç k/iy=ç tj=ç g/iy=j gj=j hj=j hv=v lj=j rs=ʂ rt=ʈ rd=ɖ rn=ɳ rl=ɭ ng=ŋ nk=ŋ.k å=ɔ æ=æ ø=ø u=ʉ o=u y=y c/eiy=s ck=k z=s w=v "
+                         "^og/$=ɔ ^det/$=d.e ^de/$=d.i ^meg/$=m.æ.i ^deg/$=d.æ.i ^seg/$=s.æ.i")),
     "fi": ("aeiouyäö", (_LATIN, "ä=æ ö=ø y=y a=ɑ ng=ŋ nk=ŋ.k c=k z=ts w=v")),
     "et": ("aeiouõäöü", (_LATIN, "õ=ɤ ä=æ ö=ø ü=y š=ʃ ž=ʒ c=ts w=v y=i")),
     "hu": ("aáeéiíoóöőuúüű", (_LATIN, "dzs=dʒ cs=tʃ dz=dz gy=ɟ ly=j ny=ɲ sz=s zs=ʒ ty=c s=ʃ c=ts a=ɒ á=aː e=ɛ é=eː í=iː ó=oː ö=ø ő=øː ú=uː ü=y ű=yː w=v y=i")),
@@ -47,9 +50,9 @@ _TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "lt": ("aąeęėiįyouųū", (_LATIN, _SLAVIC, "ch=x dž=dʒ dz=dz ą=aː ę=eː ė=eː į=iː ų=uː ū=uː y=iː e=ɛ o=oː h=ɣ")),
     "lv": ("aāeēiīouū", (_LATIN, _SLAVIC, "dž=dʒ dz=dz ģ=ɟ ķ=c ļ=ʎ ņ=ɲ ā=aː ē=eː ī=iː ū=uː o=u.o")),
     "ro": ("aăâeiîou", (_LATIN, "ă=ə â=ɨ î=ɨ ș=ʃ ş=ʃ ț=ts ţ=ts che=k.e chi=k.i ghe=g.e ghi=g.i c/ei=tʃ g/ei=dʒ j=ʒ y=i w=v")),
-    "it": ("aeiouàèéìòù", (_LATIN, "gli/V=ʎ gli=ʎ.i gn=ɲ sci/aou=ʃ sc/ei=ʃ ci/aou=tʃ gi/aou=dʒ c/eièéì=tʃ g/eièéì=dʒ ch=k gh=g qu=k.w gu/V=g.w h= z=ts y=i w=v")),
+    "it": ("aeiouàèéìòù", (_LATIN, "gli/V=ʎ gli=ʎ.i gn=ɲ sci/aou=ʃ sc/ei=ʃ ci/aou=tʃ gi/aou=dʒ c/eièéì=tʃ g/eièéì=dʒ ch=k gh=g qu=k.w gu/V=g.w h= z=ts y=i w=v c'/eièéì=tʃ c’/eièéì=tʃ")),
     "pt": ("aáàâãeéêiíoóôõuú", (_LATIN, "ch=ʃ lh=ʎ nh=ɲ ç=s c/eiéêí=s qu/eiéêí=k qu=k.w gu/eiéêí=g g/eiéêí=ʒ j=ʒ x=ʃ ss=s rr=ʁ ^r=ʁ r=ɾ ão=ɐ̃.w ã=ɐ̃ õ=õ é=ɛ ó=ɔ ém/$=ẽ êm/$=ẽ am/$=ɐ̃.w em/$=ẽ o/$=u os/$=u.s e/$=i es/$=i.s te/$=tʃ.i de/$=dʒ.i ti=tʃ.i di=dʒ.i l/$=w h= z/$=s ou=o y=i w=v")),
-    "ca": ("aàeèéiíïoòóuúü", (_LATIN, _IBERIAN, "l·l=l ny=ɲ ç=s g/eiéèí=ʒ j=ʒ x=ʃ tx=tʃ ig/$=tʃ ss=s y=i z=z è=ɛ ò=ɔ")),
+    "ca": ("aàeèéiíïoòóuúü", (_LATIN, _IBERIAN, "l·l=l ny=ɲ ç=s c/eiéèí=s qu/eiéèí=k gu/eiéèí=g g/eiéèí=ʒ j=ʒ x=ʃ tx=tʃ ig/$=tʃ ss=s y=i z=z è=ɛ ò=ɔ")),
     "gl": ("aáeéiíoóuúü", (_LATIN, _IBERIAN, "x=ʃ nh=ŋ c/eiéí=θ z=θ g/eiéí=x j=ʃ")),
     "ast": ("aáeéiíoóuúü", (_LATIN, _IBERIAN, "x=ʃ c/eiéí=θ z=θ")),
     "tr": ("aeıioöuüâîû", (_LATIN, "c=dʒ ç=tʃ ş=ʃ ğ= ı=ɯ ö=ø ü=y j=ʒ y=j")),
@@ -58,8 +61,8 @@ _TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "id": ("aeiou", (_LATIN, "ngg=ŋ.g ng=ŋ ny=ɲ sy=ʃ kh=x c=tʃ j=dʒ y=j e=ə é=e v=f")),
     "ms": ("aeiou", (_LATIN, "ngg=ŋ.g ng=ŋ ny=ɲ sy=ʃ kh=x gh=ɣ c=tʃ j=dʒ y=j e=ə é=e v=f")),
     "jv": ("aeiouèé", (_LATIN, "ngg=ŋ.g ng=ŋ ny=ɲ dh=ɖ th=ʈ c=tʃ j=dʒ y=j e=ə è=ɛ é=e")),
-    "fil": ("aeiou", (_LATIN, "ng=ŋ ts=tʃ dy=dʒ sy=ʃ ñ=ɲ y=j j=dʒ c/ei=s z=s v=b f=p")),
-    "ceb": ("aeiou", (_LATIN, "ng=ŋ ts=tʃ dy=dʒ sy=ʃ ñ=ɲ y=j j=dʒ c/ei=s z=s v=b f=p e=i o=u")),
+    "fil": ("aeiou", (_LATIN, "^ng/$=n.a.ŋ ^mga/$=m.a.ŋ.a ng=ŋ ts=tʃ dy=dʒ sy=ʃ ñ=ɲ y=j j=dʒ c/ei=s z=s v=b f=p")),
+    "ceb": ("aeiou", (_LATIN, "^mga/$=m.a.ŋ.a ng=ŋ ts=tʃ dy=dʒ sy=ʃ ñ=ɲ y=j j=dʒ c/ei=s z=s v=b f=p e=i o=u")),
     "mi": ("aeiouāēīōū", (_LATIN, "wh=f ng=ŋ r=ɾ ā=aː ē=eː ī=iː ō=oː ū=uː")),
     "sw": ("aeiou", (_LATIN, _BANTU, "dh=ð th=θ gh=ɣ kh=x")),
     "sn": ("aeiou", (_LATIN, _BANTU, "zh=ʒ n'=ŋ bh=b dh=d ph=p th=t kh=k sv=s zv=z ts=ts dz=dz v=v")),

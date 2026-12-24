@@ -27,6 +27,12 @@ This is the Python package running in [Pyodide](https://pyodide.org), with the m
 
 Japanese, Thai and Cantonese do not work here, because the packages that read them do not run in a browser. The same goes for languages without a reader of their own that are not written in Latin, Arabic or Hebrew letters. Use the Python version for those.
 
-With a bundler, keep the files of this package together: it starts two workers and loads the `.whl` file by their address. If yours moves them, serve the folder as static files and pass the address of the `.whl` as `load({ wheel })`.
+Vite prepares packages in a way that loses the workers, so leave this one out in `vite.config.js`:
+
+```js
+export default { optimizeDeps: { exclude: ["@moglearn/ciada"] } };
+```
+
+With any other bundler, keep the files of this package together: it starts two workers and loads the `.whl` file by their address. If yours moves them, serve the folder as static files and pass the address of the `.whl` as `load({ wheel })`.
 
 License: Apache-2.0.

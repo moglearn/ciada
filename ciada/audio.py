@@ -146,12 +146,14 @@ class Stream:
         wav, again = np.asarray(samples), 1.0
         rate = check_rate(SAMPLE_RATE if rate is None else rate)
         if wav.size and wav.dtype.kind in "if" and wav.dtype.itemsize > 2:
-            peak = float(np.nanmax(np.abs(wav.astype(np.float64))))
+            real = np.abs(wav.astype(np.float64)) <= 2.0**31  # neither NaN, infinite nor beyond any full scale: a broken sample must not set the level
+            wav = np.where(real, wav, 0)
+            peak = float(np.abs(wav.astype(np.float64)).max())
             sizes = (2.0**15, 2.0**23, 2.0**31) if wav.dtype.kind == "i" or peak > 4 else (1.0,)
             full = max(self._full, next((f for f in sizes if peak <= f), sizes[-1]))
             again, self._full = self._full / full, full
             self._held = self._held * np.float32(again)
-            wav = np.clip(np.nan_to_num(wav.astype(np.float64) / full), -4.0, 4.0)
+            wav = np.clip(wav.astype(np.float64) / full, -4.0, 4.0)
         wav = _mono_float(wav) if wav.size else np.zeros(0, np.float32)
         tail = np.zeros(0, np.float32)
         if self._rate not in (None, rate):

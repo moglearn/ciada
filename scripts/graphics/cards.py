@@ -98,13 +98,13 @@ def cards() -> str:
 <p>Type the words as they are written. Ciada works out the sounds itself in 102 languages, and reads other languages letter by letter.</p>
 {scripts()}</article>
 <article class="card"><h3>The recording decides</h3>
-<p>Two people read “9400” and said different things. Ciada tries the ways a number can be said, in 30 languages, and keeps the one it hears.</p>
+<p>Two people read “9400” and said different things. Ciada tries the ways a number can be said, in 29 languages, and keeps the one it hears.</p>
 <div class="readings">{reading(0)}{reading(1)}</div></article>
 <article class="card"><h3>It finds words nobody said</h3>
 <p>We added two words to this script. With <code>check=True</code>, both came back marked as not said. An added word that sounds like its neighbor can still slip through.</p>
 {unsaid()}</article>
 <article class="card"><h3>It tells you how sure it is</h3>
-<p>Every edge comes with a margin, wider where Ciada is less sure. On recordings marked by hand in ten languages, three edges in four were inside theirs.</p>
+<p>Every edge comes with a margin, wider where Ciada is less sure. On the recordings of ten languages we test with, three edges in four were inside theirs.</p>
 {margins()}</article>
 <article class="card wide three">
 <div><h3>In a web page</h3><p>The whole package runs in a browser tab, and the recording never leaves it. <a href="demo/">Try it</a>.</p></div>

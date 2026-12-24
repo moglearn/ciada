@@ -12,6 +12,18 @@
 - `sounds=` with something other than one list per word is refused with a message, and so is the name of a text file that does not exist.
 - In a browser, work that is waiting when `close()` is called is refused instead of never ending, and "zh-CN" works like "zh".
 - The package carries its type hints (`py.typed`).
+- ONNX Runtime's usage reports to Microsoft are switched off. Its own builds send them unless told not to.
+- Common words are read better in Catalan, Dutch, Filipino, French, German, Italian, Norwegian and Swedish: "och", "ng", "c'è", "perquè", "mogelijk", "football". English reads "café" as "cafe".
+- More ways of writing numbers are read: "$5M", "2½", "10²", "Dec. 24", "1 234,56", "R$ 5 milhões", ordinals such as "1º", and phone numbers in Chinese and Korean.
+- Chinese and Japanese words keep the punctuation written against them, so subtitles break at the ends of sentences. Short Japanese sentences are cut into words like long ones, and Thai ๆ repeats the word before it.
+- Marks inside a word, as in “영향”을 or 깁슨(Gibson)은, no longer stop it being read.
+- `result.warning` catches a wrong text of a few words far more often. Silence in the recording no longer counts in its favor. It is also set when less than half of the text was found. `result.fit` changes a little with this.
+- A passage nobody read at the start or end of a long recording is found, and a text far longer than the recording is refused instead of filling the memory.
+- `pip install "ciada[ja]"` works without a compiler, on Windows too.
+- The command writes UTF-8 when its output goes to a pipe or a file, refuses to write over the file it reads, and says so before the work when an output cannot be written.
+- One broken sample no longer spoils a live session, and `Live(delay=0)` waits for words to be said.
+- `align_each` hands back the recordings it has taken before it passes on an error of the caller's own list.
+- The npm package works with bundlers.
 
 ## 0.1.0
 

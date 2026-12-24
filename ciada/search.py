@@ -28,6 +28,7 @@ NEG = -1e9
 RANGE = 400.0  # how far apart (as logarithms) the plain numbers of one stretch may lie
 REACH = 4  # an edge collects the weight within +- 4 steps (20 ms); `_place` needs a power of two
 UNSURE = 0.85  # below this mean sureness, sound lengths help place the edges
+HOLD = 0.8  # seconds: a sound that lasts longer has probably swallowed something
 FREE = 0.01  # what a step in a pause scores at least in the second search
 MOVED = 0.1  # seconds a word must give up at one end before it takes its times from the second search
 LONGEST = 300  # steps (1.5 s) a sound may last when its length counts
@@ -402,13 +403,38 @@ def decode_without(score: Callable[[Sequence[str | None], Sequence[int]], Scores
     return path, lost
 
 
+def spoken(s: Scores, path: Path) -> float:
+    """The path's total without what its pauses scored: silence fits any text."""
+    pause = np.concatenate([[0.0], np.cumsum(np.broadcast_to(s.pause, s.change.shape[1]), dtype=float)])
+    at = lambda t: pause[np.clip(np.round(np.asarray(t) / STEP).astype(int), 0, len(pause) - 1)]
+    silent = at(np.append(path.start, len(pause) * STEP)) - at(np.append(0.0, path.end))
+    return path.total - float(silent.sum())
+
+
+def free(s: Scores, spans: Sequence[tuple[float, float]]) -> Scores:
+    """The scores with the pause made free in these spans (seconds), so that no word is held over them."""
+    pause = np.array(np.broadcast_to(s.pause, s.change.shape[1]), dtype=float)
+    for a, b in spans:
+        here = slice(max(int(a / STEP), 0), max(int(b / STEP), 0))
+        pause[here] = np.maximum(pause[here], FREE)
+    return s._replace(pause=pause)
+
+
 def let_go(s: Scores, word: Sequence[int], path: Path) -> tuple[Path, Scores]:
     """Search again where a sound may have swallowed a noise.
 
     Holding a sound costs nothing however long, while a pause full of noise (laughter, a door, someone
     else) scores a little below zero at every step, so the sound beside it wins and spreads over it.
-    The second search makes such a pause free. It can also send a word somewhere else altogether, so
-    only words that shrink within the span they had, by more than MOVED, take their times from it."""
+    Where a sound got more than HOLD, which none needs, the pause is made free there and the new path
+    taken whole: the word may belong elsewhere, as when the recording says more than the text.
+    Then every pause is made free. That can also send a word away that was well placed, so only
+    words that shrink within the span they had, by more than MOVED, take their times from it."""
+    for _ in range(2):
+        held = np.flatnonzero(path.end - path.start > HOLD)
+        if not len(held):
+            break
+        s = free(s, [(path.start[k], path.end[k] + STEP) for k in held])
+        path = decode(s, word) or path
     s = s._replace(pause=np.maximum(s.pause, FREE))
     other = decode(s, word)
     if other is None:

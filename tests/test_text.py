@@ -2,6 +2,7 @@ import numpy as np
 
 import pytest
 
+from ciada.aligner import spell
 from ciada.text import (
     LANGUAGES,
     OTHER_WAYS,
@@ -415,3 +416,67 @@ def test_prefer_is_quick_far_into_a_long_recording():
 
 def test_kana_with_a_small_yu_after_fu():
     assert read_kana("フュージョン") == ["f", "j", "u", "dʒ", "o", "ŋ"]
+
+
+@pytest.mark.parametrize(
+    "language, word, sounds",
+    [("sv", "och", "ɔ"), ("fil", "ng", "naŋ"), ("fil", "mga", "maŋa"), ("it", "c'è", "tʃe"), ("it", "c’era", "tʃera"), ("ca", "perquè", "perkɛ"), ("nl", "mogelijk", "moɣelək"),
+     ("nl", "gelijk", "ɣəlɛik"), ("de", "Nation", "natsion"), ("fr", "football", "futbol"), ("fr", "poing", "pwɛ̃"), ("el", "ό,τι", "oti")],
+)  # fmt: skip
+def test_common_words(language, word, sounds):
+    assert "".join(spell([word], language)[0]) == sounds
+
+
+def test_english_reads_accented_letters_as_plain_ones():
+    assert spell(["café", "résumé", "jalapeño"], "en") == spell(["cafe", "resume", "jalapeno"], "en")
+    assert spell(["日"], "en")[0] != ["i"]
+
+
+def test_marks_inside_a_word_do_not_stop_it_being_read():
+    assert spell(["“영향”을", "서울·부산"], "ko") == spell(["영향을", "서울부산"], "ko")
+    assert spell(["깁슨(Gibson)은"], "ko") == spell(["깁슨은"], "ko")  # the recording may still pick the one with the brackets read
+    assert spell(["A씨"], "ko")[0][-1:] == spell(["씨"], "ko")[0][-1:]
+    assert spell(["l'\"amour\"", "peut\u2011être"], "fr") == spell(["l'amour", "peut-être"], "fr")
+
+
+def test_thai_repeat_sign():
+    once = spell(["ต่าง"], "th")[0]
+    assert spell(["ต่างๆ"], "th") == [once * 2] and spell(["ต่าง", "ๆ"], "th") == [once, once]
+
+
+def test_punctuation_stays_with_its_word_where_no_spaces_are_written():
+    from ciada.aligner import split
+
+    assert split("他说：“你好。”我（也）好！", "zh") == ["他", "说：", "“你", "好。”", "我", "（也）", "好！"]
+    assert split("气温-5度，3-5天，1/2，2024-05-01", "zh") == ["气", "温", "5", "度，", "3-5", "天，", "1/2，", "2024", "05", "01"]
+    assert split("Beyoncé来了", "zh") == ["Beyoncé", "来", "了"]
+
+
+def test_japanese_side_by_side():
+    pytest.importorskip("pyopenjtalk")
+    from ciada.aligner import split
+
+    assert split("猫が好きです。", "ja") == ["猫", "が", "好き", "です。"]
+    words = split("ビタミンC、ビタミンD、カルシウムが含まれる", "ja")
+    assert words[:5] == ["ビタミン", "C、", "ビタミン", "D、", "カルシウム"]
+    assert ["".join(s) for s in spell(words[:5], "ja")] == ["bitamiŋ", "ʃi", "bitamiŋ", "di", "karuʃiumu"]
+
+
+@pytest.mark.parametrize(
+    "language, words, said",
+    [("en", ["$5M"], "five million dollars"), ("en", ["$0.99"], "ninety nine cents"), ("en", ["2½"], "two and half"), ("en", ["10²"], "ten squared"), ("en", ["Dec.", "24"], "december twenty fourth"),
+     ("en", ["Q&A"], "q and a"), ("fr", ["1", "234,56"], "mille deux cent trente quatre virgule cinq six"), ("es", ["1º"], "primero"), ("es", ["3ª"], "tercera"), ("fr", ["Mme"], "madame"),
+     ("pt", ["R$", "5", "milhões"], "cinco milhões de reais")],
+)  # fmt: skip
+def test_numbers_as_they_are_said(language, words, said):
+    if said == "q and a":
+        assert spell(words, language)[0][:2] == ["k", "j"]
+        return
+    flat = lambda rows: [s for w in rows for s in w]
+    assert flat(spell(words, language)) == flat(spell(said.split(), language))
+
+
+def test_korean_phone_number_is_read_digit_by_digit():
+    from ciada.text import numbers
+
+    assert "일이삼사" in numbers.readings(["010-1234-5678"], "ko")[0][0][0]

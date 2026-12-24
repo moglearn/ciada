@@ -22,6 +22,7 @@ _SILENT_FINAL = set("sxtdpzg")
 _SOFT = set("eiéèêëyîïÉÈ")  # c and g are soft before these
 _E_WORDS = {"le", "de", "se", "ce", "je", "me", "te", "ne", "que"}  # short words that keep their e
 _WHOLE = {
+    "football": ["f", "u", "t", "b", "o", "l"], "messieurs": ["m", "e", "s", "j", "ø"], "aiguille": ["ɛ", "ɡ", "ɥ", "i", "j"], "aiguilles": ["ɛ", "ɡ", "ɥ", "i", "j"],
     "et": ["e"], "est": ["ɛ"], "es": ["ɛ"], "les": ["l", "e"], "des": ["d", "e"], "mes": ["m", "e"],
     "tes": ["t", "e"], "ses": ["s", "e"], "ces": ["s", "e"], "un": ["œ̃"], "en": ["ɑ̃"],
     "on": ["ɔ̃"], "y": ["i"], "ou": ["u"], "où": ["u"], "eu": ["y"],
@@ -294,7 +295,11 @@ def read_french(word: str) -> list[str] | None:
             continue
         if not all(_is_v(ch) or _is_c(ch) for ch in part):
             return None
-        sounds = _read(part if part in _E_WORDS else _ending(part), part in _E_WORDS)
+        if len(part) > 5 and part.endswith("ing") and part[-4] != "o" and all(_is_v(ch) or _is_c(ch) for ch in part):  # parking, marketing
+            stem = _read(part[:-3] + "i", False)  # with the i, so that the n of running is not a nasal vowel
+            sounds = stem + ["ŋ"] if stem else None
+        else:
+            sounds = _read(part if part in _E_WORDS else _ending(part), part in _E_WORDS)
         if sounds is None:
             return None
         out += sounds

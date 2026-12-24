@@ -29,7 +29,7 @@ pip install ciada
 
 <picture>
   <source media="(max-width: 610px)" srcset="docs/assets/hour-compact.jpg">
-  <img src="docs/assets/hour.jpg" width="100%" alt="An hour of audio in 24 seconds. 341 English recordings joined into one and aligned in one go on a laptop CPU. The script had 150 words that nobody read. Ciada marked all 150 as never said, and none of the 7,207 that were.">
+  <img src="docs/assets/hour.jpg" width="100%" alt="An hour of audio in 27 seconds. 341 English recordings joined into one and aligned in one go on a laptop CPU. The script had 150 words that nobody read. Ciada marked all 150 as never said, and none of the 7,207 that were.">
 </picture>
 
 <picture>
@@ -53,7 +53,7 @@ The Montreal Forced Aligner (MFA) is the usual tool for this job. We compared th
 
 Both systems got the audio and the plain words. MFA 3.4.5 used its released model and dictionary for each language and its own letter-to-sound model for words the dictionary did not have. Dutch has no such model, so there the missing words got Ciada's sounds. MFA was run with two speaker settings and the better one counts.
 
-Some of the sets were marked by hand from the start. Waxholm, IFA and C-COST began with a different automatic aligner and were corrected by hand. MARC-Fr was marked by sound, and its word edges are probably derived from those. The maker of Databaker does not say how its marks were made, but their positions fit manual placement. Mandarin is one speaker in a studio, and Dutch and Portuguese have two speakers each.
+Some of the sets were marked by hand from the start. Waxholm, IFA, C-COST and the Seoul Corpus began with a different automatic aligner and were corrected by hand. MARC-Fr was marked by sound, and its word edges are probably derived from those. The maker of Databaker does not say how its marks were made, but their positions fit manual placement. Mandarin is one speaker in a studio, and Dutch and Portuguese have two speakers each. Our Dutch spelling rules were corrected on half of the Dutch recordings. On the other half Ciada gets 82.0 and MFA 64.2.
 
 We do not use WildPhonemes as a main test because its reference marks were initialized from MFA and BFA output. On its held-out half, Ciada scores 81.1 and MFA 76.8 over 11 languages, with MFA slightly ahead in Korean, Russian and Thai by less than the uncertainty.
 
@@ -105,7 +105,7 @@ interpersonal     3.83    4.53   ɪ n t ɚ p ɚ s ə n ə l
 communication.    4.53    5.25   k ə m j u n ə k e ɪ ʃ ə n
 ```
 
-Name an output file and Ciada writes that kind: `.srt`, `.vtt`, `.TextGrid` for Praat, `.json`, `.csv`, or `.txt` for an Audacity label track. The text can also be a file.
+Name an output file and Ciada writes that kind: `.srt`, `.vtt`, `.TextGrid` for Praat, `.json`, `.csv`, or `.txt` for an Audacity label track. The text can also be a file. Put `@` before a file name that has no ending.
 
 ```sh
 ciada talk.mp3 script.txt en -o talk.srt -o talk.TextGrid
@@ -128,11 +128,11 @@ for word in result.words:
 result.save("clip.srt")
 ```
 
-Times are in seconds. Each edge has a margin, which says how far off it may be. On recordings marked by hand in ten languages, three edges in four were inside it.
+Times are in seconds. Each edge has a margin, which says how far off it may be. On the ten sets above, three edges in four were inside it.
 
 ## Languages
 
-Ciada reads all 102 languages of the [FLEURS](https://huggingface.co/datasets/google/fleurs) set. Nineteen have been compared with word edges a person placed. The rest were read from their spelling rules and compared only with how well the reading fits real recordings. [docs/LANGUAGES.md](docs/LANGUAGES.md) lists every language and how far it has been checked. [docs/TRAINING-DATA.md](docs/TRAINING-DATA.md) lists the recordings the models learned from.
+Ciada reads all 102 languages of the [FLEURS](https://huggingface.co/datasets/google/fleurs) set. Nineteen have been compared with word edges that people placed or corrected. The rest were read from their spelling rules and compared only with how well the reading fits real recordings. [docs/LANGUAGES.md](docs/LANGUAGES.md) lists every language and how far it has been checked. [docs/TRAINING-DATA.md](docs/TRAINING-DATA.md) lists the recordings the models learned from.
 
 Chinese characters, kanji and Thai word splitting need one more package:
 
@@ -140,7 +140,7 @@ Chinese characters, kanji and Thai word splitting need one more package:
 pip install "ciada[zh]"     # also: yue, ja, th, or all
 ```
 
-Any other language is read letter by letter if you pass its code. Scripts other than Latin need `ciada[any]` for this. On field recordings of 7 languages that have no reader and were not in the training data, 80.2% of word edges fell within 25 ms, against 81.0% with the linguists' own phonetic transcription. It does badly where spelling is far from sound.
+Any other language is read letter by letter if you pass its code. Scripts other than Latin need `ciada[any]` for this. On field recordings of 7 languages that have no reader and were not in the training data, 80.2% of word edges fell within 25 ms, against 81.0% with the linguists' own phonetic transcription. We chose the letter values with these recordings in view, so expect a little less on a new language. It does badly where spelling is far from sound.
 
 You can also pass the sounds of each word as IPA. No reader is used then.
 
@@ -150,13 +150,13 @@ ciada.align("clip.wav", "guten Morgen", sounds=[["ɡ", "uː", "t", "ə", "n"], [
 
 ## Real recordings
 
-**Long recordings.** Anything over 30 seconds is first matched roughly to its text and then aligned in pieces. Passages that were never read come back marked as not said, and speech the text does not have is listed in `result.uncovered`. An hour of audio took 24 seconds on an Apple M3 Pro and 1.4 GB of memory. In that test 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip. Memory and time grow evenly with the length: 9.8 hours in one file took 5 minutes and 7.2 GB.
+**Long recordings.** Anything over 30 seconds is first matched roughly to its text and then aligned in pieces. Passages that were never read come back marked as not said, and speech the text does not have is listed in `result.uncovered`. An hour of audio took 27 seconds on an Apple M3 Pro and 1.4 GB of memory. In that test 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip. Memory and time grow evenly with the length: 9.8 hours in one file took 5 minutes and 7.2 GB.
 
 **Wrong or missing words.** `result.warning` is set when the text and the recording do not seem to belong together. With `check=True`, single words that were never said come back with `said=False` and no times.
 
 **Echo.** Room echo is found and taken out before alignment. On meetings recorded by a table microphone, 89.6% of word edges fell within 25 ms of where Ciada puts them on the speaker's own headset recording, against 89.2% without this step. Echoey recordings take about a third longer.
 
-**Numbers.** "$3.50", "1996" and "km/h" can stay as written. Ciada tries the usual ways of saying them, in 30 languages, and the recording decides.
+**Numbers.** "$3.50", "1996" and "km/h" can stay as written. Ciada tries the usual ways of saying them, in 29 languages, and the recording decides. Japanese numbers are read one way.
 
 **Many files.** `ciada.align_each(pairs, "es")` runs several at once in separate processes and hands back each result in order as soon as it is ready. A broken file comes back as an error, and a process that dies is started again. `ciada.align_many` returns them all as a list.
 

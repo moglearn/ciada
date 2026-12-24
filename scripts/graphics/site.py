@@ -150,7 +150,7 @@ def home() -> None:
 
 <section>
 <div class="intro"><h2>Closer to the reference than MFA in all 10 languages</h2>
-<p>These are the ten languages with an MFA model and an open or research recording set whose word edges were not made with MFA. Both systems got the audio and plain words. Ciada put {AVG["ciada"]}% of word edges within 25 milliseconds of the reference, and MFA {AVG["mfa"]}%. <a href="benchmarks/">See how it was measured</a>.</p></div>
+<p>For these ten languages there is an MFA model, and we could get recordings whose word edges were not made with MFA. Both systems got the audio and plain words. Ciada put {AVG["ciada"]}% of word edges within 25 milliseconds of the reference, and MFA {AVG["mfa"]}%. <a href="benchmarks/">See how it was measured</a>.</p></div>
 {dots()}
 </section>
 
@@ -169,7 +169,7 @@ def home() -> None:
 <div class="intro"><h2>What it does not do</h2></div>
 <div class="rows">
 <div><h3>It does not transcribe</h3><p>Ciada needs the words that were said. If you do not have them, run a speech recognizer first and align what it wrote.</p></div>
-<div><h3>Most languages are untested on hand-placed marks</h3><p>Nineteen of the 102 have been compared with marks a person placed. For the others we know that the reading fits the audio, not how close the times are.</p></div>
+<div><h3>Most languages are untested on marks from people</h3><p>Nineteen of the 102 have been compared with word edges that people placed or corrected. For the others we know that the reading fits the audio, not how close the times are.</p></div>
 <div><h3>Some scripts need one more package</h3><p>Chinese characters, kanji and Thai word splitting come from optional packages, for example <code>pip install "ciada[zh]"</code>.</p></div>
 </div>
 </section>
@@ -245,7 +245,7 @@ def benchmarks() -> None:
 <div class="rows">
 <div><h3>The score</h3><p>The share of word starts and ends that land within 25 milliseconds of the reference. The average gives each language the same weight.</p></div>
 <div><h3>What each system got</h3><p>The audio and the plain words. Ciada read the words with its own rules. MFA {B["mfa_version"]} used its released model and dictionary for the language, and its own letter-to-sound model for words the dictionary did not have. Dutch has no such model, so there the missing words got Ciada's sounds. MFA was run with two speaker settings and the better one counts.</p></div>
-<div><h3>The reference</h3><p>We chose sets that do not name MFA as the source of their marks. Some were marked by hand from the start. Others began with a different automatic aligner and were corrected by hand (Waxholm, IFA, C-COST). MARC-Fr was marked by sound, and its word edges are probably derived from those. The maker of Databaker does not say how its marks were made. Their positions fit manual placement.</p></div>
+<div><h3>The reference</h3><p>We chose sets that do not name MFA as the source of their marks. Some were marked by hand from the start. Others began with a different automatic aligner and were corrected by hand (Waxholm, IFA, C-COST, Seoul). MARC-Fr was marked by sound, and its word edges are probably derived from those. The maker of Databaker does not say how its marks were made. Their positions fit manual placement. The Dutch spelling rules were corrected on half of the Dutch recordings. On the other half Ciada gets 82.0 and MFA 64.2.</p></div>
 <div><h3>What was left out</h3><p>Edges marked within 5 ms of the start or end of a file, for both systems, because many of those are the file's limit rather than a judgment. Clips with a word MFA could not pronounce are left out for both.</p></div>
 <div><h3>Weak spots in the sets</h3><p>Mandarin is one speaker in a studio, and Dutch and Portuguese have two speakers each. The marks of two of the four Italian speakers look unreliable, which lowers both systems.</p></div>
 <div><h3>A set we do not lead with</h3><p>WildPhonemes has marks that started from MFA and another aligner, so it is not a neutral test of MFA. On its held-out half Ciada scores {B["wildphonemes"]["ciada"]} and MFA {B["wildphonemes"]["mfa"]} over 11 languages. MFA is slightly ahead there in Korean, Russian and Thai, by less than the uncertainty.</p></div>
@@ -276,12 +276,12 @@ def languages() -> None:
 <section><h1>Languages</h1>
 <p class="lead">The listening part of Ciada is one model for every language. What differs is how the text is turned into sounds.</p>
 <div class="rows">
-<div><h3>Checked on hand-placed edges</h3><p>{1 + len(HAND) + len(MARKED)} languages have been compared with word edges a person placed. The others were read from their spelling rules and compared only with how well the reading fits real recordings.</p></div>
-<div><h3>A language that is not here</h3><p>Pass its two- or three-letter code. Each letter is then read the way it is read most often across languages. On field recordings of 7 languages that have no reader and were not in the training data, this put 80.2% of word edges within 25 ms, against 81.0% with the linguists' own phonetic transcription. It does badly where spelling is far from sound. Scripts other than Latin need <code>pip install "ciada[any]"</code>.</p></div>
+<div><h3>Checked on edges from people</h3><p>{1 + len(HAND) + len(MARKED)} languages have been compared with word edges that people placed or corrected. The others were read from their spelling rules and compared only with how well the reading fits real recordings.</p></div>
+<div><h3>A language that is not here</h3><p>Pass its two- or three-letter code. Each letter is then read the way it is read most often across languages. On field recordings of 7 languages that have no reader and were not in the training data, this put 80.2% of word edges within 25 ms, against 81.0% with the linguists' own phonetic transcription. The letter values were chosen with these recordings in view. It does badly where spelling is far from sound. Scripts other than Latin need <code>pip install "ciada[any]"</code>.</p></div>
 <div><h3>Your own sounds</h3><p>If you have the pronunciation of each word in IPA, pass it as <code>sounds=</code> and no reader is used.</p></div>
 </div></section>
-<section style="margin-bottom:96px"><div class="scroll"><table><thead><tr><th>Language</th><th>Own name</th><th>Code</th><th>How it is read</th><th>Checked on hand-placed edges</th></tr></thead><tbody>{rows}</tbody></table></div></section>"""
-    page("languages/", "Languages Ciada can align", "All 102 languages Ciada reads, how each one is read, and which were checked on hand-placed word edges.", body)
+<section style="margin-bottom:96px"><div class="scroll"><table><thead><tr><th>Language</th><th>Own name</th><th>Code</th><th>How it is read</th><th>Checked on edges from people</th></tr></thead><tbody>{rows}</tbody></table></div></section>"""
+    page("languages/", "Languages Ciada can align", "All 102 languages Ciada reads, how each one is read, and which were checked on word edges from people.", body)
 
 
 def docs() -> None:  # the same text as docs/GUIDE.md: change both
@@ -353,7 +353,9 @@ def engine(wheel: str) -> None:
         shutil.copy(ROOT / "web" / f, out / f)
     for old in out.glob("*.whl"):
         old.unlink()
-    shutil.copy(wheel, out / f"ciada-{ciada.__version__}-py3-none-any.whl")
+    name = f"ciada-{ciada.__version__}-py3-none-any.whl"
+    assert wheel.endswith("/" + name) or wheel == name, f"{wheel} is not {name}"
+    shutil.copy(wheel, out / name)
 
 
 if __name__ == "__main__":

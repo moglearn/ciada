@@ -20,9 +20,11 @@ from .echo import reduce_echo
 from .sounds import symbol, unit_table, units
 from .text import LANGUAGES as RULE_LANGUAGES
 from .text import OTHER_WAYS, arabic_words, fill_unreadable, insert_vowels, numbers, prefer, settle, share_silent, simple, sounds_for
+from .text.marks import half_width, with_marks
 
 MOST_SOUNDS = 50  # sounds a second: twice the fastest speech
 TOO_SHORT = "the recording is too short for this text"
+INSIDE = 0.5  # seconds: this far inside speech that the text does not have, no word of the text is said
 AROUND = 50  # rows (1 s) of audio on either side of a piece that the networks also hear
 LONG = 30.0  # seconds; a longer recording is lined up roughly first and searched in pieces
 VOWELS_BY_EAR = ("ar", "ur", "fa", "ps", "sd", "he")  # scripts that leave short vowels out
@@ -41,8 +43,8 @@ class Word:
     """One word of the text.
 
     start, end: seconds, or None when the word was not found in the audio (`said` is False).
-    start_margin, end_margin: how far off the edge may be, in seconds. On recordings with
-    hand-placed edges in ten languages, about three real edges in four lay within this distance.
+    start_margin, end_margin: how far off the edge may be, in seconds. On recordings
+    of ten languages, about three edges in four that people had placed or corrected lay within it.
     """
 
     text: str
@@ -62,7 +64,7 @@ class Alignment:
     """words: every word of the text, in order. uncovered: (start, end) of speech the text does not
     have, reported for recordings longer than 30 s. duration: seconds of audio.
     fit: how well the text and the recording belong together: about 6 for clear speech and its own
-        words, under 3 for nearly all other words (see `check.fit`).
+        words, under 2.5 for nearly all other words (see `check.fit`). A wrong text of a few words can get more.
     warning: set when the text and the recording do not seem to belong together; the times are then
         a guess, whatever their margins say."""
 
@@ -116,7 +118,7 @@ class Alignment:
             rows, at = [], 0.0
             for i, (a, b, label) in enumerate(marks):  # Praat wants the whole time line covered, so pauses become empty intervals
                 a = max(min(a, self.duration - 0.001 * (len(marks) - i)), at)
-                b = max(b, a + 0.001)  # an interval cannot be empty; a sound squeezed to nothing still shows
+                b = min(max(b, a + 0.001), self.duration - 0.001 * (len(marks) - i - 1))  # an interval cannot be empty; a sound squeezed to nothing still shows
                 if a > at + 0.005:
                     rows.append((at, a, ""))
                 else:  # no pause worth an interval of its own
@@ -149,7 +151,7 @@ _UNSEEN = re.compile("[\u00ad\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufe00-
 
 def plain(word: str) -> str:
     """The word in ordinary letters, without marks that are not seen."""
-    return _DRESSED.sub(lambda m: unicodedata.normalize("NFKC", m[0]), _UNSEEN.sub("", word))
+    return _DRESSED.sub(lambda m: unicodedata.normalize("NFKC", m[0]), _UNSEEN.sub("", word.replace("\u2011", "-")))
 
 
 def split(text: str, language: str | None = None) -> list[str]:
@@ -162,16 +164,23 @@ def split(text: str, language: str | None = None) -> list[str]:
     text = _BREAKS.sub(" ", text)
     lettered = lambda t: any(unicodedata.category(c)[0] in "LN" or c in "۽۾" for c in t)  # the two Sindhi signs are words
     code = known(language) if language else ""
-    if code == "ja" and max(map(len, re.findall(r"[\u3040-\u30ff\u4e00-\u9fff]+", text)), default=0) > 8:  # not cut into words by whoever wrote it
+    runs = re.findall(r"[\u3040-\u30ff\u3400-\u9fff]+", text) if code == "ja" else []
+    # not cut into words by whoever wrote it: no space at all in what is more than one word in kana, or a long run
+    if len(text.split()) == 1 and any(c > "\u3400" for r in runs for c in r) or max(map(len, runs), default=0) > 8:
         from .text.reader import japanese_words
 
         return japanese_words(text)
+    if code == "ja":
+        text = re.sub(r"(?<=[、。！？])(?=\S)", " ", text)
     tokens = text.split()
     digit = lambda i: 0 <= i < len(tokens) and any(c.isdigit() for c in tokens[i])
-    said = lambda i, t: code in numbers.LANGUAGES and (t == "&" or t.strip("(),.;:") in tuple("%°$€£¥₹₩₽") and (digit(i - 1) or digit(i + 1)))
+    said = lambda i, t: code in numbers.LANGUAGES and (t == "&" or (t.strip("(),.;:\"”“»«") in tuple("%°$€£¥₹₩₽₺№") and (digit(i - 1) or digit(i + 1)) or t == "+" and digit(i - 1) and digit(i + 1)))
     tokens = [t for i, t in enumerate(tokens) if lettered(t) or said(i, t)]
     if code in ("zh", "yue"):
-        tokens = [c for t in tokens for c in re.findall(r"[$€£¥￥]?\d+(?:[.,:]\d+)*(?:\s?[%％°℃℉]C?|[A-Za-z]+(?:/[A-Za-z]+)?²?)?|[A-Za-z][A-Za-z0-9]*|\w", unicodedata.normalize("NFKC", t)) if lettered(c)]
+        phone, pair = r"(?<!\d)0\d{1,3}-\d{3,4}(?:-\d{4})?(?!\d)", r"(?<![/~\d-])\d+(?:[.,]\d+)?[/~-]\d+(?:[.,]\d+)?(?![/~-]?\d)"  # 3-5天, 1/2; a date stays three numbers
+        number = rf"{phone}|(?:{pair}|[$€£¥￥]?(?:(?<![\w.])[-−])?\d+(?:[.,:]\d+)*)" + r"(?:\s?[%％°℃℉]C?|[A-Za-z]+(?:/[A-Za-z]+)?²?)?"
+        whole = [half_width(t) for t in tokens]
+        tokens = [w for t in whole for w in with_marks([c for c in re.findall(number + r"|[A-Za-zÀ-ÖØ-öø-ɏ][A-Za-zÀ-ÖØ-öø-ɏ0-9]*|\w", t) if lettered(c)], t)]
     if code == "th":
         try:
             from pythainlp.tokenize import word_tokenize
@@ -194,7 +203,7 @@ def words_of(text, language: str | None) -> list[str]:
     for k, w in enumerate(words):
         if w is None or not str(w).strip():
             raise ValueError(f"word {k} of the text is empty")
-    return [str(w) for w in words]
+    return [" ".join(str(w).split()) for w in words]  # a line read from a file still has its line break
 
 
 def given(sounds, words: list[str]) -> tuple[list[str], list[list[str]]]:
@@ -284,6 +293,11 @@ def _initials(word: str) -> list[str] | None:
     return _in_sounds(ways[0][0][0], {}) if ways and len(ways[0]) == 1 else None
 
 
+def _letter_name(letter: str) -> list[str] | None:
+    names = numbers._spelled(letter, "en")
+    return _in_sounds(names[0], {}) if names else None
+
+
 def _latin(word: str) -> bool:
     return len(word) >= 3 and word.isascii() and word.isalpha() and any(c in "aeiouy" for c in word.lower())
 
@@ -299,20 +313,27 @@ def _foreign_name(word: str, own) -> list[str] | None:
     the language's own script) is read piece by piece, `own` reading the pieces in its script.
     Short all-consonant runs are left alone: they are usually spelled out letter by letter, which the audio fills in better."""
     w = str(word).lower()
-    unaccented = "".join({"ł": "l", "ø": "o", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe"}.get(c, unicodedata.normalize("NFD", c)[0]) for c in w)
+    lettered = lambda c: unicodedata.name(c, "").startswith(("LATIN", "GREEK", "CYRILLIC"))  # in other scripts the marks are no accents: バ is not ハ
+    unaccented = "".join({"ł": "l", "ø": "o", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe"}.get(c, unicodedata.normalize("NFD", c)[0] if lettered(c) else c) for c in w)
     if unaccented != w and own(unaccented):
         return own(unaccented)  # a foreign accent on letters the reader knows
     if _initials(word):
         return _initials(word)
-    if _latin(w):
-        return _foreign_ways(w)[0]
+    if _latin(unaccented):
+        return _foreign_ways(unaccented)[0]
     runs = re.findall(r"[a-zA-Z]+|[^a-zA-Z]+", str(word))
     if len(runs) < 2:
         return None
     out: list[str] = []
     for t in runs:
-        out += (_initials(t) or (_foreign_ways(t)[0] if _latin(t) else None) if t.isascii() else own(t.lower())) or []
-    return out or None
+        if t.isascii():
+            piece = _initials(t) or (_foreign_ways(t)[0] if _latin(t) else None) or (_letter_name(t) if t.isupper() and len(t) == 1 else None)
+        else:
+            piece = own(t.lower())
+        if not piece:
+            return None  # half a word would be worse than none: the recording fills it in
+        out += piece
+    return out
 
 
 _SAID = re.compile(r"/[^/]+/|[^\s/]+")  # a way of saying something: words, and sounds between slashes
@@ -374,6 +395,12 @@ def _open(words: Sequence[str], language: str) -> tuple[list, dict]:
     sounds = _spell(words, language)
     for k, parts in ways.items():
         sounds[k] = [s for p in parts for s in p[0]]
+    if language in RULE_LANGUAGES:
+        for k, w in enumerate(words):
+            gloss = _GLOSS.search(w) if k not in ways else None
+            if gloss and sounds[k] and (short := _spell([gloss[1] + gloss[3]], language)[0]):
+                ways[k] = [[short, sounds[k]]]
+                sounds[k] = short
     if any(_latin(bare(w)) for w in words) and not _reads_latin(language):
         for k, w in enumerate(words):
             if k not in ways and _latin(bare(w)) and sounds[k] == (both := _foreign_ways(bare(w)))[0]:
@@ -381,12 +408,16 @@ def _open(words: Sequence[str], language: str) -> tuple[list, dict]:
     return share_silent(sounds, ways), ways
 
 
+_INNER = re.compile(r"(?<=[\w'’])[\"“”„«»()\[\]<>《》〈〉「」『』·,]+(?=\w)|(?<=[^\W\d_a-zA-Z])[‘’]+(?=[가-힣])")  # marks inside a word: “영향”을, 서울·부산
+_GLOSS = re.compile(r"(\w+)[(（]([^()（）]+)[)）](\w*)")  # 깁슨(Gibson)은: the part in brackets may be left unsaid
 _PARTS = re.compile(r"(?:[/\\+&]|(?<=\w)[-\u2010-\u2015_.\u2026](?=\w))+")
 
 
 def _spell(words: Sequence[str], language: str) -> list:
     """`_spell_whole`, with a compound written with a slash or a dash ("and/or", "x-ray") read part by part."""
     words = [bare(w) for w in words]
+    if language in RULE_LANGUAGES:
+        words = [_INNER.sub("", w) for w in words]
     at = re.compile(r"[/\\]") if language in ("fr", "ru") else _PARTS  # these two readers know their dashes
     parts = [[p for p in at.split(w) if any(c.isalnum() for c in p)] or [w] for w in words]
     if all(len(p) == 1 for p in parts):
@@ -409,7 +440,7 @@ def _spell_whole(words: Sequence[str], language: str) -> list:
     if language in simple.LANGUAGES:
         return [simple.read(w, language) or _foreign_name(w, lambda t: simple.read(t, language)) for w in words]
     if language in letters.languages():
-        return letters.default().read(words, language)
+        return [s or simple.read_any(w) for w, s in zip(words, letters.default().read(words, language))]
     return [simple.read_any(w) for w in words]
 
 
@@ -553,10 +584,11 @@ def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check:
     path = path or search.decode(scores, word)
     if path is None:
         raise ValueError(TOO_SHORT)
+    total = search.spoken(scores, path)
     path, scores = search.let_go(scores, word, path)
     if path.sure.mean() < search.UNSURE:
         path = search.with_lengths(scores, word, sounds, path)
-    return _Found(word_sounds, said, path.start, path.end, path.start_spread, path.end_spread, path.total)
+    return _Found(word_sounds, said, path.start, path.end, path.start_spread, path.end_spread, total)
 
 
 def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp) -> _Found:
@@ -589,6 +621,8 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp) -> _Fou
                 word_sounds[w] = full
         ev = line_up()
     long.refine(ev, word_sounds, fit, at_once=_at_once())
+    if sum(len(w) for w, here in zip(word_sounds, ev.said) if here) > len(lp) * speech.FRAME * MOST_SOUNDS:
+        raise ValueError(TOO_SHORT)
     heard_last.cache_clear()
 
     def place(piece) -> search.Path:
@@ -598,26 +632,27 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp) -> _Fou
         before, after = word_sounds[ws[0] - 1] if front else [], word_sounds[ws[-1] + 1] if behind else []
         sounds, word = search.flat([before] * front + [word_sounds[w] for w in ws] + [after] * behind)
         own, count = slice(len(before), len(sounds) - len(after)), len(sounds) - len(before) - len(after)
-        scores = net.pairs(hear(r0, r1), sounds, word)
+        scores = search.free(net.pairs(hear(r0, r1), sounds, word), [(a - r0 * speech.FRAME + INSIDE, b - r0 * speech.FRAME - INSIDE) for a, b in uncovered])
         path = search.decode(scores, word)
         if path is None:  # no room for the words: spread them evenly and give no margins
             edges, unknown = np.linspace(f0, f1, count + 1) * speech.FRAME, np.full(count, np.nan)
             return search.Path(edges[:-1], edges[1:], unknown, unknown, unknown, 0.0)
+        total = search.spoken(scores, path)
         path, _ = search.let_go(scores, word, path)
         at = r0 * speech.FRAME
-        return search.Path(path.start[own] + at, path.end[own] + at, path.sure[own], path.start_spread[own], path.end_spread[own], path.total * count / len(sounds))
+        return search.Path(path.start[own] + at, path.end[own] + at, path.sure[own], path.start_spread[own], path.end_spread[own], total * count / len(sounds))
 
+    uncovered = ev.uncovered()
     # the pieces do not depend on each other, so a few are searched at a time
     cut = long.pieces(ev)
     with ThreadPoolExecutor(min(_at_once(), max(len(cut), 1))) as pool:
         placed = list(pool.map(place, cut))
     start, end, start_spread, end_spread = (np.concatenate([getattr(p, name) for p in placed] or [np.zeros(0)]) for name in ("start", "end", "start_spread", "end_spread"))
-    uncovered = [(round(a, 2), round(b, 2)) for a, b in ev.uncovered()]
-    return _Found(word_sounds, ev.said, start, end, start_spread, end_spread, sum(p.total for p in placed), uncovered)
+    return _Found(word_sounds, ev.said, start, end, start_spread, end_spread, sum(p.total for p in placed), [(round(a, 2), round(b, 2)) for a, b in uncovered])
 
 
 AT_EDGE = 0.03  # seconds: a word placed this close to the start or the end of the recording begins or ends there
-POOR_FIT = 2.7  # under this the text is probably not what was said
+POOR_FIT = 2.5  # under this the text is probably not what was said
 
 
 def _finished(words: list[Word], uncovered: Sequence[tuple[float, float]], duration: float, shift: float, total: float, lp: np.ndarray) -> Alignment:
@@ -643,7 +678,8 @@ def _finished(words: list[Word], uncovered: Sequence[tuple[float, float]], durat
         return Alignment(words, list(uncovered), duration, None, "none of the text was found in the recording")
     fit = round(checks.fit(total, n, lp), 2)
     poor = "the text does not seem to match the recording: check the text, the language and that there is speech"
-    return Alignment(words, list(uncovered), duration, fit, poor if fit < POOR_FIT else None)
+    some = "less than half of the text was found in the recording" if 2 * len(said) < len(words) else None
+    return Alignment(words, list(uncovered), duration, fit, poor if fit < POOR_FIT else some)
 
 
 KEPT = 1.0  # seconds of silence kept before the first and after the last sound heard

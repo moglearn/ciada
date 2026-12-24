@@ -26,9 +26,23 @@ def text_of(given: str) -> str:
     """The text itself, or what is in the file it names."""
     if given.startswith("@"):
         return read_text(given[1:])
-    if given.lower().endswith(".txt") and (os.path.isfile(given) or len(given.split()) == 1):
+    folder, name = os.path.split(given)
+    if name.lower().endswith(".txt") and (folder or len(given.split()) == 1):  # also when there is no such file: better an error than its name read as speech
+        return read_text(given)
+    if os.path.isfile(given) and (folder or os.path.splitext(name)[1]):
         return read_text(given)
     return given
+
+
+def writable(path: str, inputs: list[str]) -> None:
+    """Raises before the work, not after it, when a file could not be written or would replace one that is read."""
+    folder = os.path.dirname(path) or "."
+    if not os.path.isdir(folder):
+        raise ValueError(f"cannot write {path}: there is no folder {folder}")
+    if not os.access(path if os.path.exists(path) else folder, os.W_OK):
+        raise ValueError(f"cannot write {path}: permission denied")
+    if os.path.exists(path) and any(os.path.exists(i) and os.path.samefile(path, i) for i in inputs):
+        raise ValueError(f"{path} is the file being read: give the output another name")
 
 
 def shown(result) -> str:
@@ -54,9 +68,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--textgrid", metavar="FILE", help="write a Praat TextGrid here")
     p.add_argument("--version", action="version", version=f"ciada {__version__}")
     args = p.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure") and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")  # Windows would write a pipe in its own code page, which has no ə
     try:
         for o in args.output:
-            writer(o)  # a name it cannot write is told before the work, not after it
+            writer(o)  # the same for a kind of file it cannot write
+        for o in [*args.output, *filter(None, [args.textgrid])]:
+            writable(o, [args.audio, args.text.removeprefix("@")])
         result = align(args.audio, text_of(args.text), args.language, check=args.check)
         for o in args.output:
             result.save(o)

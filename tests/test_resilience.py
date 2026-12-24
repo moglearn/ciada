@@ -178,11 +178,25 @@ def test_a_short_word_does_not_spread_over_a_laugh():
 
 
 def test_a_word_is_not_sent_somewhere_else_by_the_second_search(monkeypatch):
-    here = search.Path(*(np.zeros(3) for _ in search.Path._fields))._replace(start=np.array([0.0, 1.0, 2.0]), end=np.array([1.0, 2.0, 2.5]), total=0.0)
+    here = search.Path(*(np.zeros(3) for _ in search.Path._fields))._replace(start=np.array([0.0, 0.7, 1.4]), end=np.array([0.7, 1.4, 1.9]), total=0.0)
     there = here._replace(start=np.array([0.0, 3.0, 3.5]), end=np.array([0.4, 3.5, 4.0]))
     monkeypatch.setattr(search, "decode", lambda s, word: there)
     p, _ = search.let_go(Scores(None, None, None, np.zeros(5)), [0, 1, 2], here)
-    assert list(p.end) == [0.4, 2.0, 2.5] and list(p.start) == [0.0, 1.0, 2.0]
+    assert list(p.end) == [0.4, 1.4, 1.9] and list(p.start) == [0.0, 0.7, 1.4]
+
+
+def test_a_word_held_over_speech_the_text_lacks_may_leave_it(monkeypatch):
+    held = search.Path(*(np.zeros(2) for _ in search.Path._fields))._replace(start=np.array([0.0, 0.5]), end=np.array([0.5, 7.0]), total=0.0)
+    right = held._replace(start=np.array([7.0, 7.4]), end=np.array([7.4, 7.8]))
+    monkeypatch.setattr(search, "decode", lambda s, word: right)
+    p, s = search.let_go(Scores(np.zeros((2, 2000)), None, None, np.full(2000, -0.3)), [0, 1], held)
+    assert list(p.start) == [7.0, 7.4] and list(p.end) == [7.4, 7.8]
+
+
+def test_silence_does_not_make_a_text_fit():
+    s = Scores(np.zeros((1, 400)), None, None, np.full(400, 0.2))
+    path = search.Path(*(np.zeros(1) for _ in search.Path._fields))._replace(start=np.array([0.5]), end=np.array([1.0]), total=70.0)
+    assert search.spoken(s, path) == pytest.approx(70.0 - 0.2 * 300)
 
 
 def test_two_words_with_nothing_between_them_stay_together():
@@ -411,3 +425,79 @@ def test_silence_gets_the_same_floor_however_the_audio_is_cut_up(monkeypatch):
     assert np.array_equal(whole[:8000], x[:8000])
     monkeypatch.setattr(audio, "_BLOCK", 1600)
     assert np.array_equal(whole, audio.with_floor(x))
+
+
+@pytest.mark.parametrize("n", [1, 3, 14])
+def test_an_unread_passage_at_either_end_of_a_long_text_is_left_out(n):
+    rng = np.random.default_rng(n)
+    words = [list(rng.integers(4, 40, 4)) for _ in range(60)]
+    for text, said in ((words + [[50, 51, 52, 53]] * n, [True] * 60 + [False] * n), ([[50, 51, 52, 53]] * n + words, [False] * n + [True] * 60)):
+        ev = long.Evidence(_rows([u for w in words for u in w]), text)
+        ev.said[:] = said
+        ev.blocks = [(60, 60 + n)] if said[0] else [(0, n)]
+        cost = lambda f0, f1, part: 10.0 * sum(w[0] < 50 for w in part) - 40.0 * sum(w[0] >= 50 for w in part)
+        long.refine(ev, text, cost)
+        assert list(ev.said) == said
+
+
+def test_a_broken_sample_does_not_set_the_level_of_live_audio():
+    for broken in (np.inf, -np.inf, 1e30, np.nan):
+        x = _voice(0.5)
+        x[100] = broken
+        stream = Stream()
+        out, again = stream.feed(x, 16000)
+        assert again == 1.0 and np.isfinite(out).all() and np.allclose(np.delete(out, 100), np.delete(x, 100))
+
+
+def test_align_each_gives_back_what_it_took_before_the_source_failed():
+    def source():
+        yield "not an item"
+        yield "nor this"
+        raise KeyError("disk gone")
+
+    got = []
+    with pytest.raises(KeyError, match="disk gone"):
+        for r in ciada.align_each(source(), "en", workers=2):
+            got.append(r)
+    assert len(got) == 2 and all(isinstance(r, ValueError) for r in got)
+
+
+def test_a_damaged_model_file_says_so(tmp_path):
+    from ciada import models
+
+    (tmp_path / "speech.onnx").write_bytes(b"not a model")
+    with pytest.raises(models.ModelError, match="damaged"):
+        models.session(str(tmp_path / "speech.onnx"))
+
+
+def test_the_runtime_is_told_not_to_report_usage():
+    code = "import os, ciada.models as m\ntry: m.session('none')\nexcept m.ModelError: print(os.environ['ORT_DISABLE_TELEMETRY'])"
+    env = {k: v for k, v in os.environ.items() if k != "ORT_DISABLE_TELEMETRY"}
+    assert subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True).stdout.strip() == "1"
+
+
+def test_an_output_that_cannot_be_written_is_refused_before_the_work(tmp_path, capsys):
+    from ciada.__main__ import main
+
+    sf = pytest.importorskip("soundfile")
+    audio, script = tmp_path / "a.wav", tmp_path / "words.txt"
+    sf.write(audio, _voice(1.0), 16000)
+    script.write_text("hello", encoding="utf-8")
+    assert main([str(audio), str(script), "en", "-o", str(script)]) == 1
+    assert script.read_text(encoding="utf-8") == "hello" and "being read" in capsys.readouterr().err
+    assert main([str(audio), "hello", "en", "-o", str(tmp_path / "none" / "a.srt")]) == 1
+    assert "no folder" in capsys.readouterr().err
+
+
+def test_a_script_of_any_name_is_read(tmp_path):
+    from ciada.__main__ import text_of
+
+    for name in ("my words.txt", "words.md"):
+        (tmp_path / name).write_text("hello there", encoding="utf-8")
+        assert text_of(str(tmp_path / name)) == "hello there"
+
+
+def test_words_read_from_the_lines_of_a_file():
+    from ciada.aligner import words_of
+
+    assert words_of(["one\n", " two  parts\r\n"], "en") == ["one", "two parts"]

@@ -19,6 +19,7 @@ from .greek import read_greek
 from .japanese import read_kana
 from .korean import read_hangul
 from .mandarin import read_pinyin
+from .marks import half_width, with_marks
 from .russian import read_russian
 from .spanish import read_spanish
 from .tamil import read_tamil
@@ -99,16 +100,17 @@ def japanese_morphemes(text: str) -> list[tuple[str, str]]:
     """A Japanese sentence as (written form, reading in katakana) per word, punctuation dropped.
 
     Kanji have several readings and the right one depends on the sentence, so this needs a
-    dictionary: Open JTalk, through the optional package pyopenjtalk.
+    dictionary: Open JTalk, through the optional package pyopenjtalk-plus.
     """
     try:
         import pyopenjtalk
     except ImportError as e:  # pragma: no cover
-        raise ImportError('Japanese written with kanji needs pyopenjtalk: pip install "ciada[ja]"') from e
+        raise ImportError('Japanese written with kanji needs pyopenjtalk-plus: pip install "ciada[ja]"') from e
     out = []
     for m in pyopenjtalk.run_frontend(text):
         reading = m["pron"].replace("’", "")
-        if m["pos"] != "記号" and reading and _is_kana(reading):
+        spoken = m["pos"] != "記号" or m["pos_group1"] == "アルファベット"  # the C of ビタミンC is filed under signs
+        if spoken and reading and _is_kana(reading):
             out.append((m["string"], reading))
     return out
 
@@ -120,7 +122,7 @@ _COUNTED = "〇一二三四五六七八九十百千万億兆．点"
 def japanese_words(text: str) -> list[str]:
     """The words of a Japanese sentence as they are written. A number stays one word: Open JTalk hands
     its digits back as number words (247: 二, 百, 四, 十, 七), which are counted as said by it."""
-    text = unicodedata.normalize("NFKC", text)
+    text = half_width(text)
     out: list[str] = []
     pos, in_number = 0, False
 
@@ -151,7 +153,7 @@ def japanese_words(text: str) -> list[str]:
             out.append(written)
             pos, in_number = found + len(written), False
     up_to(len(text))
-    return out
+    return with_marks(out, text)
 
 
 def _japanese(words: Sequence[str]) -> list[Sounds]:
@@ -170,6 +172,7 @@ def _japanese(words: Sequence[str]) -> list[Sounds]:
     text = "".join(words)
     kana = [""] * len(words)
     k = pos = 0
+    glued: set[int] = set()
     for written, reading in japanese_morphemes(text):
         found = text.find(same(written), pos)
         if found < 0:  # rewritten on the way (digits come back as number words): it belongs where we are
@@ -178,11 +181,26 @@ def _japanese(words: Sequence[str]) -> list[Sounds]:
             pos = found + len(same(written))
         while k + 1 < len(words) and start[k + 1] <= found:
             k += 1
+        if _is_kana(same(written)) and k + 1 < len(words) and found + len(same(written)) > start[k + 1]:
+            glued |= {i for i in range(k, len(words)) if start[i] < found + len(same(written))}
         kana[k] += reading
+    for i in glued:  # words in kana written side by side, taken for one long word: read each by itself
+        kana[i] = "".join(reading for _, reading in japanese_morphemes(words[i]))
     out = [read_kana(x) if x else None for x in kana]
     # a word in Latin letters that Open JTalk does not know comes back letter by letter ("W, I, N, D, ..."): better read as a word
     spelled_out = lambda w, s: s and len(w) > 2 and w.isascii() and w.isalpha() and not w.isupper() and len(s) > 1.5 * len(w)
     return [None if spelled_out(w, s) else s for w, s in zip(words, out)]
+
+
+def _thai(words: Sequence[str]) -> list[Sounds]:
+    """Each word by itself; the sign ๆ says the word before it again, whether it is written against it or apart."""
+    out: list[Sounds] = []
+    for w in words:
+        stem = str(w).rstrip("ๆ")
+        again = bool(stem) and stem != w
+        sounds = read_thai(stem) if stem else (out[-1] if out else None)
+        out.append(sounds * 2 if sounds and again else sounds)
+    return out
 
 
 def _split_jyutping(run: str) -> list[str]:
@@ -210,7 +228,7 @@ _READERS: dict[str, Callable[[Sequence[str]], list[Sounds]]] = {
     "ko": _each(read_hangul),
     "ru": _each(read_russian),
     "ta": _each(read_tamil),
-    "th": _each(read_thai),
+    "th": _thai,
     "vi": _vietnamese,
     "zh": _mandarin,
     "yue": _cantonese,

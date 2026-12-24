@@ -1,7 +1,7 @@
 """Two checks on an alignment: how far off an edge may be, and whether a word was said at all.
 
 Give-or-take ranges. The search knows how spread out the weight of each edge is. A table, fitted
-on recordings with hand-placed edges, turns that spread into distances: the typical error, and
+on recordings with edges placed or corrected by people, turns that spread into distances: the typical error, and
 the distances that held 80 % and 90 % of the real edges there. On new recordings the last one holds
 about three edges in four.
 
@@ -42,11 +42,11 @@ def ranges(spread: float) -> tuple[float, float, float]:
 
 
 def fit(total: float, sounds: int, log_probs: np.ndarray) -> float:
-    """How well a text and a recording belong together: the search's score per sound, less what the
-    clarity of the recording alone would give (how sure the speech model is of the sounds it hears).
+    """How well a text and a recording belong together: what the search scored per sound outside the pauses, less
+    what the clarity of the recording alone would give (how sure the speech model is of the sounds it hears).
 
-    On practice clips a right text gets 6 in the middle, 5 in a room or in noise; another text of the
-    same language gets 0.5, or 1 in noise; noise with no speech -4."""
+    On practice clips a right text gets 5.7 in the middle, 5 in noise; another text of the same language
+    gets 0, or 1 in noise. A few words fit almost any speech somewhere: four wrong ones get 4."""
     p = np.asarray(log_probs, np.float32)
     best = p.argmax(axis=1)
     top = np.exp(p[np.arange(len(p)), best][best >= FIRST_SOUND])

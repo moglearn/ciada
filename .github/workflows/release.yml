@@ -81,7 +81,10 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - run: npm publish ./npm --access public
+      - run: |
+          v=$(node -p "require('./npm/package.json').version")
+          npm view "@moglearn/ciada@$v" version | grep -q . && echo "$v is there already" && exit 0  # so that a second try works
+          npm publish ./npm --access public
 
   # Each processor type is built on a machine of its own kind: emulating ARM takes far too long.
   image:
@@ -112,9 +115,15 @@ jobs:
     needs: image
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           I=ghcr.io/moglearn/ciada; T="${{ github.event.release.tag_name }}"
-          docker buildx imagetools create -t "$I:$T" -t "$I:latest" "$I:$T-amd64" "$I:$T-arm64"
+          docker buildx imagetools create -t "$I:$T" "$I:$T-amd64" "$I:$T-arm64"
+          # "latest" follows the newest release only, also when an older one is run again
+          newest=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name)
+          test "$newest" != "$T" || docker buildx imagetools create -t "$I:latest" "$I:$T"

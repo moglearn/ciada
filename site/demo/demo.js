@@ -3,20 +3,22 @@ import { draw, peaks } from "../assets/clip.js";
 
 const $ = (s) => document.querySelector(s);
 const go = $("#go"), say = $("#say"), text = $("#text"), lang = $("#lang"), what = $("#what"), meter = $(".meter"), audio = $("audio");
-let engine = null, sound = null, busy = false, recorder = null;
+let engine = null, sound = null, busy = false, recorder = null, asking = false, picked = 0;
 
 const tell = (message, bad = false) => { say.textContent = message; say.classList.toggle("bad", bad); };
 const ready = () => { go.disabled = busy || !sound || !text.value.trim(); if (!busy && !go.disabled) tell(""); };
 
-async function take(blob, name) {
+async function take(blob, name, mine = ++picked) {
   $(".result").hidden = true;
   what.innerHTML = "<strong></strong>";
   what.firstChild.textContent = name;
   try {
     const got = await decode(blob);
+    if (mine !== picked) return; // another recording was picked meanwhile
     sound = { blob, name, ...got };
     what.firstChild.textContent = `${name}, ${(got.samples.length / got.rate).toFixed(1)} s`;
   } catch {
+    if (mine !== picked) return;
     sound = null;
     tell("The browser could not read that file. WAV, MP3, M4A and OGG usually work.", true);
   }
@@ -33,6 +35,8 @@ text.oninput = ready;
 
 $("#mic").onclick = async () => {
   if (recorder) return recorder.stop();
+  if (asking) return; // the browser is still asking for the microphone
+  asking = true;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const parts = [];
@@ -51,14 +55,17 @@ $("#mic").onclick = async () => {
   } catch {
     tell("The microphone is not available. Allow it in the browser, or choose a file.", true);
   }
+  asking = false;
 };
 
 document.querySelectorAll(".samples button").forEach((b) => (b.onclick = async () => {
-  const code = b.dataset.code, clip = await (await fetch(`../samples/${code}.json`)).json();
+  const code = b.dataset.code, mine = ++picked;
+  const [clip, blob] = await Promise.all([fetch(`../samples/${code}.json`).then((r) => r.json()), fetch(`../samples/${code}.mp3`).then((r) => r.blob())]);
+  if (mine !== picked) return;
   text.value = clip.text;
   lang.value = code;
-  await take(await (await fetch(`../samples/${code}.mp3`)).blob(), `${b.textContent} example`);
-  if (!busy) align();
+  await take(blob, `${b.textContent} example`, mine);
+  if (!busy && mine === picked) align();
 }));
 
 async function align() {

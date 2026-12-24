@@ -14,15 +14,22 @@ _ENDS = tuple(".!?…。！？؟۔।")
 
 
 def _unspaced(char: str) -> bool:
-    """Written without spaces: Chinese, Japanese, Thai, Lao, Burmese, Khmer."""
+    """Written without spaces: Chinese, Japanese, Thai, Lao, Burmese, Khmer, and the punctuation of the first two."""
     c = ord(char)
-    return 0x0E00 <= c < 0x0F00 or 0x1000 <= c < 0x10A0 or 0x1780 <= c < 0x1800 or 0x3040 <= c < 0x3100 or 0x3400 <= c < 0xA000 or 0x20000 <= c < 0x32000
+    return 0x0E00 <= c < 0x0F00 or 0x1000 <= c < 0x10A0 or 0x1780 <= c < 0x1800 or 0x3000 <= c < 0x3100 or 0xFF00 <= c < 0xFFF0 or char in "“”‘’…" or 0x3400 <= c < 0xA000 or 0x20000 <= c < 0x32000
+
+
+def _gap(before: str, after: str) -> str:
+    """What stands between two words: a space, but not within writing that has none, nor beside its wide punctuation."""
+    a, b = before[-1], after[0]
+    wide = lambda c: 0x3000 <= ord(c) < 0x3040 or 0xFF00 <= ord(c) < 0xFF66
+    return "" if _unspaced(a) and _unspaced(b) or wide(a) or wide(b) else " "
 
 
 def join(words: list[str]) -> str:
     out = ""
     for w in words:
-        out += w if not out or _unspaced(out[-1]) and _unspaced(w[0]) else " " + w
+        out += _gap(out, w) + w if out else w
     return out
 
 
@@ -78,8 +85,7 @@ def vtt(a) -> str:
     for c in captions(a.words):
         text = safe(c[0].text)
         for before, w in zip(c, c[1:]):
-            gap = "" if _unspaced(before.text[-1]) and _unspaced(w.text[0]) else " "
-            text += f"{gap}<{_clock(w.start, '.')}>{safe(w.text)}"
+            text += f"{_gap(before.text, w.text)}<{_clock(w.start, '.')}>{safe(w.text)}"
         rows.append(f"{_clock(c[0].start, '.')} --> {_clock(c[-1].end, '.')}\n{text}\n")
     return "\n".join(rows)
 

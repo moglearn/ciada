@@ -323,6 +323,10 @@ SAY["zh"]["letters"] = SAY["en"]["letters"]
 SAY["ru"]["unit"] |= {a: SAY["ru"]["unit"][b] for a, b in (("km", "км"), ("m", "м"), ("cm", "см"), ("mm", "мм"), ("kg", "кг"), ("km2", "км2"), ("m2", "м2"))}
 _TRADITIONAL = str.maketrans("点负减号钟两万亿摄华欧镑块厘别个", "點負減號鐘兩萬億攝華歐鎊塊厘別個")
 SAY["yue"] = {k: v.translate(_TRADITIONAL) if isinstance(v, str) else {a: b.translate(_TRADITIONAL) for a, b in v.items()} if k != "letters" else v for k, v in SAY["zh"].items()}
+for _language, _name, _said in (("sv", "kr", "kronor|krona"), ("nb", "kr", "kroner|krone"), ("da", "kr", "kroner|krone"), ("pl", "zł", "złotych|złote|złoty"),
+                                ("uk", "грн", "гривень|гривні|гривня"), ("vi", "đ", "đồng"), ("tr", "TL", "lira|türk lirası")):  # fmt: skip
+    SAY[_language]["money"][_name] = _said
+SAY["uk"]["unit"] |= {"млн": "мільйонів|мільйони|мільйон", "млрд": "мільярдів|мільярди|мільярд"}
 POINT = "en zh yue ko th sw ms".split()  # languages that write 2.5; the others write 2,5
 _PERCENT = {"zh": "百分之<", "yue": "百分之<", "tr": "yüzde <", "sw": "asilimia <"}  # languages that say it first
 _PAIRS = {  # short forms written as two tokens
@@ -332,7 +336,11 @@ _PAIRS = {  # short forms written as two tokens
     "fr": {("av", "j.-c"): ("avant", "jésus christ"), ("apr", "j.-c"): ("après", "jésus christ")},
     "de": {("v", "chr"): ("vor", "christus"), ("n", "chr"): ("nach", "christus"), ("z", "b"): ("zum", "beispiel"), ("d", "h"): ("das", "heißt"), ("u", "a"): ("unter", "anderem")},
 }  # fmt: skip
-_POWERS = str.maketrans("²³", "23")
+_POWERS = str.maketrans("²³№", "23#")
+_MILLION = {"en": "million", "de": "millionen", "nl": "miljoen", "fr": "millions|million", "es": "millones|millón", "pt": "milhões|milhão", "it": "milioni|milione", "ko": "백만", "ru": "миллионов|миллиона|миллион"}
+_TO_THE = {"en": ("squared", "cubed"), "de": ("hoch zwei", "hoch drei"), "fr": ("au carré", "au cube"), "es": ("al cuadrado", "al cubo"), "it": ("al quadrato", "al cubo"), "pt": ("ao quadrado", "ao cubo")}
+_OF = {"es": "de ", "pt": "de ", "fr": "de ", "it": "di "}  # tres millones de dólares
+_UNDOTTED = {"fr": "mme mlle dr st ste", "es": "dr dra", "pt": "dr dra", "de": "dr"}  # short forms often written without their dot: Mme Dupont
 _SPOKEN = "%‰$€£¥￥₹₩₽₺°º℃℉&+=#"
 _PIECE = re.compile(r"(?P<num>\d+(?:[.,:'’]\d+)*)|(?P<word>[^\W\d_]+(?:[.'’][^\W\d_]+)*)|(?P<sign>[%s])|(?P<dash>[-–—−~～〜])|(?P<slash>/)" % re.escape(_SPOKEN))
 _SCALE = re.compile(r"^(mi|bi|tri)l(l?[ijy][oóõauü]|l[oó]n|h[ãõ])|^mil$|^мил|^міль|^млн|^млрд|^mrd|^mio|^mln|^bn$|^thousand|^tausend|^triệu|^tỷ|^juta|^miliar|^tisíc")
@@ -378,7 +386,7 @@ def _whole(text: str, language: str) -> list[str]:
     if len(text) > 1 and text[0] == "0" or len(text) > 9:
         return _digits(text, language) + (list(count(n, language, 3)) if len(text) < 4 else [])
     amount = list(count(n, language))
-    digits = _digits(text, language) if len(text) > 4 or len(text) > 2 and language in ("en", "zh", "yue") else []
+    digits = _digits(text, language) if len(text) > 4 or len(text) > 2 and language in ("en", *JOINED) else []
     if len(text) == 4:
         pairs = _in_pairs(n, language)
         if language in ("zh", "yue"):
@@ -564,7 +572,10 @@ def _price(sign: str, text: str, language: str) -> list[list[str]]:
     m = re.fullmatch(r"(\d+(?:[.,]\d{3})*)[.,](\d\d)", text)
     if m:  # five ninety-nine; five dollars and ninety-nine cents
         whole, small = list(count(int(re.sub(r"\D", "", m[1])), language, 2)), list(count(int(m[2]), language, 2))
-        full = _mix([whole, money[:1], [""] + _ways(say["and_"]), small, _ways(say["cent"])[:1] + [""]], most=8)
+        cents = ["pence", "p"] if (language, sign) == ("en", "£") else _ways(say["cent"])[:1]
+        full = _mix([whole, money[:1], [""] + _ways(say["and_"]), small, cents + [""]], most=8)
+        if not int(re.sub(r"\D", "", m[1])):  # $0.99
+            full = _mix([small, cents], most=4) + full
         return [_mix([full + _mix([plain[:4], money[:1]]) + _mix([whole, small])])]
     return [plain, money + [""]]
 
@@ -592,15 +603,34 @@ def _in_capitals(words: Sequence[str]) -> set[int]:
 def _token(token: str, language: str, before: str, after: str, loud: bool = False) -> list[list[str]] | None:
     """The parts of one token, or None when the language's reader should read it as it stands."""
     say = SAY[language]
+    power = re.fullmatch(r"\W*(\d+(?:[.,]\d+)*)([²³])\W*", token)
+    if power:  # 10²
+        return [_number(power[1], language), _ways(_TO_THE[language]["²³".index(power[2])]) if language in _TO_THE else [""]]
+    part = re.fullmatch(r"\W*(\d*)([¼½¾⅐-⅞])\W*", token)
+    if part:  # 2½
+        a, b = map(int, unicodedata.normalize("NFKC", part[2]).split("⁄"))
+        fraction = _fraction(a, b, language)
+        if fraction and part[1]:
+            return [list(count(int(part[1]), language, 3)), _ways(say["and_"]) + [""], fraction[::-1] if language == "en" else fraction]
+        return [fraction] if fraction else None
     text = token.translate(_POWERS)
+    phone = re.fullmatch(r"\W*(0\d{1,3})-(\d{3,4})(?:-(\d{4}))?\W*", text)
+    if phone and language in ("en", *JOINED):  # 010-1234-5678
+        said = [_digits(p, language) for p in phone.groups() if p]
+        return [_mix(said, "")] if language in JOINED else said
     if language in JOINED:
         text = re.sub(r"(?<=[A-Za-z])(?=[^\W\d_a-zA-Z])", "\u200b", text)
     low = text.strip("()[]«»„“”\"'’!?;:,…").lower()
     if low.rstrip(".") in say["short"] or low in say["short"]:
         key = low if low in say["short"] else low.rstrip(".")
-        dotted = text.rstrip(",;:)").endswith(".") or "." in key or not key.isalnum() or text.isupper() and len(key) > 1 or language == "en" and key in ("mr", "mrs", "dr", "vs", "st", "mt", "ft") or key in ("jr", "sr")
+        dotted = text.rstrip(",;:)").endswith(".") or "." in key or not key.isalnum() or text.isupper() and len(key) > 1 or language == "en" and key in ("mr", "mrs", "dr", "vs", "st", "mt", "ft") or key in ("jr", "sr", "nº") or key in _UNDOTTED.get(language, "").split() and text.lstrip("(\"'«“")[:1].isupper()
         if dotted and not (key == "no" and not re.match(r"\W*\d", after)):
             return [_ways(say["short"][key]) + ([key] if key.isalpha() and len(key) > 1 else [])]
+    if len(low) > 2 and text.rstrip(",;:)").endswith(".") and re.search(r"^\W*\d|\d\W*$", after if re.match(r"\W*\d", after) else before):  # Dec. 24, 3 janv.
+        stem = low.rstrip(".")
+        months = [m for m in say["month"].split() if m.startswith(stem) and len(m) > max(len(stem), 4 * (len(stem) < 4))]
+        if len(stem) > 2 and months:
+            return [months]
     pieces = [(m.lastgroup, m.group()) for m in _PIECE.finditer(text)]
     after_number = bool(re.search(r"\d\W*$", before.translate(_POWERS)))
     if loud and not any(c.isdigit() or c in _SPOKEN for c in text):
@@ -644,6 +674,9 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
         parts = [w for k, w in pieces if k == "word"]
         if not loud and len(parts) > 1 and language not in JOINED and any(w.isupper() and len(w) < 6 for w in parts) and all(k in ("word", "dash") for k, _ in pieces):  # US-Dollar
             return [((_spelled(w, language) if len(w) == 1 else (_token(w, language, "", "") or [[]])[0]) or [w.lower()]) if w.isupper() else [w.lower()] for w in parts]
+        if len(parts) > 1 and language not in JOINED and [k for k, _ in pieces] == ["word", "sign", "word"] and pieces[1][1] == "&":  # Q&A, AT&T
+            one = lambda w: (_spelled(w, language) if w.isupper() and len(w) < 4 else []) + [w.lower()]
+            return [one(parts[0]), _ways(say["and_"]), one(parts[1])]
         if after_number and len(parts) == 2 and [k for k, _ in pieces] == ["word", "slash", "word"] and all(w.lower() in say["unit"] for w in parts):
             return [_ways(say["unit"][parts[0].lower()]), _ways(say["per"]), _ways(say["unit"][parts[1].lower()])]
         return None
@@ -662,7 +695,7 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
             ends = text.rstrip(")]\"'»“”,;:").endswith(piece + ".") and not nxt[0]
             n = int(piece) if piece.isdigit() and len(piece) < 7 else None
             if money:
-                scale = _ways(say["unit"].get(nxt[1].lower(), nxt[1].lower())) if nxt[0] == "word" else [""]
+                scale = _ways(_MILLION[language] if nxt[1] in ("m", "M") and language in _MILLION else say["unit"].get(nxt[1].lower(), nxt[1].lower())) if nxt[0] == "word" else [""]
                 if _SCALE.match(scale[0]):  # $3.55bn
                     i += 1
                     out += [_number(piece, language), scale, _ways(say["money"][money]) + [""]]
@@ -692,6 +725,8 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
             if n is not None and ordinal:
                 i += 1
                 ways = _ordinal(n, language, nxt[1])
+                if nxt[1] == "ª":
+                    ways.sort(key=lambda w: not w.endswith("a"))
                 if ordinal == "plural":  # 1990s, 1980er, 80-х
                     ways = _decades(n, language)
                 out.append(ways + list(count(n, language)))
@@ -701,7 +736,9 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
                 out.append(_ordinal(n, language) + [f"{c} {d}" for c in count(n, language, 3) for d in _ways(say["sign"]["°"])] + list(count(n, language, 3)))
                 continue
             ways = _number(piece, language)
-            if n is not None and language == "ko":
+            if language == "en" and i == 1 and re.match(r"\W*\.\d", text):  # .5
+                out.append(["point", "zero point", "oh point"])
+            if n is not None and language == "ko" and piece[0] != "0":
                 if nxt[1][:1] == "월" and n in (6, 10):
                     ways = ["유" if n == 6 else "시"] + ways
                 ways = (_native(n) + ways) if n < 20 and not re.match("년|월|일|차|층|위|점|분|세기|퍼|킬|만|억|천|백|,", nxt[1]) else ways + _native(n)
@@ -748,7 +785,7 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
             elif not last[0] and nxt[0] == "num":
                 out.append(_ways(say["minus"]))
         elif kind == "slash":
-            if last[0] == "word" and nxt[0] == "word":
+            if last[0] in ("word", "num") and nxt[0] == "word":  # km/h, $20/hour
                 out.append(_ways(say["per"]))
         else:
             after_amount = last[0] in ("num", "slash") or last[0] == "dash" and len(pieces) > 2
@@ -784,7 +821,7 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
 def _suffix(word: str, language: str) -> str:
     """What letters written against a number make of it: an ordinal, a plural, or nothing special."""
     w = word.lower().strip("'’")
-    endings = {"en": "st nd rd th", "fr": "er re ère e è ème eme nd nde", "nl": "e de ste", "sv": "a e", "ru": "м го й е я ю х му ый ой ого ом ая ое ые ых ти и", "es": "o a er ro ra", "pt": "o a", "it": "o a", "de": "te ten ter", "cs": ""}
+    endings = {"en": "st nd rd th", "fr": "er re ère e è ème eme nd nde", "nl": "e de ste", "sv": "a e", "ru": "м го й е я ю х му ый ой ого ом ая ое ые ых ти и", "es": "o a er ro ra º ª", "pt": "o a º ª", "it": "o a º ª", "de": "te ten ter", "cs": ""}
     if (language, w) in {("en", "s"), ("de", "er"), ("ru", "х"), ("ru", "е"), ("sv", "talet"), ("nl", "er")} and word != "E":
         return "plural"
     return "ordinal" if w in endings.get(language, "").split() else ""
@@ -859,10 +896,11 @@ def readings(words: Sequence[str], language: str) -> dict[int, list[list[str]]]:
         if re.fullmatch(r"\W*\d{1,3}", at(k)) and not re.fullmatch(r"\W*0+", at(k)):
             while re.fullmatch(r"\d{3}", at(j)):
                 j += 1
-            if re.fullmatch(r"\d{3}\W*", at(j)):
+            if re.fullmatch(r"\d{3}(?:[.,]\d+)?\W*", at(j)):
                 j += 1
         if j > k + 1:
-            groups = [int(re.sub(r"\D", "", w)) for w in words[k:j]]
+            decimals = re.search(r"\d{3}[.,](\d+)", at(j - 1))  # 1 234,56
+            groups = [int(re.sub(r"\D", "", re.sub(r"(?<=\d)[.,]\d+", "", w))) for w in words[k:j]]
             for g, group in enumerate(groups):
                 power = 1000 ** (len(groups) - 1 - g)
                 if group:
@@ -874,6 +912,8 @@ def readings(words: Sequence[str], language: str) -> dict[int, list[list[str]]]:
                         out[k + g] = [ways]
                 elif k + g not in out:
                     out[k + g] = [[""]]
+            if decimals:
+                out[j - 1] += [_ways(say["point"]) + [""], _digits(decimals[1], code) + (list(count(int(decimals[1]), code, 4)) if len(decimals[1]) < 4 and decimals[1][0] != "0" else [])]
             tail = re.search(r"[%€$]$", at(j - 1).rstrip(".,;:)"))
             signs = {**say["money"], **say["sign"]}
             if tail and tail[0] in signs:
@@ -903,6 +943,13 @@ def readings(words: Sequence[str], language: str) -> dict[int, list[list[str]]]:
             k += 2
             continue
         sign = next((c for c in sorted(say["money"], key=len, reverse=True) if _stands_in(c, words[k])), None)
+        if sign and not re.search(r"\d", words[k]) and re.fullmatch(r"\d+(?:[.,]\d+)*", at(k + 1)) and _SCALE.match(at(k + 2).lower()) and code not in JOINED:  # R$ 5 milhões: cinco | milhões | de reais
+            money = _ways(say["money"][sign])
+            of = _OF.get(code, "")
+            out[k], out[k + 1] = [_number(at(k + 1), code)], [[re.sub(r"^\W+|\W+$", "", at(k + 2))]]
+            out[k + 2] = [[of + w for w in money] + [""] + (money if of else [])]
+            k += 3
+            continue
         if sign and not re.search(r"\d", words[k]) and re.match(r"\W*\d", at(k + 1)):  # US$ 30: thirty | dollars
             out[k], out[k + 1] = _token(at(k + 1), code, "", at(k + 2)) or [[""]], [_ways(say["money"][sign])]
             k += 2
@@ -911,7 +958,7 @@ def readings(words: Sequence[str], language: str) -> dict[int, list[list[str]]]:
         if parts:
             if sign and re.search(r"\d", words[k]) and _SCALE.match(at(k + 1).lower()):  # $5 million: five | million dollars
                 out[k] = parts[:-1] or parts
-                of = {"es": "de ", "pt": "de ", "fr": "de ", "it": "di "}.get(code, "")  # tres millones de dólares
+                of = _OF.get(code, "")
                 out[k + 1] = [[re.sub(r"^\W+|\W+$", "", at(k + 1))], [of + w for w in _ways(say["money"][sign])] + [""] + (_ways(say["money"][sign]) if of else [])]
                 k += 2
                 continue

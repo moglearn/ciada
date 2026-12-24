@@ -26,11 +26,11 @@ ciada = "ciada.__main__:main"
 
 [project.optional-dependencies]
 any = ["uroman"]
-ja = ["pyopenjtalk"]
+ja = ["pyopenjtalk-plus"]
 th = ["pythainlp"]
 zh = ["pypinyin"]
 yue = ["pycantonese"]
-all = ["uroman", "pyopenjtalk", "pythainlp", "pypinyin", "pycantonese"]
+all = ["uroman", "pyopenjtalk-plus", "pythainlp", "pypinyin", "pycantonese"]
 
 [project.urls]
 Homepage = "https://github.com/moglearn/ciada"

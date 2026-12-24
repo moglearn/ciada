@@ -1,6 +1,6 @@
 // The Ciada Python package itself, running in the browser. Nothing is sent anywhere: the page downloads the package
 // once and the audio stays in this tab.
-import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
 
 let py, models, align, known;
 const EXTRA = { zh: ["pypinyin"] }; // fetched only for the language that needs them
@@ -72,8 +72,10 @@ ort = types.ModuleType("onnxruntime"); ort.InferenceSession = Session; ort.Sessi
 sys.modules["onnxruntime"] = ort
 
 import ciada
-from ciada import formats
+from ciada import formats, network, speech
 from ciada.codes import known
+
+speech.default(); network.default()  # opened now, so that a failed download refuses load(), which can be tried again, and not every align() after it
 
 def align(samples, rate, text, language, check):
     a = ciada.align((np.asarray(samples.to_py(), np.float32), int(rate)), text, language, check=check)
@@ -100,6 +102,7 @@ async function bytesOf(url, tell) {
 
 async function start({ wheel }) {
   const tell = (part) => postMessage({ loading: part });
+  const { loadPyodide } = await import(/* @vite-ignore */ /* webpackIgnore: true */ PYODIDE); // by its address, which a bundler would refuse to resolve
   const [p, file] = await Promise.all([loadPyodide(), bytesOf(wheel, (x) => tell(0.8 * x))]);
   py = p;
   await py.loadPackage("numpy", { messageCallback: () => {} });

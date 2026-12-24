@@ -1,6 +1,6 @@
 # Training data
 
-Everything the released models learned from. No TIMIT, Buckeye, WildPhonemes held-out, IFA, Waxholm, LeaP, FalaBrasil or LaMIT recordings were used in training, so scores on those sets are on speech the models never saw. The base speech model, ZIPA, used Buckeye only as a test set, and [its paper](https://arxiv.org/abs/2505.23170) does not list TIMIT.
+Everything the released models learned from. No recordings of the ten sets in the [benchmarks](BENCHMARKS.md), of TIMIT, of Buckeye or of WildPhonemes' held-out half were used in training. Some of those sets did play a part in choices, which are listed at the end. The base speech model, ZIPA, used Buckeye only as a test set, and [its paper](https://arxiv.org/abs/2505.23170) does not list TIMIT.
 
 ## Recordings
 
@@ -29,6 +29,13 @@ Copies of these recordings with noise, music, other voices and rooms added were 
 - The English letter model learned from the [CMU Pronouncing Dictionary](http://www.speech.cs.cmu.edu/cgi-bin/cmudict).
 - Some of the earlier models used [XLS-R](https://huggingface.co/facebook/wav2vec2-xls-r-300m) (Apache 2.0) to place marks.
 
-## Recordings used to choose settings
+## Recordings used to choose settings and models
 
 Some settings were chosen by scores on practice recordings: DoReCo clips, the 160 TIMIT sentences that NLTK distributes (16 speakers, all from TIMIT's training part), 260 clips of Buckeye speakers s25 and s26, and 480 clips of the eight speakers in FA-Bench's Buckeye dev set. Speaker s25 is in FA-Bench's test set.
+
+Some of the sets we report on were also looked at while Ciada was made:
+
+- **Dutch (IFA) and Italian (LaMIT):** a new model was only kept if it lost no more than a point on them. The Dutch spelling rules were corrected on half of the IFA recordings.
+- **French (MARC-Fr):** the rule for linking a final consonant to the next word was decided on it.
+- **FA-Bench's Buckeye test speakers:** five of our models were scored on them, one of them a research model that is not released. The released one was chosen on practice recordings before its own score was known.
+- **All ten sets** were scored more than once as the package changed.

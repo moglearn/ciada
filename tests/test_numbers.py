@@ -120,7 +120,7 @@ def test_ordinary_words_are_left_alone():
 def test_text_split_keeps_signs_that_are_said():
     assert aligner.split("un 25 % de", "es") == ["un", "25", "%", "de"]
     assert aligner.split("un - de %", "es") == ["un", "de"]
-    assert aligner.split("在1996年，有25%的人", "zh")[:3] == ["在", "1996", "年"]
+    assert aligner.split("在1996年，有25%的人", "zh")== ["在", "1996", "年，", "有", "25%", "的", "人"]
 
 
 def test_spell_reads_numbers_and_initials():
