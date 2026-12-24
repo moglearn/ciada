@@ -7,7 +7,7 @@ authors:
     given-names: Bill
     affiliation: Moglearn
 repository-code: "https://github.com/moglearn/ciada"
-url: "https://ciada.dev"
+url: "https://github.com/moglearn/ciada"
 license: Apache-2.0
 version: 0.1.0
 keywords:
