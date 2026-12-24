@@ -6,6 +6,7 @@
 - An hour of audio needs 1.2 GB of memory. It was 2.6 GB.
 - Reading a long English script needs far less memory and half the time.
 - Prices and measures such as "$80.13 km", "$1.25 million" and "R$ 50" are read. Some of them stopped the program before.
+- `Live` no longer runs ahead of the speaker for the rest of a recording after one word taken too early.
 - The Japanese kana フュ is read.
 - `sounds=` with something other than one list per word is refused with a message, and so is the name of a text file that does not exist.
 - In a browser, work that is waiting when `close()` is called is refused instead of never ending, and "zh-CN" works like "zh".

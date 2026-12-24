@@ -40,7 +40,7 @@ AT_MOST = 5 * SAMPLE_RATE  # samples one pass takes in at once
 SURE = 0.5  # a word whose end is less sure than this ...
 WAIT = 0.5  # ... is held back up to this many seconds longer
 HEARD_SHARE, MARGIN = 0.34, 0.04  # share of a word's sounds that must have been heard in its span, give or take 40 ms
-FIT = -8.0  # worst fit, per sound, of a word's sounds to the quick read of its stretch
+FIT = -7.0  # worst fit, per sound, of a word's sounds to the quick read of its stretch
 _STEP = int(speech.STEP * SAMPLE_RATE)  # samples per mel step
 _LEVEL_STEPS = int(30.0 / speech.STEP)  # loudness is judged over the last 30 s
 
