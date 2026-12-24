@@ -1,9 +1,10 @@
 """Text side of the aligner: turning written words into sounds without a pronunciation dictionary.
 
-Six pieces, each usable on its own:
+Its pieces, each usable on its own:
 
 - script readers (`arabic`, `cantonese`, `french`, `greek`, `japanese`, `korean`, `mandarin`,
   `russian`, `spanish`, `tamil`, `thai`, `vietnamese`): letters, romanization or kana to sounds, by table and rule;
+- `simple`: one small table each for the other languages, and a reader for any script at all;
 - `numbers.readings`: numbers, dates, prices, units, initials and short forms in words, every way
   they are said, and `choose.settle`: the recording picks the way;
 - `choose.insert_vowels`: where a script leaves vowels out, the recording picks them;
@@ -11,7 +12,7 @@ Six pieces, each usable on its own:
 - `choose.prefer`: where a word has another way of being said (`OTHER_WAYS`), the recording
   picks it when it clearly has it;
 - `choose.fill_unreadable`: a token no reader handles (a sign, another script) takes
-  the sounds heard between its readable neighbours.
+  the sounds heard between its readable neighbors.
 
 Sounds are IPA strings. The functions in `choose` work on the speech model's frame-level log
 probabilities and never load a model themselves.
@@ -60,4 +61,5 @@ __all__ = [
     "settle",
     "share_silent",
     "numbers",
+    "simple",
 ]

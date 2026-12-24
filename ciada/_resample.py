@@ -18,8 +18,8 @@ KAISER_BETA = 5.0
 
 @lru_cache(maxsize=16)
 def lowpass(up: int, down: int) -> tuple[np.ndarray, int]:
-    """(scipy.signal.firwin(2 * half_len + 1, 1 / max(up, down), window=("kaiser", 5.0)) * up,
-    half_len) as built inside resample_poly."""
+    """(scipy.signal.firwin(2 * half_len + 1, 1 / max(up, down), window=("kaiser", 5.0)), half_len)
+    as built inside resample_poly."""
     max_rate = max(up, down)
     f_c = 1.0 / max_rate
     half_len = 10 * max_rate
@@ -29,7 +29,7 @@ def lowpass(up: int, down: int) -> tuple[np.ndarray, int]:
     h = f_c * np.sinc(f_c * m)
     win = np.kaiser(numtaps, KAISER_BETA)
     h *= win
-    h /= np.sum(h * np.cos(np.pi * m * 0.0))
+    h /= np.sum(h)
     h.flags.writeable = False                         # cached: shared between calls
     return h, half_len
 
@@ -52,7 +52,7 @@ def resample_poly(x: np.ndarray, up: int, down: int) -> np.ndarray:
     n_out = -(-n_in * up // down)
     h, half_len = lowpass(up, down)
     h = h.astype(out_dtype).astype(np.float64) * up     # scipy casts the filter to x's dtype
-    # zero-pad the filter so the output samples sit at its centre (as scipy does)
+    # zero-pad the filter so the output samples sit at its center (as scipy does)
     n_pre_pad = down - half_len % down
     n_pre_remove = (half_len + n_pre_pad) // down
     hp = np.concatenate([np.zeros(n_pre_pad), h])

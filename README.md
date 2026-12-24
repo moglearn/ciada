@@ -150,7 +150,7 @@ ciada.align("clip.wav", "guten Morgen", sounds=[["ɡ", "uː", "t", "ə", "n"], [
 
 ## Real recordings
 
-**Long recordings.** Anything over 30 seconds is first matched roughly to its text and then aligned in pieces. Passages that were never read come back marked as not said, and speech the text does not have is listed in `result.uncovered`. An hour of audio took 24 seconds on an Apple M3 Pro and 4 GB of memory. In that test 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip.
+**Long recordings.** Anything over 30 seconds is first matched roughly to its text and then aligned in pieces. Passages that were never read come back marked as not said, and speech the text does not have is listed in `result.uncovered`. An hour of audio took 24 seconds on an Apple M3 Pro and 1.2 GB of memory. In that test 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip.
 
 **Wrong or missing words.** `result.warning` is set when the text and the recording do not seem to belong together. With `check=True`, single words that were never said come back with `said=False` and no times.
 

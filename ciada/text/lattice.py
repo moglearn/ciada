@@ -40,7 +40,6 @@ class Lattice:
         unit: list[int] = []
         source: list[dict[int, float]] = []  # state -> the states it can follow, with what that costs
         says: list[int] = []  # the arc a state begins, or -1
-        begin: set[int] = set()
 
         def add(u: int, arc: int = -1) -> int:
             unit.append(u), source.append({}), says.append(arc)
@@ -86,7 +85,7 @@ class Lattice:
                     if u != unit[s]:
                         link(nxt, s, 0.0)
                     s = nxt
-                behind[b][s] = min(behind[b].get(s, np.inf), 0.0)
+                behind[b][s] = 0.0
         n = len(unit)
         for s in range(n):
             source[s][s] = 0.0

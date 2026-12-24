@@ -42,4 +42,4 @@ Pronunciada = "https://github.com/moglearn/pronunciada"
 include = ["ciada*"]
 
 [tool.setuptools.package-data]
-ciada = ["data/*", "weights/*"]
+ciada = ["py.typed", "data/*", "weights/*"]

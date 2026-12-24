@@ -65,7 +65,7 @@ def _split(base: str) -> tuple[str, str] | None:
     elif initial and final == "ui":
         final = "uei"
     elif initial and final == "un":
-        final = "uen" if initial not in ("j", "q", "x") else "ün"
+        final = "uen"
     if final == "i" and initial in ("z", "c", "s"):
         final = "-i"
     elif final == "i" and initial in ("zh", "ch", "sh", "r"):

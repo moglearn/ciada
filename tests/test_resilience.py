@@ -9,6 +9,7 @@ from ciada.aligner import Alignment, Sound, Word, spell, split
 from ciada.audio import AudioError, Stream, load_audio, raise_by
 from ciada.codes import CODES, known
 from ciada.network import Scores
+from ciada.sounds import symbol, units
 from ciada.text import choose
 
 
@@ -127,8 +128,6 @@ def _rows(units_, width=127):
 
 def test_several_unreadable_words_each_get_their_own_sounds():
     # two numbers in one sentence: seen from the first, the sounds of the second used to look like errors, and could be given to the first
-    from ciada.sounds import symbol, units
-
     say = lambda t: [units(c)[0] for c in t]
     a, one, b, two, c = "mateko", "sinabuleto", "pim", "dovanketilasu", "zem"
     got = choose.fill_unreadable([list(a), None, list(b), None, list(c)], _rows(say(a + one + b + two + c)), units, symbol)
@@ -137,8 +136,6 @@ def test_several_unreadable_words_each_get_their_own_sounds():
 
 def test_unreadable_words_in_a_long_text_do_not_take_minutes():
     import time
-
-    from ciada.sounds import symbol, units
 
     rng = np.random.default_rng(0)
     alphabet = list("ptkbdgmnszfvlaeiou")
@@ -162,6 +159,38 @@ def test_a_sound_does_not_swallow_a_noise():
     assert p.start[0] < 1.0  # what used to come out
     q, _ = search.let_go(s, word, p)
     assert abs(q.start[0] - 2.0) < 0.02 and abs(q.start[1] - 2.25) < 0.02
+
+
+def test_a_short_word_does_not_spread_over_a_laugh():
+    T, word = 300, [0, 1]
+    s = Scores(np.full((2, T), -8.0), np.full((3, T), -8.0), np.full((2, T), -8.0), np.full(T, -0.3))
+    s.pause[:100] = s.pause[230:] = 0.5  # quiet before the first word and after the second; between them 0.45 s of laughter
+    s.from_pause[0, 100] = s.to_pause[1, 120] = s.from_pause[1, 210] = s.to_pause[2, 230] = 6.0
+    s.change[1, 210] = 11.0  # a pause between the words costs more here than none
+    p = search.decode(s, word)
+    assert p.end[0] - p.start[0] > 0.5  # what used to come out: under the 0.8 s that were once needed to look again
+    q, _ = search.let_go(s, word, p)
+    assert abs(q.end[0] - 0.6) < 0.02 and abs(q.start[1] - 1.05) < 0.02
+
+
+def test_a_word_is_not_sent_somewhere_else_by_the_second_search(monkeypatch):
+    here = search.Path(*(np.zeros(3) for _ in search.Path._fields))._replace(start=np.array([0.0, 1.0, 2.0]), end=np.array([1.0, 2.0, 2.5]), total=0.0)
+    there = here._replace(start=np.array([0.0, 3.0, 3.5]), end=np.array([0.4, 3.5, 4.0]))
+    monkeypatch.setattr(search, "decode", lambda s, word: there)
+    p, _ = search.let_go(Scores(None, None, None, np.zeros(5)), [0, 1, 2], here)
+    assert list(p.end) == [0.4, 2.0, 2.5] and list(p.start) == [0.0, 1.0, 2.0]
+
+
+def test_two_words_with_nothing_between_them_stay_together():
+    T, word = 200, [0, 1]
+    s = Scores(np.full((2, T), -8.0), np.full((3, T), -8.0), np.full((2, T), -8.0), np.full(T, -0.3))
+    s.pause[:50] = s.pause[150:] = 0.5
+    s.from_pause[0, 50] = s.to_pause[2, 150] = 6.0
+    s.change[1, 100] = 6.0
+    s.to_pause[1, 96] = s.from_pause[1, 104] = 3.1  # with pauses made free, a gap of 40 ms scores a little better
+    p = search.decode(s, word)
+    q, _ = search.let_go(s, word, p)
+    assert np.array_equal(p.start, q.start) and np.array_equal(p.end, q.end)
 
 
 @pytest.mark.parametrize("n", [1, 2, 3, 4, 7])
@@ -206,7 +235,7 @@ def test_align_many_says_what_is_wrong_with_an_item():
 
 
 # ---------------------------------------------------------------- live
-def test_live_keeps_no_audio_once_the_text_is_done(monkeypatch):
+def test_live_keeps_no_audio_once_the_text_is_done():
     live = ciada.Live("hola", "es")
     live.words = [Word("hola", 0.1, 0.4)]
     for _ in range(200):
@@ -272,3 +301,53 @@ def test_a_word_at_the_very_edge_of_the_file_starts_and_ends_there():
     assert (out[0].start, out[0].sounds[0].start, out[1].end, out[1].sounds[0].end) == (0.0, 0.0, 1.2, 1.2)
     out = aligner._finished([word(0.05, 0.4), word(0.6, 1.15)], [], 1.2, 0.0, 10.0, lp).words
     assert (out[0].start, out[1].end) == (0.05, 1.15)
+
+
+def test_a_mistyped_file_name_is_not_taken_for_the_text(tmp_path, capsys):
+    from ciada.__main__ import main, text_of
+
+    sf = pytest.importorskip("soundfile")
+    sf.write(tmp_path / "a.wav", _voice(1.0), 16000)
+    assert main([str(tmp_path / "a.wav"), str(tmp_path / "scirpt.txt"), "en"]) == 1
+    assert "scirpt.txt" in capsys.readouterr().err
+    assert text_of("read the file notes.txt") == "read the file notes.txt"
+
+
+@pytest.mark.parametrize("sounds", [["uːt"], ["h", "ə"], "hə", 5])
+def test_sounds_that_are_not_a_list_for_each_word_are_refused(sounds):
+    with pytest.raises(ValueError, match="list of IPA strings per word"):
+        ciada.align(_voice(1.0), sounds=sounds)
+
+
+def test_a_rate_of_zero_is_refused():
+    with pytest.raises(ValueError):
+        load_audio(_voice(0.5), 0)
+
+
+def test_no_empty_interval_after_a_word_that_ends_with_the_file():
+    for samples in range(16000, 16100, 7):
+        end = samples / 16000
+        grid = Alignment([Word("a", 0.5, round(end, 4), sounds=[Sound("a", 0.5, round(end, 4))])], [], end).to_textgrid()
+        times = [line.split("=")[1].strip() for line in grid.splitlines() if line.strip().startswith(("xmin", "xmax"))]
+        assert all(a != b for a, b in zip(times[::2], times[1::2])), samples
+
+
+def test_an_english_word_is_read_the_same_whatever_else_is_in_the_text():
+    from ciada.letters import default
+
+    m = default()
+    rows = [["c", "a", "t"], list("international"), ["d", "o", "g"], ["a"]]
+    for row, together in zip(rows, m._log_probs(rows, 0)):
+        assert np.allclose(m._log_probs([row], 0)[0], together, atol=1e-4)
+
+
+def test_silence_gets_the_same_floor_however_the_audio_is_cut_up(monkeypatch):
+    from ciada import audio
+
+    x = _voice(3.0)
+    x[8000:24000] = 0
+    whole = audio.with_floor(x)
+    assert not x[8000:24000].any() and np.square(whole[8000:24000]).mean() > 0  # the caller's audio is not touched
+    assert np.array_equal(whole[:8000], x[:8000])
+    monkeypatch.setattr(audio, "_BLOCK", 1600)
+    assert np.array_equal(whole, audio.with_floor(x))

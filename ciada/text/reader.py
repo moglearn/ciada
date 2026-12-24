@@ -1,4 +1,4 @@
-"""One call for every language: written words in, sounds out.
+"""One call for the languages with a hand-written reader: written words in, sounds out. `simple` has the table-driven ones.
 
 `sounds_for` picks the reader for the language. A word no reader can handle comes back as None,
 ready for `choose.fill_unreadable`. Mandarin and Cantonese are written in characters, so their

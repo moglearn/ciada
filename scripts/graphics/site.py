@@ -120,7 +120,7 @@ def home() -> None:
     picks = "".join(f'<button type="button" aria-pressed="{str(i == 0).lower()}">{n}<small>{esc(s)}</small></button>' for i, (n, s, _) in enumerate(outs))
     pres = "".join(f'<pre{"" if i == 0 else " hidden"} tabindex="0">{esc(t.rstrip())}</pre>' for i, (_, _, t) in enumerate(outs))
     tabs = "".join(f'<button type="button" data-code="{c}" aria-pressed="false">{json.loads((SITE / f"samples/{c}.json").read_text(encoding="utf-8"))["name"]}</button>' for c in CARD)
-    fast = f"<div><b>{SPEED['ciada']}×</b><span>real time on an Apple M3 Pro laptop, on the CPU</span></div>" if SPEED else ""
+    fast = f"<div><b>{SPEED['ciada']}×</b><span>real time on an Apple M3 Pro laptop, on the CPU</span></div>"
     ends = {k: v[1] for k, v in NAMES.items()}
     row = "es ar hi zh en bn pt ru ja ur vi tr ko fr de ta te mr th fa sw am ka hy el he my km lo uk pl ha yo zu".split()
     body = f"""
@@ -227,15 +227,11 @@ def demo() -> None:
 
 def benchmarks() -> None:
     rows = "".join(f'<tr><td>{esc(r["language"])}</td><td>{esc(r["set"])}, {esc(r["what"])}</td><td class="n">{r["ciada"]}</td><td class="n">{r["mfa"]}</td><td class="n">+{r["ciada"] - r["mfa"]:.1f}</td></tr>' for r in SETS)
-    fast = ""
-    if SPEED:
-        fast = f"""<section><div class="intro"><h2>Speed</h2><p>{esc(SPEED["how"])}</p></div>
+    fast = f"""<section><div class="intro"><h2>Speed</h2><p>{esc(SPEED["how"])}</p></div>
 <div class="scroll"><table><thead><tr><th>System</th><th class="n">Time for {SPEED["minutes"]} minutes of speech</th><th class="n">Times real time</th><th class="n">Peak memory of one process</th></tr></thead><tbody>
 {"".join(f'<tr><td>{esc(r["name"])}</td><td class="n">{r["seconds"]} s</td><td class="n">{r["times"]}×</td><td class="n">{r["memory"]}</td></tr>' for r in SPEED["rows"])}</tbody></table></div></section>"""
-    loud = ""
-    if "noise" in B:
-        q = B["noise"]
-        loud = f"""<section><div class="intro"><h2>In noise</h2><p>{esc(q["how"])}</p></div>
+    q = B["noise"]
+    loud = f"""<section><div class="intro"><h2>In noise</h2><p>{esc(q["how"])}</p></div>
 <div class="scroll"><table><thead><tr><th>Language</th>{"".join(f'<th class="n">{esc(r["name"])}, Ciada</th><th class="n">MFA</th>' for r in q["rows"])}</tr></thead><tbody>
 {"".join(f'<tr><td>{esc(k)}</td>{"".join(f'<td class="n">{v}</td>' for v in vs)}</tr>' for k, vs in q["sets"])}
 <tr><td><b>Average of {q["languages"]}</b></td>{"".join(f'<td class="n"><b>{r["ciada"]}</b></td><td class="n"><b>{r["mfa"]}</b></td>' for r in q["rows"])}</tr></tbody></table></div></section>"""
@@ -252,7 +248,7 @@ def benchmarks() -> None:
 <div><h3>The reference</h3><p>We chose sets that do not name MFA as the source of their marks. Some were marked by hand from the start. Others began with a different automatic aligner and were corrected by hand (Waxholm, IFA, C-COST). MARC-Fr was marked by sound, and its word edges are probably derived from those. The maker of Databaker does not say how its marks were made. Their positions fit manual placement.</p></div>
 <div><h3>What was left out</h3><p>Edges marked within 5 ms of the start or end of a file, for both systems, because many of those are the file's limit rather than a judgment. Clips with a word MFA could not pronounce are left out for both.</p></div>
 <div><h3>Weak spots in the sets</h3><p>Mandarin is one speaker in a studio, and Dutch and Portuguese have two speakers each. The marks of two of the four Italian speakers look unreliable, which lowers both systems.</p></div>
-<div><h3>A set we do not lead with</h3><p>WildPhonemes has marks that started from MFA and another aligner, so it is not a neutral test of MFA. On its held-out half Ciada scores 81.2 and MFA 76.8 over 11 languages. MFA is slightly ahead there in Korean, Russian and Thai, by less than the uncertainty.</p></div>
+<div><h3>A set we do not lead with</h3><p>WildPhonemes has marks that started from MFA and another aligner, so it is not a neutral test of MFA. On its held-out half Ciada scores {B["wildphonemes"]["ciada"]} and MFA {B["wildphonemes"]["mfa"]} over 11 languages. MFA is slightly ahead there in Korean, Russian and Thai, by less than the uncertainty.</p></div>
 </div></section>
 <section style="margin-bottom:96px"><div class="intro"><h2>All figures</h2></div>
 <div class="scroll"><table><thead><tr><th>Language</th><th>Set</th><th class="n">Ciada</th><th class="n">MFA</th><th class="n">Difference</th></tr></thead><tbody>{rows}
@@ -288,7 +284,7 @@ def languages() -> None:
     page("languages/", "Languages Ciada can align", "All 102 languages Ciada reads, how each one is read, and which were checked on hand-placed word edges.", body)
 
 
-def docs() -> None:
+def docs() -> None:  # the same text as docs/GUIDE.md: change both
     P = lambda s: f"<pre>{esc(s.strip())}</pre>"
     body = f"""
 <section style="margin-bottom:96px"><h1>Docs</h1>
@@ -321,6 +317,7 @@ for chunk in microphone:            # 16 kHz samples, any size
         print(word.text, word.start, word.end)
 
 rest = live.finish()''')}<p>A word is final about 0.6 seconds after it was said. This part is experimental.</p></div></div>
+<div><h3>Matching a corpus with tight marks</h3><div>{P('result = ciada.align("clip.wav", text, "en").tightened()')}<p>Some corpora mark a word right where the sound stops, and cut their files at the first and last word. <code>tightened()</code> moves edges beside a pause 10 ms into the word, and takes a first or last word within 0.1 seconds of the file's end to that end.</p></div></div>
 <div><h3>Your own pronunciations</h3><div>{P('''ciada.align("clip.wav", "guten Morgen", sounds=[
     ["ɡ", "uː", "t", "ə", "n"],
     ["m", "ɔ", "ɐ", "ɡ", "ə", "n"],

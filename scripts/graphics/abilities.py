@@ -11,7 +11,6 @@ import json
 import subprocess
 import sys
 
-import numpy as np
 
 import ciada
 from ciada.audio import load_audio

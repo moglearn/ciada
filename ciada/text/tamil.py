@@ -64,8 +64,6 @@ def read_tamil(word: str) -> list[str] | None:
             out.append("ʔ")  # a vowel letter starts with a glottal stop
         elif vowel is None and after and after[0] == cons:
             continue  # doubled letter: said once, by the second
-        elif vowel is None and cons == "ற" and after and after[0] == "ற":
-            continue
         elif cons in _STOPS:
             voiceless, voiced = _STOPS[cons]
             if before is None:

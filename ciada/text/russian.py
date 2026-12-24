@@ -2,8 +2,8 @@
 
 Russian letters give the consonants reliably: soft before е ё и ю я ь, voiceless at the end of
 a word, and matching the voicing of the consonant that follows. What the spelling does not show
-is which syllable is stressed, and unstressed vowels are reduced. Stress is guessed with a few
-regular patterns; elsewhere vowels are read as unstressed.
+is which syllable is stressed, and unstressed vowels are reduced. Stress is known only
+from a written mark, from ё, or in a word with one vowel; elsewhere vowels are read as unstressed.
 """
 
 from __future__ import annotations
@@ -39,8 +39,8 @@ _OGO_KEPT = {"много", "немного", "строго", "дорого", "д
 _SOFT_DENTAL = {"tʲ", "dʲ", "nʲ", "sʲ", "zʲ", "lʲ"}
 
 
-def _stress(vowels: list[tuple[int, str]], marked: int | None, w: str) -> int | None:
-    """Index in the word of the stressed vowel, or None when it cannot be guessed."""
+def _stress(vowels: list[tuple[int, str]], marked: int | None) -> int | None:
+    """Index in the word of the stressed vowel, or None when the spelling does not show it."""
     if marked is not None:
         return marked
     for pos, letter in vowels:
@@ -93,7 +93,7 @@ def read_russian(word: str, *, reduce: bool = True, stress: int | None = None) -
     if w == "его" or (w.endswith(("ого", "его")) and len(w) > 3 and w not in _OGO_KEPT):
         w = w[:-2] + "во"
     n = len(w)
-    stressed = _stress([(k, ch) for k, ch in enumerate(w) if ch in _VOWELS], marked, w)
+    stressed = _stress([(k, ch) for k, ch in enumerate(w) if ch in _VOWELS], marked)
     at = lambda k: w[k] if 0 <= k < n else ""
     out: list[str] = []
     is_cons: list[bool] = []
@@ -102,7 +102,7 @@ def read_russian(word: str, *, reduce: bool = True, stress: int | None = None) -
         if c in "ьъ":
             continue
         if c in _HARD:
-            if nxt == c and c not in "й":
+            if nxt == c and c != "й":
                 continue  # doubled letter, said once
             sound = _HARD[c]
             if nxt in _SOFTENING and c not in _ALWAYS_HARD and sound in _SOFT:

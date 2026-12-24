@@ -57,6 +57,7 @@ for chunk in microphone:            # 16 kHz samples, any size
         print(word.text, word.start, word.end)
 
 rest = live.finish()</pre><p>A word is final about 0.6 seconds after it was said. This part is experimental.</p></div></div>
+<div><h3>Matching a corpus with tight marks</h3><div><pre>result = ciada.align(&quot;clip.wav&quot;, text, &quot;en&quot;).tightened()</pre><p>Some corpora mark a word right where the sound stops, and cut their files at the first and last word. <code>tightened()</code> moves edges beside a pause 10 ms into the word, and takes a first or last word within 0.1 seconds of the file's end to that end.</p></div></div>
 <div><h3>Your own pronunciations</h3><div><pre>ciada.align(&quot;clip.wav&quot;, &quot;guten Morgen&quot;, sounds=[
     [&quot;ɡ&quot;, &quot;uː&quot;, &quot;t&quot;, &quot;ə&quot;, &quot;n&quot;],
     [&quot;m&quot;, &quot;ɔ&quot;, &quot;ɐ&quot;, &quot;ɡ&quot;, &quot;ə&quot;, &quot;n&quot;],

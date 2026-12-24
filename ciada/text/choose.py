@@ -20,7 +20,7 @@ Units = Callable[[str], Sequence[int]]
 
 _NEG = -1e30
 FRAME = 0.02  # seconds between frames
-FIRST_FRAME = 0.035  # centre of frame 0
+FIRST_FRAME = 0.035  # center of frame 0
 
 
 def _normalized(log_probs: np.ndarray) -> np.ndarray:
@@ -111,7 +111,7 @@ def _say_which(log_probs: np.ndarray, segments: Sequence[Sequence[Sequence[int]]
     One pass over a graph that holds every way of every segment side by side, so the cost grows with
     the number of ways and not with the number of their combinations.
     less_likely: what a way costs for each place it stands behind the first, up to five.
-    -> (the way taken per segment, its first and last row, the score of the best path; None if the audio is too short)
+    -> (the way taken per segment, its first and last row, the score of the best path); two empty lists if the audio is too short
     """
     unit: list[int] = []
     first: list[int] = []  # state is the first of its way
@@ -216,7 +216,7 @@ SOLID = 3  # sounds in a row that must match for a place in the text to be tied 
 
 
 class _Tied:
-    """The sounds of the text matched to the sounds heard, so a doubtful word is looked for near its neighbours and not in the whole recording."""
+    """The sounds of the text matched to the sounds heard, so a doubtful word is looked for near its neighbors and not in the whole recording."""
 
     def __init__(self, words: Sequence[Sequence[int]], log_probs: np.ndarray):
         from ..long import heard, match  # the rough line-up is the one long recordings use
@@ -244,9 +244,6 @@ class _Tied:
             i, j = self.solid[after]
             i1, r1 = i + SOLID, self.heard[j + SOLID - 1][2] + 1
         return i0, i1, r0, r1
-
-    def rows_heard(self, r0: int, r1: int) -> list:
-        return [h for h in self.heard if h[1] >= r0 and h[2] < r1]
 
 
 def settle(
@@ -378,7 +375,7 @@ def prefer(
     if not others:
         return out
     lp = np.asarray(log_probs)
-    ids = lambda sounds: [u for s in sounds for u in units(s)]  # noqa: E731
+    ids = lambda sounds: [u for s in sounds for u in units(s)]
     tied = _Tied([ids(w) for w in words], lp)
     pairs = [p for p, q in zip(tied.pairs, tied.pairs[1:]) if q == (p[0] + 1, p[1] + 1)]  # two matches in a row
     for k, ways in others.items():

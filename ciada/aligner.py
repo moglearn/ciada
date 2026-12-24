@@ -3,19 +3,20 @@
 from __future__ import annotations
 
 import copy
+import functools
 import re
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
-from typing import Sequence
+from typing import NamedTuple, Sequence
 
 import numpy as np
 
 from . import check as checks
 from . import formats, letters, long, network, search, speech
 from .audio import SAMPLE_RATE, load_audio, raise_by, with_floor
-from .echo import reduce_echo
 from .codes import known
+from .echo import reduce_echo
 from .sounds import symbol, unit_table, units
 from .text import LANGUAGES as RULE_LANGUAGES
 from .text import OTHER_WAYS, arabic_words, fill_unreadable, insert_vowels, numbers, prefer, settle, share_silent, simple, sounds_for
@@ -122,9 +123,9 @@ class Alignment:
                     a = at
                 rows.append((a, b, label))
                 at = b
-            if self.duration > at + 1e-6:
+            if round(self.duration, 4) > round(at, 4):  # as written below: an interval cannot be empty
                 rows.append((at, self.duration, ""))
-            out = [f'        class = "IntervalTier"', f'        name = "{name}"', "        xmin = 0", f"        xmax = {self.duration:.4f}",
+            out = ['        class = "IntervalTier"', f'        name = "{name}"', "        xmin = 0", f"        xmax = {self.duration:.4f}",
                    f"        intervals: size = {len(rows)}"]  # fmt: skip
             for i, (a, b, label) in enumerate(rows, 1):
                 text = label.replace('"', '""')
@@ -198,11 +199,17 @@ def words_of(text, language: str | None) -> list[str]:
 
 def given(sounds, words: list[str]) -> tuple[list[str], list[list[str]]]:
     """The words and their sounds when the caller gives the sounds."""
-    word_sounds = [list(w) for w in sounds]
+    shape = "sounds must hold one non-empty list of IPA strings per word, such as [['h', 'ə'], ['l', 'oʊ']]"
+    if isinstance(sounds, str) or not hasattr(sounds, "__iter__"):
+        raise ValueError(shape)
+    word_sounds = list(sounds)
+    if any(isinstance(w, str) or not hasattr(w, "__iter__") for w in word_sounds):  # a string would fall apart into its characters
+        raise ValueError(shape)
+    word_sounds = [list(w) for w in word_sounds]
     if not words:
         words = ["".join(map(str, w)) for w in word_sounds]
     if len(words) != len(word_sounds) or not word_sounds or not all(word_sounds) or not all(isinstance(s, str) for w in word_sounds for s in w):
-        raise ValueError("sounds must hold one non-empty list of IPA strings per word of the text")
+        raise ValueError(shape)
     for text, w in zip(words, word_sounds):
         if not any(units(s) for s in w):
             raise ValueError(f"no IPA symbol in the sounds of {text!r}: {w}. Sounds must be IPA, such as ['h', 'ə', 'l', 'oʊ'], not ARPABET or X-SAMPA")
@@ -216,34 +223,29 @@ def _monotone(start: np.ndarray, end: np.ndarray) -> tuple[np.ndarray, np.ndarra
     return start, np.maximum(end, start)
 
 
-def _build(words, word_sounds, said, start, end, start_spread, end_spread, duration: float) -> list[Word]:
-    """start, end, spreads: one value per sound of the words that were said, in order."""
-    if not len(start):
+def _build(words: Sequence[str], found: _Found, seconds: float) -> list[Word]:
+    if not len(found.start):
         return [Word(text, None, None, said=False) for text in words]
-    start, end = _monotone(np.minimum(start, duration), np.minimum(end, duration))  # the last 5 ms step may reach past the audio
+    start, end = _monotone(np.minimum(found.start, seconds), np.minimum(found.end, seconds))  # the last 5 ms step may reach past the audio
     out, k = [], 0
-    for text, sounds, ok in zip(words, word_sounds, said):
-        if not ok:
+    for text, sounds, said in zip(words, found.word_sounds, found.said):
+        if not said:
             out.append(Word(text, None, None, said=False))
             continue
-        n = len(sounds)
-        margins = [None, None]
-        if start_spread is not None and np.isfinite(start_spread[k]):
-            margins = [checks.ranges(start_spread[k])[2], checks.ranges(end_spread[k + n - 1])[2]]
-        out.append(Word(text, round(float(start[k]), 4), round(float(end[k + n - 1]), 4), margins[0], margins[1], True,
-                        [Sound(s, round(float(start[k + i]), 4), round(float(end[k + i]), 4)) for i, s in enumerate(sounds)]))  # fmt: skip
-        k += n
+        last = k + len(sounds) - 1
+        margins = (None, None)
+        if np.isfinite(found.start_spread[k]):
+            margins = checks.ranges(found.start_spread[k])[2], checks.ranges(found.end_spread[last])[2]
+        marks = [Sound(s, round(float(a), 4), round(float(b), 4)) for s, a, b in zip(sounds, start[k:], end[k:])]
+        out.append(Word(text, marks[0].start, marks[-1].end, *margins, True, marks))
+        k = last + 1
     return out
-
-
-def _flat(word_sounds):
-    return [s for w in word_sounds for s in w], [i for i, w in enumerate(word_sounds) for _ in w]
 
 
 def languages() -> tuple[str, ...]:
     """Languages with a reader of their own. Text in any other language is read letter by letter
     at the commonest value of each letter (see `ciada.text.simple.read_any`), or pass `sounds=`."""
-    return tuple(sorted((set(RULE_LANGUAGES) | set(simple.LANGUAGES) | set(letters.LANGUAGES())) - {"*"}))
+    return tuple(sorted((set(RULE_LANGUAGES) | set(simple.LANGUAGES) | set(letters.languages())) - {"*"}))
 
 
 def _spans(word_sounds, path) -> list[tuple[float, float]]:
@@ -262,15 +264,14 @@ def bare(word: str) -> str:
 
 
 def _vowels_by_ear(language: str, words: Sequence[str]) -> bool:
-    """Arabic and Urdu always; any language without a reader of its own when its text is in Arabic or Hebrew script."""
-    code = known(language)
-    if code in VOWELS_BY_EAR:
+    """The languages of VOWELS_BY_EAR always; one without a reader of its own when its text is in Arabic or Hebrew script."""
+    if language in VOWELS_BY_EAR:
         return True
-    if code in RULE_LANGUAGES or code in simple.LANGUAGES or code in letters.LANGUAGES():
+    if language in RULE_LANGUAGES or language in simple.LANGUAGES or language in letters.languages():
         return False
-    letters_ = [c for w in words for c in str(w) if c.isalpha()]
-    abjad = sum(0x0590 <= ord(c) <= 0x08FF or 0xFB1D <= ord(c) <= 0xFEFC for c in letters_)
-    return bool(letters_) and abjad > len(letters_) / 2
+    text = [c for w in words for c in str(w) if c.isalpha()]
+    abjad = sum(0x0590 <= ord(c) <= 0x08FF or 0xFB1D <= ord(c) <= 0xFEFC for c in text)
+    return abjad > len(text) / 2
 
 
 def _english(word: str) -> list[str] | None:
@@ -298,9 +299,9 @@ def _foreign_name(word: str, own) -> list[str] | None:
     the language's own script) is read piece by piece, `own` reading the pieces in its script.
     Short all-consonant runs are left alone: they are usually spelled out letter by letter, which the audio fills in better."""
     w = str(word).lower()
-    plain = "".join({"ł": "l", "ø": "o", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe"}.get(c, unicodedata.normalize("NFD", c)[0]) for c in w)
-    if plain != w and own(plain):
-        return own(plain)  # a foreign accent on letters the reader knows
+    unaccented = "".join({"ł": "l", "ø": "o", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe"}.get(c, unicodedata.normalize("NFD", c)[0]) for c in w)
+    if unaccented != w and own(unaccented):
+        return own(unaccented)  # a foreign accent on letters the reader knows
     if _initials(word):
         return _initials(word)
     if _latin(w):
@@ -314,10 +315,13 @@ def _foreign_name(word: str, own) -> list[str] | None:
     return out or None
 
 
+_SAID = re.compile(r"/[^/]+/|[^\s/]+")  # a way of saying something: words, and sounds between slashes
+
+
 def _in_sounds(way: str, sounds: dict[str, list[str]]) -> list[str] | None:
     """A way of saying something, in words and /sounds/, as sounds; None when a word of it could not be read."""
     out: list[str] = []
-    for t in re.findall(r"/[^/]+/|[^\s/]+", way):
+    for t in _SAID.findall(way):
         if t[0] == "/":
             out += t[1:-1].split(".")
         elif sounds.get(t):
@@ -332,18 +336,17 @@ def ways_to_say(words: Sequence[str], language: str) -> dict[int, list[list[list
     parts = numbers.readings(words, language)
     if not parts:
         return {}
-    said = {t for p in parts.values() for ways in p for w in ways for t in re.findall(r"/[^/]+/|[^\s/]+", w) if t[0] != "/"}
-    said_ = sorted(said)
+    said = sorted({t for p in parts.values() for ways in p for w in ways for t in _SAID.findall(w) if t[0] != "/"})
     if language in ("zh", "yue"):  # read in context, so one at a time
-        sounds = {t: _spell([t], language)[0] for t in said_}
+        sounds = {t: _spell([t], language)[0] for t in said}
     else:
-        sounds = dict(zip(said_, _spell(said_, language)))
+        sounds = dict(zip(said, _spell(said, language)))
     out = {}
     for k, p in parts.items():
         found = []
         for ways in p:
-            read_ = [s for s in (_in_sounds(w, sounds) for w in ways) if s is not None]
-            unique = list({tuple(s): s for s in read_}.values())
+            readable = [s for s in (_in_sounds(w, sounds) for w in ways) if s is not None]
+            unique = list({tuple(s): s for s in readable}.values())
             if unique:
                 found.append(unique)
         if any(s for ways in found for s in ways) or not any(w for ways in p for w in ways):
@@ -391,26 +394,23 @@ def _spell(words: Sequence[str], language: str) -> list:
     whole = _spell_whole([p[0] if len(p) == 1 else w for w, p in zip(words, parts)], language)
     for k, p in enumerate(parts):
         if len(p) > 1:
-            read_ = _spell_whole(p, language)
-            if all(read_):
-                whole[k] = [s for w in read_ for s in w]
+            pieces = _spell_whole(p, language)
+            if all(pieces):
+                whole[k] = [s for w in pieces for s in w]
     return whole
 
 
 def _spell_whole(words: Sequence[str], language: str) -> list:
     """Every word by the language's reader: hand-written readers first, then the table readers, then the
     letter model (English); a code none of them knows is read by the any-language reader."""
-    code = language
-    if code in RULE_LANGUAGES:
+    if language in RULE_LANGUAGES:
         own = lambda t: sounds_for([t], language)[0]
         return [s or _foreign_name(w, own) for w, s in zip(words, sounds_for(words, language))]
-    if code in simple.LANGUAGES:
-        return [simple.read(w, code) or _foreign_name(w, lambda t: simple.read(t, code)) for w in words]
-    if code in letters.LANGUAGES():
-        return letters.default().read(words, code)
-    if code.isalpha() and 2 <= len(code) <= 3:  # a language without a reader of its own
-        return [simple.read_any(w) for w in words]
-    raise ValueError(f"{language!r} is not a language code; use one from ciada.languages(), any other two- or three-letter code, or pass sounds=")
+    if language in simple.LANGUAGES:
+        return [simple.read(w, language) or _foreign_name(w, lambda t: simple.read(t, language)) for w in words]
+    if language in letters.languages():
+        return letters.default().read(words, language)
+    return [simple.read_any(w) for w in words]
 
 
 def read(words: Sequence[str], language: str, log_probs: np.ndarray, spelled: tuple | None = None) -> list[list[str]]:
@@ -429,9 +429,26 @@ def read(words: Sequence[str], language: str, log_probs: np.ndarray, spelled: tu
     return sounds
 
 
+def _at_once() -> int:
+    """How many things one alignment does side by side: one in a process of `align_many`, where the processes are the parallelism."""
+    return 1 if speech.THREADS == 1 else 4
+
+
 def _prepare(wav: np.ndarray, words: Sequence[str], language: str | None):
-    """The mel bands before levelling, and the words read by spelling: what does not wait for the speech model."""
+    """The mel bands before leveling, and the words read by spelling: what does not wait for the speech model."""
     return speech.raw_mel(wav), None if language is None else _open(words, language)
+
+
+def _add_vowels(words: Sequence[str], word_sounds, language: str, log_probs: np.ndarray, score) -> list[list[str]]:
+    """The sounds of the words with the short vowels their script leaves out, as they are heard.
+    `score(sounds, word)`: the networks' scores of a text on this audio."""
+    if language == "ar":
+        return arabic_words.by_ear([bare(plain(w)) for w in words], word_sounds, log_probs, units)
+    sounds, word = search.flat(word_sounds)
+    path = search.decode(score(sounds, word), word)
+    if path is None:
+        return word_sounds
+    return insert_vowels(word_sounds, _spans(word_sounds, path), log_probs, units, candidates=VOWELS_TRIED.get(language, ("a", "i", "u")))
 
 
 def align(
@@ -451,9 +468,10 @@ def align(
         reader. Any other two- or three-letter code is read by the any-language reader.
     sounds: instead of `language`, the sounds of each word yourself, as lists of IPA strings (any
         language; `text` is then only used to label the words).
-    check: also look for single words of the text that were never said (one extra pass per word).
+    check: also look for single words of the text that were never said (takes a little longer).
         Recordings longer than 30 s are always checked for whole passages that were never said and
         for speech the text does not cover; `check` adds nothing there.
+    sample_rate: the rate of a bare array of samples (16 kHz when not given).
     """
     wav = load_audio(audio, sample_rate)
     duration = len(wav) / SAMPLE_RATE
@@ -463,149 +481,145 @@ def align(
     words = words_of(text, language)
     if sounds is not None:
         words, word_sounds = given(sounds, words)
+        language = None
     elif not words:
         raise ValueError("no words to align: text is empty")
     elif language is None:
         raise ValueError(f"give language= (one of {', '.join(languages())}) or the sounds of each word as sounds=")
-
     if float(wav.min()) == float(wav.max()):
         raise ValueError("the recording is silent: every sample is the same")
-    wav = with_floor(reduce_echo(wav * np.float32(raise_by(wav))))
-    own = language if sounds is None else None
-    if speech.THREADS == 1:
+
+    gain = raise_by(wav)
+    if gain != 1.0:
+        wav = wav * np.float32(gain)  # not in place: the array may be the caller's
+    wav = with_floor(reduce_echo(wav))
+    if _at_once() == 1:
         lp, layers = speech.default()(wav)
-        mel, spelled = _prepare(wav, words, own)
+        mel, spelled = _prepare(wav, words, language)
     else:  # the speech model leaves cores idle, so the rest is done beside it
         with ThreadPoolExecutor(1) as beside:
-            prepared = beside.submit(_prepare, wav, words, own)
+            prepared = beside.submit(_prepare, wav, words, language)
             lp, layers = speech.default()(wav)
             mel, spelled = prepared.result()
     a, b = _speech_only(lp, len(wav))
-    shift = a / SAMPLE_RATE
     if b - a < len(wav):
         wav = wav[a:b]
         lp, layers = speech.default()(wav)
         mel = speech.raw_mel(wav)
+    seconds = len(wav) / SAMPLE_RATE  # without the silence taken off the ends
+    del wav  # the networks have what they need, and an hour of samples is 230 MB
     mel = speech.level(mel, on=speech.active(mel, lp))
-    net = network.default()
-    if sounds is None:
+    if language is not None:
         word_sounds = read(words, language, lp, spelled)
-    by_ear = sounds is None and _vowels_by_ear(language, words)
-    tried = VOWELS_TRIED.get(language, ("a", "i", "u"))
 
+    vowels = language if language is not None and _vowels_by_ear(language, words) else None
     if duration <= LONG:
-        if sum(len(w) for w in word_sounds) > len(wav) / SAMPLE_RATE * MOST_SOUNDS:
+        if sum(len(w) for w in word_sounds) > seconds * MOST_SOUNDS:
             raise ValueError(TOO_SHORT)
-        heard = net.listen(mel, layers, lp)
-        if by_ear and known(language) == "ar":
-            word_sounds = arabic_words.by_ear([bare(plain(w)) for w in words], word_sounds, lp, units)
-        elif by_ear:
-            flat, word = _flat(word_sounds)
-            first = search.decode(net.pairs(heard, flat, word), word)
-            if first is not None:
-                word_sounds = insert_vowels(word_sounds, _spans(word_sounds, first), lp, units, candidates=tried)
-        said = np.ones(len(words), bool)
-        if check:
-            said, path = checks.unsaid(net, heard, word_sounds)
-        else:
-            flat, word = _flat(word_sounds)
-            path = search.decode(net.pairs(heard, flat, word), word)
+        found = _align_short(words, word_sounds, vowels, mel, layers, lp, check)
+    else:
+        found = _align_long(words, word_sounds, vowels, mel, layers, lp)
+    return _finished(_build(words, found, seconds), found.uncovered, duration, a / SAMPLE_RATE, found.total, lp)
+
+
+class _Found(NamedTuple):
+    """What the search makes of a recording. start, end and the spreads: one value per sound of the words that were said."""
+
+    word_sounds: Sequence[Sequence[str]]
+    said: np.ndarray  # one bool per word
+    start: np.ndarray  # seconds, from where the speech begins
+    end: np.ndarray
+    start_spread: np.ndarray
+    end_spread: np.ndarray
+    total: float
+    uncovered: Sequence[tuple[float, float]] = ()  # speech that the text does not have
+
+
+def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check: bool) -> _Found:
+    """One search over the whole recording."""
+    net = network.default()
+    heard = net.listen(mel, layers, lp)
+    score = lambda s, w: net.pairs(heard, s, w)
+    if vowels:
+        word_sounds = _add_vowels(words, word_sounds, vowels, lp, score)
+    said, path = np.ones(len(words), bool), None
+    if check:
+        said, path = checks.unsaid(net, heard, word_sounds)
         if path is None:
             raise ValueError(TOO_SHORT)
-        if path.sure.mean() < search.UNSURE or search.too_long(path):
-            flat, word = _flat([w for w, here in zip(word_sounds, said) if here])
-            scores = net.pairs(heard, flat, word)
-            path, scores = search.let_go(scores, word, path)
-            if path.sure.mean() < search.UNSURE:
-                path = search.with_lengths(scores, word, flat, path)
-        return _finished(_build(words, word_sounds, said, path.start, path.end, path.start_spread, path.end_spread, len(wav) / SAMPLE_RATE), [], duration, shift, path.total, lp)
+    sounds, word = search.flat([w for w, here in zip(word_sounds, said) if here])
+    scores = score(sounds, word)
+    path = path or search.decode(scores, word)
+    if path is None:
+        raise ValueError(TOO_SHORT)
+    path, scores = search.let_go(scores, word, path)
+    if path.sure.mean() < search.UNSURE:
+        path = search.with_lengths(scores, word, sounds, path)
+    return _Found(word_sounds, said, path.start, path.end, path.start_spread, path.end_spread, path.total)
 
-    # a long recording: line it up roughly, then search it piece by piece
-    cache: dict = {}
 
-    def hear(f0: int, f1: int):
+def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp) -> _Found:
+    """The text lined up with the whole recording roughly, then searched piece by piece (see `long`)."""
+    net = network.default()
+
+    def hear(f0: int, f1: int) -> network.Heard:
         """What the networks hear from row f0 to row f1 (the last row: to the end of the audio), with what lies around it."""
         a, b = max(0, f0 - AROUND), min(len(lp), f1 + AROUND)
-        heard = net.listen(mel[4 * a : None if b == len(lp) else 4 * b], layers[a:b], lp[a:b])
-        return heard.part(4 * (f0 - a), None if f1 >= len(lp) else 4 * (f1 - a))
+        heard = net.listen(mel[speech.ROW_STEPS * a : None if b == len(lp) else speech.ROW_STEPS * b], layers[a:b], lp[a:b])
+        return heard.part(speech.ROW_STEPS * (f0 - a), None if f1 >= len(lp) else speech.ROW_STEPS * (f1 - a))
 
-    def listen(f0: int, f1: int):
-        if cache.get("rows") != (f0, f1):
-            cache["rows"], cache["heard"] = (f0, f1), hear(f0, f1)
-        return cache["heard"]
+    heard_last = functools.lru_cache(maxsize=1)(hear)  # many texts are tried on one stretch in a row
 
-    def line_up():
+    def line_up() -> long.Evidence:
         return long.Evidence(lp, [[u for s in w for u in units(s)] for w in word_sounds], unit_table())
 
+    def fit(f0: int, f1: int, part) -> float | None:
+        """How well these words fit that stretch; None when they do not fit in."""
+        sounds, word = search.flat(part)
+        total = search.total(net.pairs(heard_last(f0, f1), sounds, word), word) if sounds else search.NEG
+        return total if total > search.NEG / 2 else None
+
     ev = line_up()
-    if by_ear:  # add the vowels the script leaves out first: without them the text looks shorter than the speech
+    if vowels:  # these first: without them the text looks shorter than the speech
         word_sounds = list(word_sounds)
         for f0, f1, ws in long.pieces(ev):
-            part = [word_sounds[w] for w in ws]
-            if known(language) == "ar":
-                for w, with_vowels in zip(ws, arabic_words.by_ear([bare(plain(words[w])) for w in ws], part, lp[f0:f1], units)):
-                    word_sounds[w] = with_vowels
-                continue
-            flat, word = _flat(part)
-            path = search.decode(net.pairs(listen(f0, f1), flat, word), word)
-            if path is not None:
-                for w, with_vowels in zip(ws, insert_vowels(part, _spans(part, path), lp[f0:f1], units, candidates=tried)):
-                    word_sounds[w] = with_vowels
+            score = lambda s, w: net.pairs(heard_last(f0, f1), s, w)
+            for w, full in zip(ws, _add_vowels([words[w] for w in ws], [word_sounds[w] for w in ws], vowels, lp[f0:f1], score)):
+                word_sounds[w] = full
         ev = line_up()
+    long.refine(ev, word_sounds, fit, at_once=_at_once())
+    heard_last.cache_clear()
 
-    def score(f0: int, f1: int, part) -> float:
-        flat, word = _flat(part)
-        if not flat:
-            raise ValueError("nothing left")
-        z = search.total(net.pairs(listen(f0, f1), flat, word), word)
-        if not z > search.NEG / 2:
-            raise ValueError("too short")
-        return z
-
-    long.refine(ev, word_sounds, score, at_once=1 if speech.THREADS == 1 else 4)
-    cache.clear()
-    cut = long.pieces(ev)
-
-    def place(piece):
+    def place(piece) -> search.Path:
+        """The path over the sounds of a piece, in seconds from the start of the recording."""
         f0, f1, ws = piece
         r0, r1, front, behind = long.widened(ev, f0, f1, ws)
-        flat, word = _flat([word_sounds[w] for w in ([ws[0] - 1] if front else []) + ws + ([ws[-1] + 1] if behind else [])])
-        scores = net.pairs(hear(r0, r1), flat, word)
+        before, after = word_sounds[ws[0] - 1] if front else [], word_sounds[ws[-1] + 1] if behind else []
+        sounds, word = search.flat([before] * front + [word_sounds[w] for w in ws] + [after] * behind)
+        own, count = slice(len(before), len(sounds) - len(after)), len(sounds) - len(before) - len(after)
+        scores = net.pairs(hear(r0, r1), sounds, word)
         path = search.decode(scores, word)
-        if path is not None and search.too_long(path):
-            path, _ = search.let_go(scores, word, path)
-        own = slice(len(word_sounds[ws[0] - 1]) if front else 0, len(flat) - (len(word_sounds[ws[-1] + 1]) if behind else 0))
-        if path is not None:  # in seconds from the start of the recording, without the borrowed words
-            at = r0 * speech.FRAME
-            path = path._replace(start=path.start[own] + at, end=path.end[own] + at, start_spread=path.start_spread[own], end_spread=path.end_spread[own], total=path.total * len(flat[own]) / len(flat))
-        return flat[own], path
+        if path is None:  # no room for the words: spread them evenly and give no margins
+            edges, unknown = np.linspace(f0, f1, count + 1) * speech.FRAME, np.full(count, np.nan)
+            return search.Path(edges[:-1], edges[1:], unknown, unknown, unknown, 0.0)
+        path, _ = search.let_go(scores, word, path)
+        at = r0 * speech.FRAME
+        return search.Path(path.start[own] + at, path.end[own] + at, path.sure[own], path.start_spread[own], path.end_spread[own], path.total * count / len(sounds))
 
     # the pieces do not depend on each other, so a few are searched at a time
-    with ThreadPoolExecutor(min(1 if speech.THREADS == 1 else 4, max(len(cut), 1))) as pool:
+    cut = long.pieces(ev)
+    with ThreadPoolExecutor(min(_at_once(), max(len(cut), 1))) as pool:
         placed = list(pool.map(place, cut))
-    start, end, spread_a, spread_b = [], [], [], []
-    for (f0, f1, ws), (flat, path) in zip(cut, placed):
-        if path is None:  # no room for the words: spread them evenly and give no margins
-            edges = np.linspace(f0, f1, len(flat) + 1) * speech.FRAME
-            start += list(edges[:-1])
-            end += list(edges[1:])
-            spread_a += [np.nan] * len(flat)
-            spread_b += [np.nan] * len(flat)
-            continue
-        start += list(path.start)
-        end += list(path.end)
-        spread_a += list(path.start_spread)
-        spread_b += list(path.end_spread)
+    start, end, start_spread, end_spread = (np.concatenate([getattr(p, name) for p in placed] or [np.zeros(0)]) for name in ("start", "end", "start_spread", "end_spread"))
     uncovered = [(round(a, 2), round(b, 2)) for a, b in ev.uncovered()]
-    total = sum(path.total for _, path in placed if path is not None)
-    return _finished(_build(words, word_sounds, ev.said, start, end, np.array(spread_a), np.array(spread_b), len(wav) / SAMPLE_RATE), uncovered, duration, shift, total, lp)
+    return _Found(word_sounds, ev.said, start, end, start_spread, end_spread, sum(p.total for p in placed), uncovered)
 
 
 AT_EDGE = 0.03  # seconds: a word placed this close to the start or the end of the recording begins or ends there
 POOR_FIT = 2.7  # under this the text is probably not what was said
 
 
-def _finished(words: list[Word], uncovered, duration: float, shift: float, total: float, lp: np.ndarray) -> Alignment:
+def _finished(words: list[Word], uncovered: Sequence[tuple[float, float]], duration: float, shift: float, total: float, lp: np.ndarray) -> Alignment:
     """The result, moved by the seconds of silence that were taken off the front, with the verdict on the text."""
     if shift:
         for w in words:
@@ -625,10 +639,10 @@ def _finished(words: list[Word], uncovered, duration: float, shift: float, total
             said[-1].sounds[-1].end = round(duration, 4)
     n = sum(len(w.sounds) for w in words)
     if not n:
-        return Alignment(words, uncovered, duration, None, "none of the text was found in the recording")
+        return Alignment(words, list(uncovered), duration, None, "none of the text was found in the recording")
     fit = round(checks.fit(total, n, lp), 2)
     poor = "the text does not seem to match the recording: check the text, the language and that there is speech"
-    return Alignment(words, uncovered, duration, fit, poor if fit < POOR_FIT else None)
+    return Alignment(words, list(uncovered), duration, fit, poor if fit < POOR_FIT else None)
 
 
 KEPT = 1.0  # seconds of silence kept before the first and after the last sound heard
@@ -642,7 +656,7 @@ def _speech_only(lp: np.ndarray, n: int) -> tuple[int, int]:
     heard = np.flatnonzero(lp.argmax(axis=1) >= speech.FIRST_SOUND)
     if not len(heard):
         return 0, n
-    row, keep = int(speech.FRAME * SAMPLE_RATE), int(KEPT / speech.FRAME)
+    row, keep = speech.ROW_SAMPLES, int(KEPT / speech.FRAME)
     a, b = max(0, int(heard[0]) - keep) * row, min(n, (int(heard[-1]) + keep + 2) * row)
     return (a, b) if n - (b - a) >= WORTH * SAMPLE_RATE else (0, n)
 
@@ -653,7 +667,7 @@ def _one(item, language, check):
             raise ValueError("each item must be (audio, text) or (audio, text, language)")
         audio, text, *own = item
         return align(audio, text, own[0] if own else language, check=check)
-    except Exception as e:  # noqa: BLE001  (handed back in place of the result)
+    except Exception as e:  # handed back in place of the result
         return e
 
 
@@ -666,7 +680,7 @@ def _started(jobs) -> bool:
 
 
 def _worker():
-    speech.THREADS = network.THREADS = letters.THREADS = 1  # one core per process: the processes are the parallelism
+    speech.THREADS = network.THREADS = letters.THREADS = 1  # one core per process
     speech.AT_ONCE = 1
 
 
@@ -677,7 +691,7 @@ def align_many(items, language: str | None = None, *, check: bool = False, worke
         audio: arrays are copied to the worker.
     Returns one result per item, in order: an Alignment, or the exception that item raised (a bad
     file does not stop the rest). Each process loads its own copy of the models, about 0.3 GB, and
-    a long recording needs its own memory on top (about 2.4 GB for an hour), so keep `workers`
+    a long recording needs its own memory on top (about 1 GB for an hour), so keep `workers`
     small for long recordings. Call it under `if __name__ == "__main__":` in a script.
     """
     import multiprocessing

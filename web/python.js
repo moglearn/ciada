@@ -2,7 +2,7 @@
 // once and the audio stays in this tab.
 import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
 
-let py, models, align;
+let py, models, align, known;
 const EXTRA = { zh: ["pypinyin"] }; // fetched only for the language that needs them
 
 function ask(message, transfer) {
@@ -73,6 +73,7 @@ sys.modules["onnxruntime"] = ort
 
 import ciada
 from ciada import formats
+from ciada.codes import known
 
 def align(samples, rate, text, language, check):
     a = ciada.align((np.asarray(samples.to_py(), np.float32), int(rate)), text, language, check=check)
@@ -107,16 +108,18 @@ async function start({ wheel }) {
   py.registerJsModule("ciada_host", host);
   py.runPython(SETUP);
   align = py.globals.get("align");
+  known = py.globals.get("known");
   const codes = py.runPython("import json; json.dumps(list(ciada.languages()))");
   tell(1);
   return JSON.parse(codes);
 }
 
 async function work(job) {
-  if (EXTRA[job.language]) {
+  const code = job.language ? known(job.language) : null; // "zh-CN" and "Chinese" are "zh"
+  if (EXTRA[code]) {
     await py.loadPackage("micropip", { messageCallback: () => {} });
-    await py.pyimport("micropip").install(EXTRA[job.language]);
-    delete EXTRA[job.language];
+    await py.pyimport("micropip").install(EXTRA[code]);
+    delete EXTRA[code];
   }
   const t = performance.now();
   const out = JSON.parse(align(job.samples, job.rate, job.text, job.language, !!job.check));

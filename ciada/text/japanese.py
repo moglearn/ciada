@@ -15,7 +15,7 @@ _CONSONANTS = {
     "w": "w", "v": "v", "ny": "ɲ",
 }
 # consonant + y, said as two sounds
-_WITH_GLIDE = {"ky": "k", "gy": "g", "hy": "h", "by": "b", "py": "p", "my": "m", "ry": "r", "dy": "d", "ty": "t"}
+_WITH_GLIDE = {"ky": "k", "gy": "g", "hy": "h", "by": "b", "py": "p", "my": "m", "ry": "r", "dy": "d", "ty": "t", "fy": "f"}
 
 _SMALL = set("ャュョァィゥェォヮ")
 _NASAL, _STOP = "N", "Q"  # ン and ッ
@@ -52,7 +52,7 @@ _KANA.update({
     "テュ": ("ty", "u"), "デュ": ("dy", "u"), "スィ": ("s", "i"), "ズィ": ("z", "i"),
     "クァ": ("kw", "a"), "クィ": ("kw", "i"), "クェ": ("kw", "e"), "クォ": ("kw", "o"),
     "クヮ": ("kw", "a"), "グァ": ("gw", "a"), "グヮ": ("gw", "a"),
-    "フュ": ("fy", "u"), "ヴュ": ("by", "u"), "ウォ": ("w", "o"),
+    "フュ": ("fy", "u"), "ヴュ": ("by", "u"),
 })
 
 
@@ -125,9 +125,7 @@ def read_kana(word: str, *, keep_length: bool = False) -> list[str] | None:
             sounds.append(_nasal(next_consonant))
         else:
             if consonant:
-                if consonant == "h" and vowel == "u":
-                    sounds.append("f")
-                elif consonant in _WITH_GLIDE:
+                if consonant in _WITH_GLIDE:
                     sounds += [_WITH_GLIDE[consonant], "j"]
                 else:
                     sounds.append(_CONSONANTS.get(consonant, consonant))

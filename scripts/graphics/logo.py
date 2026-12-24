@@ -1,4 +1,4 @@
-"""The Ciada logo as outlines: logo-light.svg, logo-dark.svg, logo-mark.svg, favicon.svg.
+"""The Ciada logo as outlines: site/assets/logo-light.svg and favicon.svg, and Pronunciada's name for the links to it.
 
     python scripts/graphics/logo.py
 
@@ -60,13 +60,9 @@ def tile(background: str | None = "#fff", color: str = "#000", size: int = 100) 
 
 
 if __name__ == "__main__":
-    for folder in (ROOT / "docs/assets", ROOT / "site/assets"):
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / "logo-light.svg").write_text(wordmark("#000"), encoding="utf-8")
-        (folder / "logo-dark.svg").write_text(wordmark("#fff"), encoding="utf-8")
+    (ROOT / "site/assets/logo-light.svg").write_text(wordmark("#000"), encoding="utf-8")
     from kin import name
     (ROOT / "docs/assets/pronunciada-light.svg").write_text(name("#9aa39f", "#0c8a5a"), encoding="utf-8")
     (ROOT / "docs/assets/pronunciada-dark.svg").write_text(name("#77807c", "#7df0b8"), encoding="utf-8")
     (ROOT / "site/assets/pronunciada.svg").write_text(name("#aab5af", "#000"), encoding="utf-8")
-    (ROOT / "docs/assets/logo-mark.svg").write_text(tile(None), encoding="utf-8")
     (ROOT / "site/assets/favicon.svg").write_text(tile(), encoding="utf-8")

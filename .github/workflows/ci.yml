@@ -10,6 +10,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: tests (${{ matrix.os }}, py${{ matrix.python }})
@@ -22,25 +25,28 @@ jobs:
         include:
           - {os: windows-latest, python: "3.12"}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: pyproject.toml
-      - run: pip install -e ".[any,th,zh,yue]" pytest
+      - run: pip install -e ".[any,th,zh,yue]" pytest onnx
+      - if: runner.os == 'Linux'
+        run: pip install -e ".[ja]"
       - run: pytest -q
 
   wheel:
     name: install the wheel and align a clip
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: |
           pip install build twine
+          python scripts/benchmarks_page.py && git diff --exit-code docs/BENCHMARKS.md  # generated from docs/benchmarks.json
           python -m build
           twine check dist/*
           python -m venv /tmp/clean
@@ -52,6 +58,6 @@ jobs:
     name: build the image and align a clip
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t ciada .
       - run: docker run --rm --network none -v "$PWD/site/samples:/work" ciada en.mp3 "The Internet combines elements of both mass and interpersonal communication." en

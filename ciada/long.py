@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import bisect
 import collections
+import functools
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Sequence
 
@@ -32,6 +33,9 @@ MIN_EXTRA = 2.0  # seconds of speech before it is reported as not covered
 WEAK = 0.5  # under this share of matched sounds, unmatched speech is not reported
 NEARBY = 0.3  # nor where less than this share is matched in the speech on either side of it
 LONG_EXTRA = 10.0  # seconds it must last where that share is under WEAK
+UNMATCHED_WORDS, UNMATCHED_WORD = 0.3, 0.2  # a stretch of the text is looked at where less than this share is matched over five words, and in the words at its ends
+UNMATCHED_HEARD, HEARD_SPAN = 0.25, 21  # a stretch of what was heard, where less than this share is matched over so many sounds
+BESIDE = 300  # sounds on either side that tell how well the voice is recognized
 FULL_TABLE = 25_000_000  # largest gap matched by a full table
 KEEP_LINE = -2.8  # taking a passage out may cost the model at most this much per sound
 DENSE_SPAN, DENSE = 31, 0.35  # a solid match has at least this share matched in the sounds around it
@@ -53,7 +57,7 @@ def heard(log_probs: np.ndarray) -> list[list[int]]:
 
 
 def _around(x: np.ndarray, n: int) -> np.ndarray:
-    """The sum of the n values centred on each one (n odd), as many as there are in x however short it is."""
+    """The sum of the n values centered on each one (n odd), as many as there are in x however short it is."""
     c = np.concatenate([[0.0], np.cumsum(x)])
     t = np.arange(len(x))
     return c[np.minimum(t + n // 2 + 1, len(x))] - c[np.maximum(t - n // 2, 0)]
@@ -180,7 +184,7 @@ def written_differently(a, b, table: np.ndarray, few: float = 0.3, reach: float 
     """Symbols the text uses and the speech model does not -> the symbol the model uses in their place.
 
     A text may write a sound with a symbol the speech model hardly ever puts out (Japanese ɯ, ɕ),
-    while the model puts out a neighbouring symbol the text hardly ever has (u, ʃ). Counting both
+    while the model puts out a neighboring symbol the text hardly ever has (u, ʃ). Counting both
     sides shows which symbols are orphans; each orphan of the text goes to the closest orphan of
     the model, if one is close enough in place, manner and voicing.
     """
@@ -262,6 +266,49 @@ def _cheapest(size, weight, cost, lo: int, hi: int) -> tuple[int, int]:
     return best[1:] if best else (lo, hi)
 
 
+class _Matches:
+    """The sounds heard (a) matched to those of the text (b).
+
+    pairs: (place in a, place in b) of each match, mi and mj the same as arrays. solid: which of them can be trusted.
+    pace: heard sounds per written sound."""
+
+    def __init__(self, a: list[int], b: list[int], table: np.ndarray | None):
+        if table is not None:
+            other = written_differently(a, b, table)
+            b = [other.get(x, x) for x in b]
+        P = match(a, b)
+        merged = same_sound(a, b, P)
+        if any(k != v for k, v in merged.items()):
+            a, b = [merged[x] for x in a], [merged[x] for x in b]
+            P = match(a, b)
+        self.a, self.b, self.pairs = a, b, P
+        self.mi, self.mj = np.array([i for i, _ in P], int), np.array([j for _, j in P], int)
+        self.pace = max(len(a), 1) / max(len(b), 1)
+        # A match counts as solid when it sits in a run of three and most of what is around it, on
+        # both sides, is matched too. Where one side has a long stretch the other lacks, the few
+        # sounds of the short side always find partners somewhere in it, some of them in runs.
+        have = set(P)
+        in_run = [any((i + k, j + k) in have and (i + n, j + n) in have for k, n in ((-1, 1), (1, 2), (-1, -2))) for i, j in P]
+        dense = [self._dense(len(side), at)[at] >= DENSE for side, at in ((a, self.mi), (b, self.mj))]
+        self.solid = np.array(in_run, bool) & dense[0] & dense[1]
+
+    @staticmethod
+    def _dense(n: int, at: np.ndarray) -> np.ndarray:
+        hit = np.zeros(n)
+        hit[at] = 1
+        return _around(hit, DENSE_SPAN) / DENSE_SPAN
+
+    def around(self, lo: int, hi: int, key: np.ndarray) -> tuple[tuple[int, int], tuple[int, int]]:
+        """The nearest solid matches on either side of [lo, hi), places in the side that `key` (mi or mj) is of."""
+        left = int(np.searchsorted(key, lo)) - 1
+        right = int(np.searchsorted(key, hi))
+        while left >= 0 and not self.solid[left]:
+            left -= 1
+        while right < len(self.pairs) and not self.solid[right]:
+            right += 1
+        return self.pairs[left] if left >= 0 else (-1, -1), self.pairs[right] if right < len(self.pairs) else (len(self.a), len(self.b))
+
+
 class Evidence:
     """What the rough line-up found.
 
@@ -274,82 +321,47 @@ class Evidence:
     """
 
     def __init__(self, log_probs: np.ndarray, word_units: Sequence[Sequence[int]], table: np.ndarray | None = None):
-        H = self.heard = heard(log_probs)
+        self.heard = heard(log_probs)
         self.rows = len(log_probs)
-        a = [h[0] for h in H]
-        b = [u for w in word_units for u in w]
-        of_word = [i for i, w in enumerate(word_units) for _ in w]
-        nw, na, nb = len(word_units), len(a), len(b)
-        size = np.array([max(len(w), 1) for w in word_units], float)
-        begin = np.concatenate([[0], np.cumsum([len(w) for w in word_units])]).astype(int)
+        self._of_word = [i for i, w in enumerate(word_units) for _ in w]
+        self._begin = np.concatenate([[0], np.cumsum([len(w) for w in word_units])]).astype(int)
+        m = _Matches([h[0] for h in self.heard], [u for w in word_units for u in w], table)
+        self.matched = len(m.pairs) / max(len(m.b), 1)
+        self.said = np.ones(len(word_units), bool)
+        self.blocks = self._never_said(m)
+        for i, j in self.blocks:
+            self.said[i:j] = False
+        self.extra = self._not_covered(m)
 
-        if table is not None:
-            other = written_differently(a, b, table)
-            b = [other.get(x, x) for x in b]
-        P = match(a, b)
-        merged = same_sound(a, b, P)
-        if any(k != v for k, v in merged.items()):
-            a, b = [merged[x] for x in a], [merged[x] for x in b]
-            P = match(a, b)
-        self.matched = len(P) / max(nb, 1)
-        hit = np.zeros(nw)
-        heard_hit = np.zeros(na)
-        for i, j in P:
-            hit[of_word[j]] += 1
-            heard_hit[i] = 1
-        mi = np.array([p[0] for p in P], int)
-        mj = np.array([p[1] for p in P], int)
-        pace = max(na, 1) / max(nb, 1)  # heard sounds per written sound
-        have = set(P)
-        # A match counts as solid when it sits in a run of three and most of what is around it, on
-        # both sides, is matched too. Where one side has a long stretch the other lacks, the few
-        # sounds of the short side always find partners somewhere in it, some of them in runs.
-        text_hit = np.zeros(nb)
-        text_hit[mj] = 1
-        dense_a = _around(heard_hit, DENSE_SPAN) / DENSE_SPAN
-        dense_b = _around(text_hit, DENSE_SPAN) / DENSE_SPAN
-        solid = np.array(
-            [
-                (
-                    ((i - 1, j - 1) in have and (i + 1, j + 1) in have)
-                    or ((i + 1, j + 1) in have and (i + 2, j + 2) in have)
-                    or ((i - 1, j - 1) in have and (i - 2, j - 2) in have)
-                )
-                and dense_a[i] >= DENSE
-                and dense_b[j] >= DENSE
-                for i, j in P
-            ],
-            bool,
-        )
+        in_extra = np.zeros(len(m.a), bool)
+        for i, j in self.extra:
+            in_extra[i:j] = True
+        self.first: list[int | None] = [None] * len(word_units)
+        self.last: list[int | None] = [None] * len(word_units)
+        for (i, j), ok in zip(m.pairs, m.solid):
+            w = self._of_word[j]
+            if ok and not in_extra[i] and self.said[w]:
+                self.last[w] = self.heard[i][2]
+                if self.first[w] is None:
+                    self.first[w] = self.heard[i][1]
 
-        def around(lo, hi, key):
-            """The nearest solid matches on either side of [lo, hi)."""
-            left = int(np.searchsorted(key, lo)) - 1
-            right = int(np.searchsorted(key, hi))
-            while left >= 0 and not solid[left]:
-                left -= 1
-            while right < len(P) and not solid[right]:
-                right += 1
-            return ((mi[left], mj[left]) if left >= 0 else (-1, -1)), ((mi[right], mj[right]) if right < len(P) else (na, nb))
-
-        self.said = np.ones(nw, bool)
-        self.blocks: list[tuple[int, int]] = []
-        own = hit / size
-        near = _around(hit, 5) / _around(size, 5)
-        for i, j in _stretches(near < 0.3, own < 0.2):
-            (iL, jL), (iR, jR) = around(begin[i], begin[j], mj)
-            surplus = (jR - jL - 1) - (iR - iL - 1) / pace
+    def _never_said(self, m: _Matches) -> list[tuple[int, int]]:
+        """Passages of the text, as (first word, end word), that nothing heard belongs to."""
+        begin, of_word, nw, nb = self._begin, self._of_word, len(self.said), len(m.b)
+        size = np.maximum(np.diff(begin), 1).astype(float)
+        hit = np.bincount(np.asarray(of_word, int)[m.mj], minlength=nw).astype(float)
+        blocks: list[tuple[int, int]] = []
+        for i, j in _stretches(_around(hit, 5) / _around(size, 5) < UNMATCHED_WORDS, hit / size < UNMATCHED_WORD):
+            (iL, jL), (iR, jR) = m.around(begin[i], begin[j], m.mj)
+            surplus = (jR - jL - 1) - (iR - iL - 1) / m.pace
             if surplus < MIN_SOUNDS:
                 continue
             if (jR - jL) * (iR - iL) <= FULL_TABLE:
-                g0, g1 = one_gap(a[iL + 1 : iR], b[jL + 1 : jR])
+                g0, g1 = one_gap(m.a[iL + 1 : iR], m.b[jL + 1 : jR])
                 inside = np.zeros(nb, bool)
                 inside[jL + 1 + g0 : jL + 1 + g1] = True
-                ws = [
-                    w
-                    for w in range(of_word[min(jL + 1, nb - 1)], of_word[max(jR - 1, 0)] + 1)
-                    if begin[w + 1] > begin[w] and inside[begin[w] : begin[w + 1]].mean() >= 0.5
-                ]
+                around = range(of_word[min(jL + 1, nb - 1)], of_word[max(jR - 1, 0)] + 1)
+                ws = [w for w in around if begin[w + 1] > begin[w] and inside[begin[w] : begin[w + 1]].mean() >= 0.5]
                 if len(ws) < 2:
                     continue
                 s, e = ws[0], ws[-1] + 1
@@ -357,47 +369,41 @@ class Evidence:
                 wl = of_word[jL + 1] if jL + 1 < nb else nw - 1
                 wr = of_word[jR - 1] + 1 if jR - 1 >= 0 else 0
                 s, e = _cheapest(surplus, size, hit, max(min(wl, i), 0), min(max(wr, j), nw))
-            if not self.blocks or s >= self.blocks[-1][1]:
-                self.blocks.append((s, e))
-                self.said[s:e] = False
+            if not blocks or s >= blocks[-1][1]:
+                blocks.append((s, e))
+        return blocks
 
-        self.extra: list[tuple[int, int]] = []
-        if na and len(P) >= WEAK * nb:
-            near = _around(heard_hit, 21) / 21
-            for s, e in _stretches(near < 0.25, heard_hit < 0.5):
-                (iL, jL), (iR, jR) = around(s, e, mi)
-                surplus = (iR - iL - 1) - (jR - jL - 1) * pace
-                if surplus < MIN_SOUNDS:
-                    continue
-                if (jR - jL) * (iR - iL) <= FULL_TABLE:
-                    g0, g1 = one_gap(b[jL + 1 : jR], a[iL + 1 : iR])
-                    s2, e2 = iL + 1 + g0, iL + 1 + g1
-                else:
-                    s2, e2 = _cheapest(surplus, np.ones(na), heard_hit, iL + 1, iR)
-                if e2 - s2 < MIN_SOUNDS:
-                    continue
-                # What is matched outside the two anchors says how well this voice is recognized at
-                # all. Inside them the count is no guide: a short text spreads over a long stretch.
-                around_it = np.concatenate([heard_hit[max(0, iL - 300) : iL + 1], heard_hit[iR : iR + 300]])
-                nearby = around_it.mean() if len(around_it) else 1.0
-                seconds = (H[e2 - 1][2] - H[s2][1]) * FRAME
-                # a poorly recognized voice leaves short unmatched stretches of its own
-                if nearby < NEARBY or seconds < (MIN_EXTRA if nearby >= WEAK else LONG_EXTRA):
-                    continue
-                if not self.extra or s2 >= self.extra[-1][1]:
-                    self.extra.append((s2, e2))
-
-        in_extra = np.zeros(na, bool)
-        for s2, e2 in self.extra:
-            in_extra[s2:e2] = True
-        self.first: list[int | None] = [None] * nw
-        self.last: list[int | None] = [None] * nw
-        for (i, j), ok in zip(P, solid):
-            w = of_word[j]
-            if ok and not in_extra[i] and self.said[w]:
-                self.last[w] = H[i][2]
-                if self.first[w] is None:
-                    self.first[w] = H[i][1]
+    def _not_covered(self, m: _Matches) -> list[tuple[int, int]]:
+        """Stretches of what was heard, as (first, end), that the text does not have."""
+        extra: list[tuple[int, int]] = []
+        na, nb = len(m.a), len(m.b)
+        if not na or len(m.pairs) < WEAK * nb:
+            return extra
+        hit = np.zeros(na)
+        hit[m.mi] = 1
+        for i, j in _stretches(_around(hit, HEARD_SPAN) / HEARD_SPAN < UNMATCHED_HEARD, hit < 0.5):
+            (iL, jL), (iR, jR) = m.around(i, j, m.mi)
+            surplus = (iR - iL - 1) - (jR - jL - 1) * m.pace
+            if surplus < MIN_SOUNDS:
+                continue
+            if (jR - jL) * (iR - iL) <= FULL_TABLE:
+                g0, g1 = one_gap(m.b[jL + 1 : jR], m.a[iL + 1 : iR])
+                s, e = iL + 1 + g0, iL + 1 + g1
+            else:
+                s, e = _cheapest(surplus, np.ones(na), hit, iL + 1, iR)
+            if e - s < MIN_SOUNDS:
+                continue
+            # What is matched outside the two anchors says how well this voice is recognized at
+            # all. Inside them the count is no guide: a short text spreads over a long stretch.
+            beside = np.concatenate([hit[max(0, iL - BESIDE) : iL + 1], hit[iR : iR + BESIDE]])
+            nearby = beside.mean() if len(beside) else 1.0
+            seconds = (self.heard[e - 1][2] - self.heard[s][1]) * FRAME
+            # a poorly recognized voice leaves short unmatched stretches of its own
+            if nearby < NEARBY or seconds < (MIN_EXTRA if nearby >= WEAK else LONG_EXTRA):
+                continue
+            if not extra or s >= extra[-1][1]:
+                extra.append((s, e))
+        return extra
 
     def cut_row(self, w: int) -> int | None:
         """A row between word w - 1 and word w, or None when the matches do not give one."""
@@ -416,13 +422,13 @@ class Evidence:
         return [(FRAME * H[a][1] + FIRST_FRAME, FRAME * H[b - 1][2] + FIRST_FRAME) for a, b in self.extra]
 
 
-Score = Callable[[int, int, Sequence[Sequence[str]]], float]
+Score = Callable[[int, int, Sequence[Sequence[str]]], float | None]
 
 
 def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, reach: int = 10, context: int = 12, keep_line: float = KEEP_LINE, at_once: int = 1) -> None:
     """Let the exact model place each never-said passage, or overrule it.
 
-    score(first row, end row, sounds per word): how well those words fit that stretch of audio.
+    score(first row, end row, sounds per word): how well those words fit that stretch of audio, None when they do not fit in.
     The passage is slid up to `reach` words either way and left where the rest fits best. If
     taking it out costs more than `keep_line` per sound even there, it was said after all.
     at_once: positions tried at the same time.
@@ -442,12 +448,7 @@ def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, rea
         if f1 - f0 > MAX_ROWS:  # too little matched around it to give the model a bounded stretch
             continue
 
-        def tried(part):
-            try:
-                return score(f0, f1, part)
-            except ValueError:
-                return None
-
+        tried = functools.partial(score, f0, f1)
         everything = tried(word_sounds[lo:hi])  # first and alone, so that the audio is listened to once
         shifts = range(-min(reach, s - lo - 1), min(reach, hi - e - 1) + 1)
         with ThreadPoolExecutor(at_once) as pool:

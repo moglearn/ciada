@@ -8,6 +8,7 @@ the recording supply the short vowels. Vowel marks are used when the text has th
 from __future__ import annotations
 
 import re
+import unicodedata
 
 VOWELS = frozenset("aeiouɑɛɪʊəɔæyøɯɤɐɒʌœɵ")
 
@@ -137,7 +138,7 @@ def read_arabic_script(word: str, lang: str = "ar") -> list[str] | None:
     out: list[str] = []
     if lang in ("fa", "ps"):
         if word == "و":
-            return ["o" if lang == "fa" else "a", "w"][: 1 if lang == "fa" else 2]
+            return ["o"] if lang == "fa" else ["a", "w"]
         if len(word) > 1 and word[0] == "ا":  # a first alef only carries a vowel
             out.append("i" if word[1] in "یيى" else "u" if word[1] == "و" else "a")
             word = word[2:] if word[1] in "یيىو" else word[1:]
@@ -171,8 +172,6 @@ def read_arabic_script(word: str, lang: str = "ar") -> list[str] | None:
 def read_hebrew(word: str) -> list[str] | None:
     """Sounds of one word in Hebrew letters: the consonants, the vowels the letters do show (ו י and a
     final ה), and vowel points when the text has them. `choose.insert_vowels` supplies the rest."""
-    import unicodedata
-
     w = [c for c in unicodedata.normalize("NFD", str(word).strip()) if c not in "\u05bc\u05bd\u05bf\u05c1\u05c2\u05be-\"״"]
     if "".join(w) in _HEBREW_WORDS:
         return list(_HEBREW_WORDS["".join(w)])

@@ -7,5 +7,7 @@ The models in ciada/weights are derived from or were trained with:
   cutting it down and training it further.
 - The CMU Pronouncing Dictionary, copyright 1993-2015 Carnegie Mellon University, used to teach letters.onnx.
 
+The recordings the models learned from are listed in docs/TRAINING-DATA.md.
+
 The optional extra "any" installs the universal romanizer software 'uroman' written by Ulf Hermjakob, USC Information
 Sciences Institute (2015-2020).

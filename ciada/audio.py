@@ -92,7 +92,7 @@ def load_audio(src, sample_rate: int | None = None) -> np.ndarray:
     if isinstance(src, tuple) and len(src) == 2 and np.ndim(src[1]) == 0 and np.ndim(src[0]) >= 1:
         wav, rate = _mono_float(src[0]), src[1]
     elif isinstance(src, (np.ndarray, list, tuple)):
-        wav, rate = _mono_float(src), sample_rate or SAMPLE_RATE
+        wav, rate = _mono_float(src), SAMPLE_RATE if sample_rate is None else sample_rate
     else:
         try:
             import soundfile
@@ -181,25 +181,32 @@ class Stream:
 
 
 FLOOR = -65.0  # dBFS: the hiss put under digital silence
+_BLOCK = 60 * SAMPLE_RATE  # samples looked at in one go, so that a long recording is not copied whole
 DEAD = 1e-9  # mean square (-90 dBFS) under which 10 ms count as digital silence
 
 
 @functools.lru_cache(maxsize=1)
 def _hiss() -> np.ndarray:
-    return np.random.default_rng(0).standard_normal(SAMPLE_RATE + 7).astype(np.float32)
+    return np.random.default_rng(0).standard_normal(SAMPLE_RATE + 7).astype(np.float32) * np.float32(10 ** (FLOOR / 20))
 
 
-def with_floor(wav: np.ndarray, level: float | None = None) -> np.ndarray:
+def with_floor(wav: np.ndarray) -> np.ndarray:
     """The audio with a hiss nobody would hear in place of digital silence.
 
     Noise gates and editors leave stretches of exact zeros. They are unlike any real pause: the networks
     never met them, and over some seconds of them a sound may be stretched across."""
-    n = SAMPLE_RATE // 100
-    dead = np.square(np.pad(wav, (0, -len(wav) % n)).reshape(-1, n)).mean(1) < DEAD
+    n, hiss = SAMPLE_RATE // 100, _hiss()
+    whole = len(wav) // n * n
+    power = [np.square(wav[a : min(a + _BLOCK, whole)].reshape(-1, n)).mean(1) for a in range(0, whole, _BLOCK)]
+    power.append(np.square(wav[whole:]).sum(keepdims=True) / n)  # the last, shorter one
+    dead = np.concatenate(power) < DEAD
     if not dead.any():
         return wav
-    hiss = np.resize(_hiss(), len(wav)) * np.float32(10 ** ((FLOOR if level is None else level) / 20))
-    return wav + hiss * np.repeat(dead, n)[: len(wav)]
+    wav = wav.copy()
+    for k in np.flatnonzero(dead):
+        part = wav[k * n : (k + 1) * n]
+        part += hiss[np.arange(k * n, k * n + len(part)) % len(hiss)]
+    return wav
 
 
 def raise_by(wav: np.ndarray, target: float = -18.0) -> float:
@@ -207,12 +214,15 @@ def raise_by(wav: np.ndarray, target: float = -18.0) -> float:
 
     The mel bands have a fixed floor, and what a very quiet recording has below it is lost. A constant
     offset and mains hum do not count as loudness."""
-    n = SAMPLE_RATE // 40
+    n = SAMPLE_RATE // 40  # 25 ms
     if len(wav) < n:
         return 1.0
-    fast = wav[: len(wav) // n * n].reshape(-1, n // 40, 40)  # 2.5 ms at a time, less its mean: what is above about 200 Hz
-    fast = fast - fast.mean(2, keepdims=True)
-    power = np.square(fast, dtype=np.float32).mean((1, 2))
+    power = []
+    for a in range(0, len(wav) // n * n, _BLOCK):
+        fast = wav[a : min(a + _BLOCK, len(wav) // n * n)].reshape(-1, n // 40, 40)
+        fast = fast - fast.mean(2, keepdims=True)  # 2.5 ms at a time, less its mean: what is above about 200 Hz
+        power.append(np.square(fast, dtype=np.float32).mean((1, 2)))
+    power = np.concatenate(power)
     usual, loudest = np.percentile(power, (90, 99))
     level = 10 * np.log10(max(usual, loudest / 10, 1e-20))  # the second when speech is a small part of the recording
     return float(10 ** (min(max(target - level, 0.0), 100.0) / 20))

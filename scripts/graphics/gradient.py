@@ -1,4 +1,4 @@
-"""The green field behind the cards: docs/assets/gradient.jpg and site/assets/gradient.jpg.
+"""The green field behind the cards: site/assets/gradient.jpg.
 
 Soft lights on near-black, bent by a slow wave, with a fine grain so that it does not show bands.
 """
@@ -47,5 +47,4 @@ def save(path, w: int, h: int, quality: int = 4) -> None:
 
 
 if __name__ == "__main__":
-    save(ROOT / "docs/assets/gradient.jpg", 1800, 900)
     save(ROOT / "site/assets/gradient.jpg", 1800, 900)

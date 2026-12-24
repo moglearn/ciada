@@ -8,9 +8,9 @@ slash `$` is the end of the word, `V` any vowel letter of the language and `C` a
 `C>` in front asks for a consonant letter just before (`C>я=a`: я after a consonant).
 A letter with an accent the table does not list is read as the plain letter.
 
-Three families of script are read by their own routine with one table for the whole family:
-the scripts of India (a consonant carries a vowel unless a sign says otherwise), Ethiopic
-(each character is a consonant and a vowel) and Cyrillic.
+The scripts of India (one table for the family: a consonant carries a vowel unless a sign says
+otherwise), Ethiopic (each character is a consonant and a vowel), Lao, Burmese and Khmer have
+routines of their own. The languages written in Cyrillic share a base table.
 
 These tables are broad: one sound per letter group, no stress, no vowel reduction. That is
 enough to line words up with audio, which is all the aligner asks of them.
@@ -19,6 +19,7 @@ enough to line words up with audio, which is all the aligner asks of them.
 from __future__ import annotations
 
 import functools
+import itertools
 import unicodedata
 
 _LATIN = "a=a b=b c=k d=d e=e f=f g=g h=h i=i j=j k=k l=l m=m n=n o=o p=p q=k r=r s=s t=t u=u v=v w=w x=k.s y=j z=z"
@@ -129,6 +130,11 @@ def _table(code: str):
     return set(vowels), by_first
 
 
+def _once(sounds) -> list[str]:
+    """A sound written twice in a row is said once."""
+    return [s for s, _ in itertools.groupby(sounds)]
+
+
 def _table_read(word: str, code: str) -> list[str] | None:
     vowels, by_first = _table(code)
     w = unicodedata.normalize("NFC", word.strip().lower())
@@ -162,11 +168,9 @@ def _table_read(word: str, code: str) -> list[str] | None:
             i += 1
             continue
         known = True
-        for s in row[3]:
-            if not out or out[-1] != s:
-                out.append(s)
+        out += row[3]
         i += len(row[0])
-    return out if known and out else None
+    return _once(out) if known and out else None
 
 
 # ---- the scripts of India: one layout, shifted per script -------------------------------------
@@ -245,11 +249,7 @@ def _indic_read(word: str, code: str) -> list[str] | None:
         for i in range(len(out) - 3, 1, -1):
             if out[i].endswith("?") and not is_v(out[i - 1]) and is_v(out[i - 2]) and not is_v(out[i + 1]) and i + 2 < len(out) and is_v(out[i + 2]):
                 del out[i]
-    merged: list[str] = []
-    for s in (s.rstrip("?") for s in out):
-        if s and (not merged or merged[-1] != s):
-            merged.append(s)
-    return merged or None
+    return _once(filter(None, (s.rstrip("?") for s in out))) or None
 
 
 # Danish and Irish spell far from how they sound; these tables catch the regular part of it.
@@ -376,11 +376,7 @@ def _burmese_read(word: str) -> list[str] | None:
         out += rhyme
     if not seen:
         return None
-    merged: list[str] = []
-    for x in out:
-        if not merged or merged[-1] != x:
-            merged.append(x)
-    return merged or None
+    return _once(out) or None
 
 
 # ---- Khmer: each consonant belongs to one of two series, and the series picks the vowel's value -
@@ -477,12 +473,7 @@ def _khmer_read(word: str) -> list[str] | None:
         out += onset + [x for x in value[series - 1].split(".") if x]
         open_syllable = not (signs and signs[-1] in "ំះ")
         written = signs is not None
-    out = [x for x in out if x]
-    merged: list[str] = []
-    for x in out:
-        if not merged or merged[-1] != x:
-            merged.append(x)
-    return merged or None
+    return _once(filter(None, out)) or None
 
 
 # ---- Ethiopic: every character is a consonant row and a vowel column ---------------------------
@@ -492,7 +483,7 @@ _ETHIOPIC_ROWS = ["h", "l", "h", "m", "s", "r", "s", "ʃ", "k", "k.w", "k", "k.w
 _ETHIOPIC_VOWELS = ["ə", "u", "i", "a", "e", "ɨ", "o", "a"]
 
 
-def _ethiopic_read(word: str, code: str) -> list[str] | None:
+def _ethiopic_read(word: str) -> list[str] | None:
     out: list[str] = []
     chars = [c for c in word.strip() if unicodedata.category(c)[0] == "L"]
     for at, ch in enumerate(chars):
@@ -546,5 +537,5 @@ def read(word: str, language: str) -> list[str] | None:
     if language in _INDIC_BASE:
         return _indic_read(word, language)
     if language == "am":
-        return _ethiopic_read(word, language)
+        return _ethiopic_read(word)
     raise ValueError(f"no table for {language!r}")

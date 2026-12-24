@@ -396,15 +396,6 @@ def test_languages_lists_rule_readers_and_the_letter_model():
     assert "en" in codes and "es" in codes and "zh" in codes and list(codes) == sorted(codes)
 
 
-def _have(*names):
-    import os
-
-    from ciada import models
-
-    return all(os.path.isfile(os.path.join(models.folder(), models.FILES[n])) for n in names)
-
-
-@pytest.mark.skipif(not _have("letters"), reason="letter model file missing")
 def test_letter_model_reads_english():
     from ciada.letters import default
 
@@ -425,8 +416,7 @@ def test_every_listed_english_word_has_sounds_the_model_knows():
         assert "".join(letters(word, True)) == word and all(units(s) for s in sounds.split()), word
 
 
-# ---------------------------------------------------------------- the whole thing, when the model files are here
-@pytest.mark.skipif(not _have("speech", "listen", "pairs"), reason="model files missing")
+# ---------------------------------------------------------------- the whole thing
 def test_align_end_to_end_on_a_made_up_signal():
     rng = np.random.default_rng(0)
     wav = (0.01 * rng.standard_normal(32000)).astype(np.float32)  # two seconds of noise: no speech, but the plumbing runs
@@ -439,7 +429,6 @@ def test_align_end_to_end_on_a_made_up_signal():
     assert [(w.start, w.end) for w in b.words] == [(w.start, w.end) for w in a.words]
 
 
-@pytest.mark.skipif(not _have("speech", "listen", "pairs"), reason="model files missing")
 def test_live_end_to_end_on_a_made_up_signal():
     rng = np.random.default_rng(0)
     wav = (0.01 * rng.standard_normal(48000)).astype(np.float32)
@@ -456,7 +445,6 @@ def test_live_end_to_end_on_a_made_up_signal():
         live.feed(wav[:1600])
 
 
-@pytest.mark.skipif(not _have("speech", "listen", "pairs"), reason="model files missing")
 def test_align_many_keeps_the_order_and_hands_back_failures():
     rng = np.random.default_rng(0)
     wav = (0.01 * rng.standard_normal(32000)).astype(np.float32)
@@ -548,7 +536,6 @@ def test_an_unknown_language_code_falls_back_and_a_bad_one_is_refused():
     assert {"de", "hi", "sw", "es", "en"} <= set(ciada.languages())
 
 
-@pytest.mark.skipif(not _have("speech", "listen", "pairs"), reason="model files missing")
 def test_models_give_finite_numbers_whatever_the_loudness():
     rng = np.random.default_rng(0)
     t = np.arange(32000) / 16000
@@ -583,7 +570,6 @@ def _unguarded(model):
     return bad
 
 
-@pytest.mark.skipif(not _have("speech"), reason="model files missing")
 def test_speech_model_cannot_overflow():
     onnx = pytest.importorskip("onnx")
     from ciada import models
@@ -607,7 +593,6 @@ def test_quiet_audio_is_raised_and_loud_audio_left_alone():
     assert np.isfinite(raise_by(np.zeros(32000, np.float32))) and raise_by(voice[:10]) == 1.0
 
 
-@pytest.mark.skipif(not _have("speech", "listen", "pairs"), reason="model files missing")
 def test_times_do_not_depend_on_how_loud_the_recording_is():
     t = np.arange(48000) / 16000
     voice = sum(np.sin(2 * np.pi * 140 * k * t) / k for k in range(1, 30)) * (np.sin(2 * np.pi * 1.5 * t) > 0) * 0.1
@@ -617,7 +602,7 @@ def test_times_do_not_depend_on_how_loud_the_recording_is():
     assert max(abs(x.start - y.start) + abs(x.end - y.end) for x, y in zip(a.words, b.words)) < 0.002
 
 
-def test_levelling_ignores_silence_and_brings_a_quiet_speaker_closer():
+def test_leveling_ignores_silence_and_brings_a_quiet_speaker_closer():
     rng = np.random.default_rng(0)
     talk = rng.normal(size=(4000, 40)).astype(np.float32) * 2
     on = np.ones(4000, bool)

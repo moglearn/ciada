@@ -2,7 +2,8 @@
 
 Give-or-take ranges. The search knows how spread out the weight of each edge is. A table, fitted
 on recordings with hand-placed edges, turns that spread into distances: the typical error, and
-the distances that held 80 % and 90 % of the real edges.
+the distances that held 80 % and 90 % of the real edges there. On new recordings the last one holds
+about three edges in four.
 
 Words never said. A word in the text that is not in the audio still gets squeezed in somewhere, but
 the text fits the audio little better with it than without it: a sound that was said is worth 9 or so
@@ -52,40 +53,36 @@ def fit(total: float, sounds: int, log_probs: np.ndarray) -> float:
     return total / max(sounds, 1) - 10.0 * float(top.mean() if len(top) else 1.0)
 
 
-def _flatten(word_sounds: Sequence[Sequence[str]]) -> tuple[list[str], list[int]]:
-    return [s for w in word_sounds for s in w], [i for i, w in enumerate(word_sounds) for _ in w]
-
-
-def unsaid(net: Network, heard: Heard, word_sounds: Sequence[Sequence[str]]):
+def unsaid(net: Network, heard: Heard, word_sounds: Sequence[Sequence[str]]) -> tuple[np.ndarray, search.Path] | tuple[None, None]:
     """-> (said: one bool per word, path over the sounds of the words that were said), or (None, None) if the audio is too short."""
     score = lambda s, w: net.pairs(heard, s, w)
-    worth = [WORTH * len(w) for w in word_sounds]
+    needed = [WORTH * len(w) for w in word_sounds]
     keep = list(range(len(word_sounds)))
     path = None
     while True:
-        sounds, word = _flatten([word_sounds[i] for i in keep])
+        sounds, word = search.flat([word_sounds[i] for i in keep])
         found = search.decode_without(score, sounds, word)
         if found is None:
             return None, None
         path, lost = found
         # runs of words are only tried where a single word looks doubtful: they take longer
-        if not any(x < DOUBT * worth[keep[i]] for (i, _), x in lost.items()):
+        if not any(x < DOUBT * needed[keep[i]] for (i, _), x in lost.items()):
             break
         _, lost = search.decode_without(score, sounds, word, LONGEST_RUN)
-        short = {(i, j): x - sum(worth[k] for k in keep[i:j]) for (i, j), x in lost.items()}
+        short = {(i, j): x - sum(needed[k] for k in keep[i:j]) for (i, j), x in lost.items()}
         i, j = min(short, key=short.get)
         if short[i, j] >= 0:
             break
         keep = keep[:i] + keep[j:]
-    # a word taken out along with its neighbours may have been said after all
+    # a word taken out along with its neighbors may have been said after all
     while len(keep) < len(word_sounds):
         best = None
         for k in sorted(set(range(len(word_sounds))) - set(keep)):
             trial = sorted(keep + [k])
-            sounds, word = _flatten([word_sounds[i] for i in trial])
+            sounds, word = search.flat([word_sounds[i] for i in trial])
             p = search.decode(score(sounds, word), word)
-            if p is not None and p.total - path.total > worth[k] and (best is None or p.total - worth[k] > best[0]):
-                best = p.total - worth[k], trial, p
+            if p is not None and p.total - path.total > needed[k] and (best is None or p.total - needed[k] > best[0]):
+                best = p.total - needed[k], trial, p
         if best is None:
             break
         _, keep, path = best

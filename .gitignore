@@ -6,7 +6,7 @@ build/
 .pytest_cache/
 
 scripts/graphics/.fonts/
-site/engine/*.whl
+site/engine/
 
 web/*.whl
 packaging/out/

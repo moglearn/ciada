@@ -74,13 +74,10 @@ def read_vietnamese(syllable: str) -> list[str] | None:
     if rest not in _VOWELS:
         return None
     vowel = list(_VOWELS[rest])
-    if close:  # the two-letter spellings stand for the full pair only in an open syllable
-        if rest in ("ua",):
-            vowel = ["w", "a"]
-    if glide in ("y",) and vowel[-1] == "a":
-        vowel[-1] = "ă"  # ay
-    elif glide == "u" and vowel[-1] == "a":
-        vowel[-1] = "ă"  # au
+    if close and rest == "ua":  # stands for the full pair only in an open syllable
+        vowel = ["w", "a"]
+    if glide in ("y", "u") and vowel[-1] == "a":
+        vowel[-1] = "ă"  # ay, au
     if close in ("nh", "ch") and vowel[-1] == "a":
         vowel[-1] = "ɛ"  # anh, ach
     out += vowel

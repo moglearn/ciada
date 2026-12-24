@@ -106,10 +106,15 @@ def plain_data(a) -> str:
 WRITERS = {".json": plain_data, ".srt": srt, ".vtt": vtt, ".textgrid": lambda a: a.to_textgrid(), ".csv": table, ".txt": labels}
 
 
-def save(a, path) -> None:
+def writer(path):
+    """What writes the kind of file that a name ends in."""
     kind = os.path.splitext(os.fspath(path))[1].lower()
     if kind not in WRITERS:
         raise ValueError(f"cannot tell the format from {os.fspath(path)!r}: end the name in one of {', '.join(sorted(WRITERS))}")
-    text = WRITERS[kind](a)
+    return WRITERS[kind]
+
+
+def save(a, path) -> None:
+    text = writer(path)(a)
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)

@@ -84,6 +84,15 @@ def test_every_number_can_be_counted():
         ("tr", "yaklaşık %50 daha", "%50", ["yüzde elli"]),
         ("ro", "are 5 km2 acum", "km2", ["kilometri pătrați"]),
         ("th", "มี 5 km2 นะ", "km2", ["ตาราง กิโลเมตร"]),
+        ("en", "it is $80.13 km away", "$80.13", ["eighty dollars thirteen cents"]),
+        ("en", "a -2.5 °C day", "-2.5", ["minus two point five"]),
+        ("en", "they made $3.55bn last year", "$3.55bn", ["three point five five billion dollars"]),
+        ("en", "made $1.25 million there", "$1.25", ["one point two five"]),
+        ("en", "made $1.25 million there", "million", ["million dollars"]),
+        ("en", "take 3/4 cup", "3/4", ["three quarters"]),
+        ("pt", "custou R$1,25 milhão ontem", "milhão", ["milhão de reais"]),
+        ("pt", "custa R$ 50 hoje", "50", ["reais"]),
+        ("it", "sono 101000 persone", "101000", ["cento uno mila"]),
     ],
 )  # fmt: skip
 def test_readings(language, text, token, said):
@@ -142,7 +151,7 @@ def test_a_quiet_number_is_not_taken_for_its_shortest_reading():
     assert fill_unreadable([words[0], None, words[2]], lp, units, symbol)[1] == ["t", "i", "k", "a", "b", "u"]
 
 
-def test_a_token_with_nothing_said_shares_with_its_neighbour():
+def test_a_token_with_nothing_said_shares_with_its_neighbor():
     lp = frames(["m", "a", "l", "u", "t", "i", "k", "a"])
     out = settle([["m", "a", "l", "u"], ["t", "i", "k", "a"], []], {2: [[[]]]}, lp, units)
     assert out == [["m", "a", "l", "u"], ["t", "i"], ["k", "a"]]

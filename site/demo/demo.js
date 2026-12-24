@@ -73,9 +73,10 @@ async function align() {
       meter.hidden = true;
     }
     tell("Aligning");
-    const long = sound.samples.length / sound.rate, t = performance.now();
-    const { result, files } = await engine.align({ samples: sound.samples, rate: sound.rate }, text.value, lang.value, { check: false });
-    show(result, files, long, (performance.now() - t) / 1000);
+    const clip = sound; // another recording may be picked while this one is worked on
+    const long = clip.samples.length / clip.rate, t = performance.now();
+    const { result, files } = await engine.align({ samples: clip.samples, rate: clip.rate }, text.value, lang.value, { check: false });
+    show(clip, result, files, long, (performance.now() - t) / 1000);
     tell("");
   } catch (e) {
     meter.hidden = true;
@@ -87,23 +88,25 @@ async function align() {
 go.onclick = align;
 
 const KINDS = { ".srt": "SRT", ".vtt": "WebVTT", ".textgrid": "TextGrid", ".json": "JSON", ".csv": "CSV", ".txt": "Audacity" };
-let address = null;
-function show(result, files, long, took) {
+let addresses = [];
+const address = (blob) => { addresses.push(URL.createObjectURL(blob)); return addresses[addresses.length - 1]; };
+function show(clip, result, files, long, took) {
   const box = $(".result");
   box.hidden = false;
-  if (address) URL.revokeObjectURL(address);
-  audio.src = address = URL.createObjectURL(sound.blob);
+  addresses.forEach((a) => URL.revokeObjectURL(a));
+  addresses = [];
+  audio.src = address(clip.blob);
   const words = result.words.map((w) => ({ text: w.text, start: w.start, end: w.end, sounds: w.sounds.map((s) => [s.ipa, s.start, s.end]) }));
-  draw($(".lane"), $(".play"), audio, { duration: result.duration, words, peaks: peaks(sound.samples, Math.max(420, Math.round(long * 70))) });
+  draw($(".lane"), $(".play"), audio, { duration: result.duration, words, peaks: peaks(clip.samples, Math.max(420, Math.round(long * 70))) });
   $("#note").textContent = result.warning ? result.warning[0].toUpperCase() + result.warning.slice(1) + "." : `${long.toFixed(1)} s of audio aligned in ${took.toFixed(2)} s on this device. Click a word to hear it alone.`;
-  const list = $(".files"), stem = sound.name.replace(/\.\w+$/, "").replace(/\s+/g, "-").toLowerCase();
+  const list = $(".files"), stem = clip.name.replace(/\.\w+$/, "").replace(/\s+/g, "-").toLowerCase();
   list.textContent = "";
   for (const kind in KINDS) {
     const a = document.createElement("a");
     a.className = "pill small light";
     a.textContent = KINDS[kind];
     a.download = stem + (kind === ".textgrid" ? ".TextGrid" : kind);
-    a.href = URL.createObjectURL(new Blob([files[kind]], { type: "text/plain;charset=utf-8" }));
+    a.href = address(new Blob([files[kind]], { type: "text/plain;charset=utf-8" }));
     list.append(a);
   }
   const body = $("tbody");

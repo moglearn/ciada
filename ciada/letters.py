@@ -5,8 +5,8 @@ for: none, one, or a few. It learned English spelling from the CMU Pronouncing D
 reads a word it has never seen the way similar words are said. The common words it still gets wrong
 ("is", "as", "yeah") are listed in data/english.json with the dictionary's sounds.
 
-The file format also allows several languages and a few letters of the neighbouring words as
-context; `LetterModel.languages` lists what the loaded model knows.
+It also sees up to six letters of the words on either side. The file format allows several
+languages; `LetterModel.languages` lists what the loaded model knows.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ import numpy as np
 from . import models
 
 EDGE = "<b>"  # stands between a word and its context
+BATCH = 64  # words read at once
 THREADS = 2  # of the shared session, which runs beside the speech model. Set before first use.
 
 
@@ -37,7 +38,7 @@ def _misread() -> dict:
     return json.loads(resources.files("ciada").joinpath("data/english.json").read_text(encoding="utf-8"))
 
 
-def LANGUAGES() -> tuple[str, ...]:
+def languages() -> tuple[str, ...]:
     return tuple(sorted(_tables()["languages"]))
 
 
@@ -81,14 +82,9 @@ class LetterModel:
             after = spelled[real[i + 1]][: self._context] if i + 1 < len(real) else []
             rows.append(before + [EDGE] + spelled[k] + [EDGE] + after)
             own.append((len(before) + 1, len(before) + 1 + len(spelled[k])))
-        x = np.zeros((len(rows), max(map(len, rows))), np.int64)
-        for i, row in enumerate(rows):
-            x[i, : len(row)] = [self._letter.get(c, 0) for c in row]
-        lp = self._session.run(None, {"letters": x, "language": np.full(len(rows), self._language[code], np.int64)})[0]
-        for i, k in enumerate(real):
+        for (i, k), lp in zip(enumerate(real), self._log_probs(rows, self._language[code])):
             sounds: list[str] = []
-            for j in range(*own[i]):
-                q = lp[i, j]
+            for q in lp[slice(*own[i])]:
                 o = int(q.argmax())
                 if o == self._silent and np.exp(q[o]) < self._keep:  # a letter is silent only when the model is fairly sure
                     q = q.copy()
@@ -97,6 +93,23 @@ class LetterModel:
                 sounds += self._outputs[o]
             known = _misread().get("".join(spelled[k])) if code == "en" else None
             out[k] = known.split() if known else sounds or ["ə"]
+        return out
+
+    def _log_probs(self, rows: list[list[str]], language: int) -> list[np.ndarray]:
+        """For every row of letters its [letters, outputs] log probabilities.
+
+        Only rows of the same length are read together: the network also hears the padding that a shorter
+        one would need, and a word would then be read by what else is in the text."""
+        out: list = [None] * len(rows)
+        by_length: dict[int, list[int]] = {}
+        for i, row in enumerate(rows):
+            by_length.setdefault(len(row), []).append(i)
+        for group in by_length.values():
+            for a in range(0, len(group), BATCH):
+                part = group[a : a + BATCH]
+                x = np.array([[self._letter.get(c, 0) for c in rows[i]] for i in part], np.int64)
+                for i, lp in zip(part, self._session.run(None, {"letters": x, "language": np.full(len(part), language, np.int64)})[0]):
+                    out[i] = lp
         return out
 
 

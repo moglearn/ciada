@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from .audio import SAMPLE_RATE
+
 _FFT, _HOP = 512, 128  # samples: 32 ms windows every 8 ms
 _TAPS, _DELAY = 10, 2  # steps of the past used for the prediction, and how many of the latest are left out
 _BLOCK = 2500  # steps (20 s) that share one prediction
@@ -28,7 +30,7 @@ def _spectrum(wav: np.ndarray, start: int = 0, stop: int | None = None) -> np.nd
     """The windows from start to stop as [steps, bins]; the first begins a window's length before the audio."""
     stop = _steps(len(wav)) if stop is None else stop
     a, b = (start - _FFT // _HOP) * _HOP, (stop - 1) * _HOP
-    x = np.pad(np.asarray(wav[max(a, 0) : max(b, 0)], np.float32), (max(-a, 0), max(b - max(len(wav), 0), 0)))
+    x = np.pad(np.asarray(wav[max(a, 0) : max(b, 0)], np.float32), (max(-a, 0), max(b - len(wav), 0)))
     return np.fft.rfft(np.lib.stride_tricks.sliding_window_view(x, _FFT)[::_HOP] * _WINDOW, axis=1).astype(np.complex64)
 
 
@@ -51,17 +53,17 @@ def fall(levels: np.ndarray) -> float:
     for level in levels.T:
         falling = np.convolve(np.diff(level) < 0, np.ones(8), "valid") >= 7
         loud = level[: len(falling)] > np.percentile(level, 95) - 25
-        slopes.append((level[8:] - level[:-8])[falling & loud] / (8 * _HOP / 16000))
+        slopes.append((level[8:] - level[:-8])[falling & loud] / (8 * _HOP / SAMPLE_RATE))
     slopes = np.concatenate(slopes)
     return float(np.median(slopes)) if len(slopes) > 10 else -np.inf
 
 
 def _without_ringing(y: np.ndarray, start: int, stop: int) -> np.ndarray:
-    first = max(0, start - _DELAY - _TAPS)
+    """[steps, bins] steps start to stop of the spectrum y, less what is still ringing in them from the steps before."""
     past = np.zeros((y.shape[1], stop - start, _TAPS + 1), np.complex64)  # [bins, steps, taps, then the step itself]
     for k in range(_TAPS):
         lag = _DELAY + k
-        a = max(start, first + lag, lag)
+        a = max(start, lag)
         past[:, a - start :, k] = y[a - lag : stop - lag].T
     now = y[start:stop].T
     past[:, :, _TAPS] = now
@@ -81,7 +83,7 @@ def _without_ringing(y: np.ndarray, start: int, stop: int) -> np.ndarray:
 def reduce_echo(wav: np.ndarray) -> np.ndarray:
     """The recording with its late echo taken away, or the same array when it has none.
 
-    Works through the recording in stretches of about 20 s, so that an hour needs no more memory than a minute."""
+    Works through the recording in stretches of about 20 s, so that beyond the result an hour needs hardly more memory than a minute."""
     n = _steps(len(wav))
     if n < 100:
         return wav
@@ -100,4 +102,6 @@ def reduce_echo(wav: np.ndarray) -> np.ndarray:
         _add(out, clean, a)
     if 1 - after / max(before, 1e-12) < TAKEN:
         return wav
-    return out[_FFT : _FFT + len(wav)] / 1.5  # what the squared windows add up to
+    out = out[_FFT : _FFT + len(wav)]
+    out /= 1.5  # what the squared windows add up to
+    return out

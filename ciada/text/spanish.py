@@ -12,7 +12,6 @@ import unicodedata
 _PLAIN = {"á": "a", "é": "e", "ó": "o"}
 _VOWELS = set("aeiouíúü")
 _CONSONANTS = set("bcdfghjklmnñpqrstvwxyz")
-_STRONG = set("aeo")
 
 
 def read_spanish(word: str) -> list[str] | None:
@@ -28,12 +27,12 @@ def read_spanish(word: str) -> list[str] | None:
     out: list[str] = []
     n = len(w)
     at = lambda k: w[k] if 0 <= k < n else ""
-    is_v = lambda ch: ch != "" and ch in _VOWELS
+    is_v = lambda ch: ch in _VOWELS
     i = 0
     while i < n:
         c, nxt, prev = at(i), at(i + 1), at(i - 1)
         after_nasal = prev in ("n", "m")
-        soft_next = nxt in ("e", "i", "é", "í")
+        soft_next = nxt in ("e", "i", "í")
         if c in "aeo":
             out.append(c)
         elif c in "íú":
@@ -53,7 +52,7 @@ def read_spanish(word: str) -> list[str] | None:
                 out.append("x")
             else:
                 out.append("ɡ" if i == 0 or after_nasal else "ɣ")
-                if nxt == "u" and at(i + 2) in ("e", "i", "é", "í"):
+                if nxt == "u" and at(i + 2) in ("e", "i", "í"):
                     i += 1  # the u of gue, gui is silent
         elif c == "c":
             if nxt == "h":

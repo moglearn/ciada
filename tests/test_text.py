@@ -411,3 +411,7 @@ def test_prefer_is_quick_far_into_a_long_recording():
     begun = time.perf_counter()
     assert prefer(words, others, frames(said), units) == words
     assert time.perf_counter() - begun < 20
+
+
+def test_kana_with_a_small_yu_after_fu():
+    assert read_kana("フュージョン") == ["f", "j", "u", "dʒ", "o", "ŋ"]

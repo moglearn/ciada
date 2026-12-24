@@ -20,6 +20,10 @@ If you read a language and Ciada gets its spelling wrong, tell us the word, how 
 
 A pull request that changes where edges land needs a measurement on recordings with hand-placed edges that were not used to make the change: the set, the number of recordings and speakers, and the share of edges within 25 ms before and after.
 
+## Generated pages
+
+`docs/BENCHMARKS.md` and the pages under `site/` are written by scripts. Edit `docs/benchmarks.json` or `scripts/graphics/site.py`, then run `python scripts/benchmarks_page.py` or `python scripts/graphics/site.py`.
+
 ## Pull requests
 
 - One change each, and `pytest -q` passes.

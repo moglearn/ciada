@@ -19,7 +19,6 @@ language, write those two entries.
 from __future__ import annotations
 
 import functools
-import itertools
 import re
 import unicodedata
 from typing import Sequence
@@ -73,7 +72,7 @@ COUNT = {
     "50 hamsini, hamsini na >;60 sitini, sitini na >;70 sabini, sabini na >;80 themanini, themanini na >;90 tisini, tisini na >;100 mia (moja|), mia (moja|) (na|) >;200 mia <, mia < (na|) >;1000 elfu (moja|), elfu (moja|) (na|) >;2000 elfu <, elfu < (na|) >;1000000 milioni <",
     "cs": "0 nula;1 (jedna|jeden|jedno);2 (dva|dvě|dvou);3 (tři|tří);4 (čtyři|čtyř);5 (pět|pěti);6 (šest|šesti);7 (sedm|sedmi);8 (osm|osmi);9 (devět|devíti);10 (deset|deseti);11 (jedenáct|jedenácti);12 (dvanáct|dvanácti);13 (třináct|třinácti);"
     "14 (čtrnáct|čtrnácti);15 (patnáct|patnácti);16 (šestnáct|šestnácti);17 (sedmnáct|sedmnácti);18 (osmnáct|osmnácti);19 (devatenáct|devatenácti);20 (dvacet|dvaceti);30 (třicet|třiceti);40 (čtyřicet|čtyřiceti);50 (padesát|padesáti);"
-    "60 (šedesát|šedesáti);70 (sedmdesát|sedmdesáti);80 (osmdesát|osmdesáti);90 (devadesát|devadesáti);100 (sto|sta);200 (dvě stě|dvou set);300 < (sta|set);500 < set;1000 (tisíc|tisíce);2000 < (tisíc|tisíce);1000000 (milion|jeden milion);2000000 < (milionů|miliony)",
+    "60 (šedesát|šedesáti);70 (sedmdesát|sedmdesáti);80 (osmdesát|osmdesáti);90 (devadesát|devadesáti);100 (sto|sta);200 (dvě stě|dvou set);300 < (sta|set);500 < set;1000 (tisíc|tisíce);2000 < (tisíc|tisíce);1000000 (milion|jeden milion);2000000 < (milionů|miliony);1000000000 (miliarda|jedna miliarda);2000000000 < (miliard|miliardy)",
     "yue": "0 零;1 一;2 二;3 三;4 四;5 五;6 六;7 七;8 八;9 九;10 十;20 <十;100 <百;200 (二|兩)百;300 <百;1000 <千;2000 (二|兩)千;3000 <千;10000 <萬;20000 (二|兩)萬;30000 <萬;100000000 <億",
     "th": "0 ศูนย์;1 หนึ่ง;2 สอง;3 สาม;4 สี่;5 ห้า;6 หก;7 เจ็ด;8 แปด;9 เก้า;10 สิบ;20 ยี่ สิบ;30 < สิบ;100 (หนึ่ง|) ร้อย;200 < ร้อย;1000 (หนึ่ง|) พัน;2000 < พัน;10000 (หนึ่ง|) หมื่น;20000 < หมื่น;100000 (หนึ่ง|) แสน;200000 < แสน;1000000 < ล้าน",
     "el": "0 μηδέν;1 (ένα|ένας|μία|μια);2 δύο;3 (τρία|τρεις|τριών);4 (τέσσερα|τέσσερις|τεσσάρων);5 πέντε;6 έξι;7 (επτά|εφτά);8 (οκτώ|οχτώ);9 (εννέα|εννιά);10 δέκα;11 έντεκα;12 δώδεκα;13 (δεκατρία|δεκατρείς);14 (δεκατέσσερα|δεκατέσσερις);"
@@ -83,10 +82,10 @@ COUNT = {
     "pl": "0 zero;1 (jeden|jedna|jedno);2 (dwa|dwie|dwóch);3 (trzy|trzech);4 (cztery|czterech);5 (pięć|pięciu);6 (sześć|sześciu);7 (siedem|siedmiu);8 (osiem|ośmiu);9 (dziewięć|dziewięciu);10 (dziesięć|dziesięciu);11 (jedenaście|jedenastu);12 (dwanaście|dwunastu);"
     "13 (trzynaście|trzynastu);14 (czternaście|czternastu);15 (piętnaście|piętnastu);16 (szesnaście|szesnastu);17 (siedemnaście|siedemnastu);18 (osiemnaście|osiemnastu);19 (dziewiętnaście|dziewiętnastu);20 (dwadzieścia|dwudziestu);30 (trzydzieści|trzydziestu);"
     "40 (czterdzieści|czterdziestu);50 (pięćdziesiąt|pięćdziesięciu);60 (sześćdziesiąt|sześćdziesięciu);70 (siedemdziesiąt|siedemdziesięciu);80 (osiemdziesiąt|osiemdziesięciu);90 (dziewięćdziesiąt|dziewięćdziesięciu);100 (sto|stu);200 (dwieście|dwustu);"
-    "300 (trzysta|trzystu);400 (czterysta|czterystu);500 pięćset;600 sześćset;700 siedemset;800 osiemset;900 dziewięćset;1000 (tysiąc|tysiąca);2000 < (tysiące|tysięcy);5000 < tysięcy;1000000 milion;2000000 < (miliony|milionów);5000000 < milionów",
+    "300 (trzysta|trzystu);400 (czterysta|czterystu);500 pięćset;600 sześćset;700 siedemset;800 osiemset;900 dziewięćset;1000 (tysiąc|tysiąca);2000 < (tysiące|tysięcy);5000 < tysięcy;1000000 milion;2000000 < (miliony|milionów);5000000 < milionów;1000000000 miliard;2000000000 < (miliardy|miliardów);5000000000 < miliardów",
     "uk": "0 нуль;1 (один|одна|одне);2 (два|дві|двох);3 (три|трьох);4 (чотири|чотирьох);5 (п'ять|п'яти);6 (шість|шести);7 (сім|семи);8 (вісім|восьми);9 (дев'ять|дев'яти);10 (десять|десяти);11 одинадцять;12 дванадцять;13 тринадцять;14 чотирнадцять;15 п'ятнадцять;"
     "16 шістнадцять;17 сімнадцять;18 вісімнадцять;19 дев'ятнадцять;20 двадцять;30 тридцять;40 сорок;50 п'ятдесят;60 шістдесят;70 сімдесят;80 вісімдесят;90 дев'яносто;100 (сто|ста);200 двісті;300 триста;400 чотириста;500 п'ятсот;600 шістсот;700 сімсот;800 вісімсот;"
-    "900 дев'ятсот;1000 (тисяча|одна тисяча|тисячі);2000 < (тисячі|тисяч);5000 < (тисяч|тисячі);1000000 (мільйон|один мільйон);2000000 < (мільйони|мільйонів)",
+    "900 дев'ятсот;1000 (тисяча|одна тисяча|тисячі);2000 < (тисячі|тисяч);5000 < (тисяч|тисячі);1000000 (мільйон|один мільйон);2000000 < (мільйони|мільйонів);1000000000 (мільярд|один мільярд);2000000000 < (мільярди|мільярдів)",
     "ca": "0 zero;1 (un|una|u);2 (dos|dues);3 tres;4 quatre;5 cinc;6 sis;7 set;8 (vuit|huit);9 nou;10 deu;11 onze;12 dotze;13 tretze;14 catorze;15 quinze;16 setze;17 (disset|desset);18 (divuit|dihuit);19 (dinou|denou);20 vint, vint i >;30 trenta;40 quaranta;50 cinquanta;"
     "60 seixanta;70 setanta;80 (vuitanta|huitanta);90 noranta;100 cent;200 (dos cents|dues centes);300 < (cents|centes);1000 mil;2000 < mil;1000000 un milió;2000000 < milions",
     "gl": "0 cero;1 (un|unha);2 (dous|dúas);3 tres;4 catro;5 cinco;6 seis;7 sete;8 oito;9 nove;10 dez;11 once;12 doce;13 trece;14 catorce;15 quince;16 dezaseis;17 dezasete;18 dezaoito;19 dezanove;20 vinte, vinte e >;30 trinta, trinta e >;40 corenta, corenta e >;"
@@ -94,29 +93,28 @@ COUNT = {
     "600 (seiscentos|seiscentas);700 (setecentos|setecentas);800 (oitocentos|oitocentas);900 (novecentos|novecentas);1000 mil;2000 < mil;1000000 un millón;2000000 < millóns",
     "ro": "0 zero;1 (unu|una|un|o);2 (doi|două);3 trei;4 patru;5 cinci;6 șase;7 șapte;8 opt;9 nouă;10 zece;11 unsprezece;12 (doisprezece|douăsprezece);13 treisprezece;14 paisprezece;15 cincisprezece;16 șaisprezece;17 șaptesprezece;18 optsprezece;19 nouăsprezece;"
     "20 douăzeci, douăzeci și >;30 treizeci, treizeci și >;40 patruzeci, patruzeci și >;50 cincizeci, cincizeci și >;60 șaizeci, șaizeci și >;70 șaptezeci, șaptezeci și >;80 optzeci, optzeci și >;90 nouăzeci, nouăzeci și >;100 (o|una) sută;200 < sute;1000 o mie;2000 < mii;"
-    "1000000 un milion;2000000 < milioane",
+    "1000000 un milion;2000000 < milioane;1000000000 un miliard;2000000000 < miliarde",
     "hu": "0 nulla;1 egy;2 (kettő|két);3 három;4 négy;5 öt;6 hat;7 hét;8 nyolc;9 kilenc;10 tíz, tizen >;20 húsz, huszon >;30 harminc;40 negyven;50 ötven;60 hatvan;70 hetven;80 nyolcvan;90 kilencven;100 (száz|egy száz);200 < száz;1000 (ezer|egy ezer);2000 < ezer;"
     "1000000 egy millió;2000000 < millió;1000000000 egy milliárd;2000000000 < milliárd",
-    "fi": "0 nolla;1 yksi;2 kaksi;3 kolme;4 neljä;5 viisi;6 kuusi;7 seitsemän;8 kahdeksan;9 yhdeksän;10 kymmenen, > toista;20 < kymmentä;100 sata;200 < sataa;1000 tuhat;2000 < tuhatta;1000000 miljoona;2000000 < miljoonaa",
+    "fi": "0 nolla;1 yksi;2 kaksi;3 kolme;4 neljä;5 viisi;6 kuusi;7 seitsemän;8 kahdeksan;9 yhdeksän;10 kymmenen, > toista;20 < kymmentä;100 sata;200 < sataa;1000 tuhat;2000 < tuhatta;1000000 miljoona;2000000 < miljoonaa;1000000000 miljardi;2000000000 < miljardia",
     "nb": "0 null;1 (en|ett|én);2 to;3 tre;4 fire;5 fem;6 seks;7 (sju|syv);8 åtte;9 ni;10 ti;11 elleve;12 tolv;13 tretten;14 fjorten;15 femten;16 seksten;17 sytten;18 atten;19 nitten;20 (tjue|tyve);30 (tretti|tredve);40 førti;50 femti;60 seksti;70 sytti;80 åtti;90 nitti;"
-    "100 (hundre|ett hundre), (hundre|ett hundre) og >;200 < hundre, < hundre og >;1000 (tusen|ett tusen), (tusen|ett tusen) (|og) >;2000 < tusen, < tusen (|og) >;1000000 en million;2000000 < millioner",
+    "100 (hundre|ett hundre), (hundre|ett hundre) og >;200 < hundre, < hundre og >;1000 (tusen|ett tusen), (tusen|ett tusen) (|og) >;2000 < tusen, < tusen (|og) >;1000000 en million;2000000 < millioner;1000000000 en milliard;2000000000 < milliarder",
     "da": "0 nul;1 (en|et);2 to;3 tre;4 fire;5 fem;6 seks;7 syv;8 otte;9 ni;10 ti;11 elleve;12 tolv;13 tretten;14 fjorten;15 femten;16 seksten;17 sytten;18 atten;19 nitten;20 tyve, > og tyve;30 tredive, > og tredive;40 fyrre, > og fyrre;50 halvtreds, > og halvtreds;"
-    "60 (tres|treds), > og (tres|treds);70 halvfjerds, > og halvfjerds;80 firs, > og firs;90 halvfems, > og halvfems;100 (hundrede|et hundrede), (hundrede|et hundrede) (og|) >;200 < hundrede, < hundrede (og|) >;1000 (tusind|et tusind), (tusind|et tusind) (|og) >;2000 < tusind, < tusind (|og) >;1000000 en million;2000000 < millioner",
+    "60 (tres|treds), > og (tres|treds);70 halvfjerds, > og halvfjerds;80 firs, > og firs;90 halvfems, > og halvfems;100 (hundrede|et hundrede), (hundrede|et hundrede) (og|) >;200 < hundrede, < hundrede (og|) >;1000 (tusind|et tusind), (tusind|et tusind) (|og) >;2000 < tusind, < tusind (|og) >;1000000 en million;2000000 < millioner;1000000000 en milliard;2000000000 < milliarder",
 }
 COUNT["ms"] = COUNT["id"].replace("delapan", "lapan").replace("(nol|kosong)", "(sifar|kosong)")
 JOINED = ("zh", "ko", "yue")  # written without spaces between number words
 FIX = {  # where two number words meet
     "es": [(r"\b(uno|una) (mil|millones)", r"un \2"), (r"veinti(uno|una) (mil|millones)", r"veintiún \2")],
     "de": [(r"\bein(s|e|en|em|er) (und|hundert|tausend)\b", r"ein \2")],
-    "it": [(r"(vent|trent|quarant|cinquant|sessant|settant|ottant|novant)[ia] (un|ott)", r"\1\2"), (r"\bcento ott(o|anta)", r"cent ott\1"), (r"\b(uno|una) (cento|mila)", r"\2")],
-    "pt": [(r"^uma? mil\b", "mil")],
+    "it": [(r"(vent|trent|quarant|cinquant|sessant|settant|ottant|novant)[ia] (un|ott)", r"\1\2"), (r"\bcento ott(o|anta)", r"cent ott\1"), (r"\b(un|una) mila", "uno mila")],
     "zh": [(r"(百|零|千|万)十", r"\1一十")],
-    "ru": [(r"\b(один|одна|одно|одного|одной) тысячи?\b", "одна тысяча"), (r"\bдва (тысяч)и?\b", r"две \1и"), (r"\b(пять|шесть|семь|восемь|девять|десять|надцать|дцать|сто|сот|ста) тысячи\b", r"\1 тысяч")],
+    "ru": [(r"\b(один|одна|одно|одного|одной) тысячи?\b", "одна тысяча"), (r"\bдва (тысяч)и?\b", r"две \1и"), (r"\b(пять|шесть|семь|восемь|девять|десять|\w+дцать|сорок|\w+десят|девяносто|\w*сто|\w*сот|ста) тысячи\b", r"\1 тысяч")],
     "yue": [(r"(百|零|千|萬)十", r"\1一十")],
     "th": [(r"สิบ หนึ่ง\b", "สิบ เอ็ด")],
     "el": [(r"\b(ένα|ένας|μία|μια) χιλιάδες", "μία χιλιάδες"), (r"(τρία|τριών) χιλιάδες", "τρεις χιλιάδες"), (r"(τέσσερα|τεσσάρων) χιλιάδες", "τέσσερις χιλιάδες")],
     "ca": [(r"\b(una|u) (mil|milions)", r"un \2")],
-    "ro": [(r"\b(doi) (sute|mii|milioane)", r"două \2"), (r"(zeci|zeci și \w+|sut[ăe]) (mii|milioane)", r"\1 de \2")],
+    "ro": [(r"\b(doi) (sute|mii|milioane|miliarde)", r"două \2"), (r"(zeci|zeci și \w+|sut[ăe]) (mii|milioane|miliarde)", r"\1 de \2")],
     "vi": [(r"mươi năm\b", "mươi lăm"), (r"mươi một\b", "mươi mốt")],
 }  # fmt: skip
 
@@ -181,10 +179,9 @@ def count(n: int, language: str, most: int = 12) -> tuple[str, ...]:
 #   unit: short forms, read so only after a number or a slash. short: short forms read so anywhere.
 #   letters: names of the letters, for initials ("H5N1", "FBI"). month: words that make the number next to them a date.
 #   hour: said between hours and minutes. full: after a full hour.
-_KM = "km kilometer|m meter|cm centimeter|mm millimeter|kg kilogram|g gram|mg milligram|l liter|ml milliliter|ha hektar"
 SAY = {
     "en": dict(
-        point="point", minus="minus|negative|", plus="plus", to="to||through|dash|and", per="per|an|a|", by="by|x|times", and_="and", number="number", hour="", full="|o'clock|hundred",
+        point="point", minus="minus|negative|", plus="plus", to="to||through|dash|and", per="per|an|a|", and_="and", number="number", hour="", full="|o'clock|hundred",
         sign={"%": "percent", "°": "degrees|degree", "°C": "degrees celsius|degrees centigrade|celsius|degrees", "°F": "degrees fahrenheit|fahrenheit|degrees"},
         money={"$": "dollars|dollar|u s dollars", "€": "euros|euro", "£": "pounds|pound", "¥": "yen", "₹": "rupees", "₩": "won"}, cent="cents|cent|pence|p",
         unit={"km": "kilometers|kilometer|k|k m", "m": "meters|meter|million|m", "cm": "centimeters|centimeter", "mm": "millimeters|millimeter|mil|m m", "kg": "kilograms|kilogram|kilos|kilo|k g", "g": "grams|gram|g",
@@ -193,7 +190,7 @@ SAY = {
               "km2": "square kilometers|kilometers squared", "m2": "square meters|meters squared", "mm2": "square millimeters|millimeters squared|millimeter squared", "cm2": "square centimeters", "m3": "cubic meters",
               "ha": "hectares|hectare", "gb": "gigabytes|gigabyte|gigs|g b", "mb": "megabytes|megabyte|m b", "tb": "terabytes|t b", "kb": "kilobytes|k b", "hz": "hertz", "khz": "kilohertz", "mhz": "megahertz", "ghz": "gigahertz", "kw": "kilowatts", "mw": "megawatts", "w": "watts|w", "v": "volts|v",
               "k": "thousand|k", "bn": "billion", "x": "by|times|x", "pm": "p m", "am": "a m", "p.m": "p m", "a.m": "a m"},
-        short={"mt": "mount", "ft": "feet|fort", "mr": "mister", "mrs": "missus", "ms": "miz", "dr": "doctor|drive", "st": "saint|street", "prof": "professor", "vs": "versus", "etc": "et cetera", "jr": "junior", "sr": "senior", "no": "no|number", "nos": "numbers", "e.g": "e g|for example", "i.e": "i e|that is",
+        short={"mr": "mister", "mrs": "missus", "ms": "miz", "dr": "doctor|drive", "st": "saint|street", "prof": "professor", "vs": "versus", "etc": "et cetera", "jr": "junior", "sr": "senior", "no": "no|number", "nos": "numbers", "e.g": "e g|for example", "i.e": "i e|that is",
                "ft": "feet|featuring|fort", "mt": "mount", "gen": "general", "sen": "senator", "rep": "representative", "gov": "governor", "lt": "lieutenant", "col": "colonel", "sgt": "sergeant", "capt": "captain", "rev": "reverend", "ave": "avenue", "blvd": "boulevard", "rd": "road",
                "dept": "department", "inc": "incorporated|inc", "corp": "corporation|corp", "ltd": "limited", "co": "company|co", "approx": "approximately", "wwi": "world war one", "wwii": "world war two", "est": "established|est", "fig": "figure", "vol": "volume", "a.m": "a m", "p.m": "p m", "&": "and", "#": "number|hash"},
         month="january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec",
@@ -201,7 +198,7 @@ SAY = {
                  "r": "/ɑ.ɹ/", "s": "/ɛ.s/", "t": "/t.i/", "u": "/j.u/", "v": "/v.i/", "w": "/d.ʌ.b.ə.l.j.u/", "x": "/ɛ.k.s/", "y": "/w.a.ɪ/", "z": "/z.i/|zed"},
     ),
     "es": dict(
-        point="coma|punto|con", minus="menos|", plus="más", to="a|al||guion|y", per="por|", by="por", and_="y|and", number="número", hour="y|", full="|en punto|horas",
+        point="coma|punto|con", minus="menos|", plus="más", to="a|al||guion|y", per="por|", and_="y|and", number="número", hour="y|", full="|en punto|horas",
         sign={"%": "por ciento", "°": "grados|grado", "°C": "grados celsius|grados centígrados|grados", "°F": "grados fahrenheit|grados", "º": "|grados", "ª": ""},
         money={"$": "dólares|dólar|pesos", "US$": "dólares|dólares estadounidenses", "€": "euros|euro", "£": "libras", "¥": "yenes"}, cent="centavos|céntimos|centavo",
         unit={"km": "kilómetros|kilómetro", "m": "metros|metro", "cm": "centímetros|centímetro", "mm": "milímetros|milímetro", "kg": "kilogramos|kilos|kilogramo", "g": "gramos", "l": "litros", "h": "horas|hora|", "min": "minutos", "s": "segundos|segundo", "mi": "millas|milla", "mph": "millas por hora", "ha": "ha|hectáreas",
@@ -211,7 +208,7 @@ SAY = {
         letters=dict(zip("abcdefghijklmnopqrstuvwxyz", "a be ce de e efe ge hache i jota ca|ka ele eme ene o pe cu erre ese te u uve|ve|u uve_doble|doble_u|doble_ve equis i_griega|ye zeta".split(" "))),
     ),
     "fr": dict(
-        point="virgule|point", minus="moins|", plus="plus", to="à|||tiret|et", per="par|", by="par|sur|fois", and_="et|and", number="numéro", hour="heures|heure|", full="heures|heure|",
+        point="virgule|point", minus="moins|", plus="plus", to="à|||tiret|et", per="par|", and_="et|and", number="numéro", hour="heures|heure|", full="heures|heure|",
         sign={"%": "pour cent", "°": "degrés|degré", "°C": "degrés celsius|degrés", "°F": "degrés fahrenheit|degrés", "º": "|degrés"},
         money={"$": "dollars|dollar", "€": "euros|euro", "£": "livres|livres sterling", "¥": "yens"}, cent="centimes|cents",
         unit={"km": "kilomètres|kilomètre", "m": "mètres|mètre", "cm": "centimètres", "mm": "millimètres|millimètre", "kg": "kilogrammes|kilos|kilogramme", "g": "grammes", "l": "litres", "h": "heures|heure", "min": "minutes", "s": "secondes|seconde", "mi": "milles", "mph": "milles à l'heure|miles par heure|miles à l'heure",
@@ -221,7 +218,7 @@ SAY = {
         letters=dict(zip("abcdefghijklmnopqrstuvwxyz", "/a/ /b.e/ /s.e/ /d.e/ /ə/ /ɛ.f/ /ʒ.e/ /a.ʃ/ /i/ /ʒ.i/ /k.a/ /ɛ.l/ /ɛ.m/ /ɛ.n/ /o/ /p.e/ /k.y/ /ɛ.ʁ/ /ɛ.s/ /t.e/ /y/ /v.e/ /d.u.b.l.ə.v.e/ /i.k.s/ /i.ɡ.ʁ.ɛ.k/ /z.ɛ.d/".split(" "))),
     ),
     "de": dict(
-        point="komma|punkt", minus="minus|", plus="plus", to="bis||zu|strich|und", per="pro|die|in der|", by="mal", and_="und|and", number="nummer", hour="uhr|", full="uhr|",
+        point="komma|punkt", minus="minus|", plus="plus", to="bis||zu|strich|und", per="pro|die|in der|", and_="und|and", number="nummer", hour="uhr|", full="uhr|",
         sign={"%": "prozent", "°": "grad", "°C": "grad celsius|grad", "°F": "grad fahrenheit|grad"},
         money={"$": "dollar|u s dollar", "US$": "us dollar", "€": "euro", "£": "pfund", "¥": "yen"}, cent="cent",
         unit={"km": "kilometer|kilometern", "m": "meter|metern", "cm": "zentimeter", "mm": "millimeter|m m", "kg": "kilogramm|kilo", "g": "gramm", "l": "liter", "h": "stunde|stunden|h", "std": "stunden", "min": "minuten", "s": "sekunde|sekunden", "mi": "meilen", "mph": "meilen pro stunde", "ha": "hektar",
@@ -231,7 +228,7 @@ SAY = {
         letters=dict(zip("abcdefghijklmnopqrstuvwxyz", "ah beh zeh deh eh eff geh hah ih jott kah ell emm enn oh peh kuh err ess teh uh fau weh iks üpsilon zett".split(" "))),
     ),
     "it": dict(
-        point="virgola|punto", minus="meno|", plus="più", to="a||al|trattino|e", per="al|all'|per|", by="per", and_="e|and", number="numero", hour="e|", full="|in punto",
+        point="virgola|punto", minus="meno|", plus="più", to="a||al|trattino|e", per="al|all'|per|", and_="e|and", number="numero", hour="e|", full="|in punto",
         sign={"%": "per cento|percento", "°": "gradi|grado|", "°C": "gradi celsius|gradi centigradi|gradi", "°F": "gradi fahrenheit|gradi"},
         money={"$": "dollari|dollaro", "US$": "dollari", "€": "euro", "£": "sterline", "¥": "yen"}, cent="centesimi",
         unit={"km": "chilometri|chilometro", "m": "metri|metro", "cm": "centimetri", "mm": "millimetri|millimetro", "kg": "chilogrammi|chili", "g": "grammi", "l": "litri", "h": "ora|ore", "min": "minuti", "s": "secondo|secondi", "mi": "miglia", "mph": "miglia orarie|miglia all'ora", "ha": "ha|ettari",
@@ -241,7 +238,7 @@ SAY = {
         letters=dict(zip("abcdefghijklmnopqrstuvwxyz", "a bi ci di e effe gi acca i i_lunga|gei cappa elle emme enne o pi cu erre esse ti u vu|vi doppia_vu|vu_doppia ics ipsilon zeta".split(" "))),
     ),
     "pt": dict(
-        point="vírgula|ponto", minus="menos|", plus="mais", to="a|até||traço|e", per="por|", by="por", and_="e|and", number="número", hour="e|horas e|horas|", full="horas|",
+        point="vírgula|ponto", minus="menos|", plus="mais", to="a|até||traço|e", per="por|", and_="e|and", number="número", hour="e|horas e|horas|", full="horas|",
         sign={"%": "por cento", "°": "graus|grau|", "°C": "graus celsius|graus centígrados|graus", "°F": "graus fahrenheit|graus", "º": "|graus", "ª": ""},
         money={"$": "dólares|dólar", "US$": "dólares|dólares americanos", "R$": "reais|real", "€": "euros|euro", "£": "libras", "¥": "ienes"}, cent="centavos",
         unit={"km": "quilômetros|quilômetro", "m": "metros|metro", "cm": "centímetros", "mm": "milímetros|milímetro", "kg": "quilogramas|quilos|quilograma", "g": "gramas", "l": "litros", "h": "horas|hora", "min": "minutos", "s": "segundos|segundo", "mi": "milhas", "mph": "milhas por hora", "ha": "hectares",
@@ -251,7 +248,7 @@ SAY = {
         letters=dict(zip("abcdefghijklmnopqrstuvwxyz", "a bê cê dê e efe gê agá i jota cá ele eme ene o pê quê erre esse tê u vê dáblio xis ípsilon zê".split(" "))),
     ),
     "ru": dict(
-        point="и|запятая|точка", minus="минус|", plus="плюс", to="|до|тире|на|и", per="в|на|", by="на", and_="и", number="номер", hour="|часов", full="|часов|ровно",
+        point="и|запятая|точка", minus="минус|", plus="плюс", to="|до|тире|на|и", per="в|на|", and_="и", number="номер", hour="|часов", full="|часов|ровно",
         sign={"%": "процентов|процента|процент|процентам|процентах", "°": "градусов|градуса|градус", "°C": "градусов цельсия|градусов|градуса цельсия", "°F": "градусов по фаренгейту|градусов фаренгейта|градусов"},
         money={"$": "долларов|доллара|доллар", "€": "евро", "£": "фунтов", "₽": "рублей|рубля|рубль"}, cent="центов|копеек",
         unit={"км": "километров|километра|километры|километр", "м": "метров|метра|метры|метр", "см": "сантиметров|сантиметра", "мм": "миллиметров|миллиметра|миллиметры", "кг": "килограммов|килограмма|килограмм", "г": "граммов|года|году|год", "л": "литров|литра", "ч": "час|часов|часа", "мин": "минут|минуты", "с": "секунду|секунд|секунды",
@@ -262,39 +259,39 @@ SAY = {
                  **dict(zip("abcdefghijklmnopqrstuvwxyz", "а|эй бэ|би цэ|си дэ|ди е|и эф гэ|джи аш|эйч и|ай йот|джей ка|кей эль|эл эм эн о|оу пэ|пи ку|кью эр|ар эс тэ|ти у|ю вэ|ви дубль_вэ|дабл_ю икс игрек|уай зэт|зэд".split(" ")))},
     ),
     "zh": dict(
-        point="点", minus="负|减|", plus="加", to="到|至||比|杠", per="每|", by="乘", and_="和", number="号", hour="点", full="点|点钟|点整",
+        point="点", minus="负|减|", plus="加", to="到|至||比|杠", per="每|", and_="和", number="号", hour="点", full="点|点钟|点整",
         sign={"%": "", "°": "度", "°C": "摄氏度|度", "°F": "华氏度|度", "℃": "摄氏度|度", "℉": "华氏度|度"},
         money={"$": "美元|元", "€": "欧元", "£": "英镑", "¥": "元|块", "￥": "元|块"}, cent="分",
         unit={"km": "公里|千米", "m": "米", "cm": "厘米", "mm": "毫米", "kg": "公斤|千克", "g": "克", "km2": "平方公里", "m2": "平方米", "mm2": "平方毫米"},
         short={}, month="", letters={},
     ),
     "ko": dict(
-        point="점|쩜", minus="마이너스|", plus="플러스", to="에서|다시||대|내지", per="퍼|매|", by="곱하기", and_="앤드", number="번호", hour="시", full="시|시정각",
+        point="점|쩜", minus="마이너스|", plus="플러스", to="에서|다시||대|내지", per="퍼|매|", and_="앤드", number="번호", hour="시", full="시|시정각",
         sign={"%": "퍼센트|프로", "°": "도", "°C": "도|섭씨도", "°F": "도", "℃": "도", "℉": "도"},
         money={"$": "달러", "€": "유로", "£": "파운드", "¥": "엔", "₩": "원"}, cent="센트",
         unit={"km": "킬로미터|키로미터|킬로", "m": "미터", "cm": "센티미터|센치미터", "mm": "밀리미터|미리미터", "kg": "킬로그램|키로그램|킬로", "g": "그램", "km2": "제곱킬로미터|평방킬로미터", "m2": "제곱미터|평방미터", "mm2": "제곱밀리미터|평방밀리미터", "km/h": "킬로미터|킬로미터퍼아워", "l": "리터", "mph": "마일"},
         short={}, month="",
         letters=dict(zip("abcdefghijklmnopqrstuvwxyz", "에이 비 씨 디 이 에프 지 에이치 아이 제이 케이 엘 엠 엔 오 피 큐 알 에스 티 유 브이 더블유 엑스 와이 제트".split(" "))),
     ),
-    "nl": dict(point="komma|punt", minus="min|", plus="plus", to="tot||streepje|en", per="per|", by="bij|maal", and_="en", number="nummer", hour="uur|", full="uur|",
+    "nl": dict(point="komma|punt", minus="min|", plus="plus", to="tot||streepje|en", per="per|", and_="en", number="nummer", hour="uur|", full="uur|",
         sign={"%": "procent", "°": "graden", "°C": "graden celsius|graden", "°F": "graden fahrenheit|graden"}, money={"$": "dollar", "€": "euro", "£": "pond"}, cent="cent",
         unit={"km": "kilometer", "m": "meter", "cm": "centimeter", "mm": "millimeter", "kg": "kilogram|kilo", "g": "gram", "l": "liter", "u": "uur", "km2": "vierkante kilometer", "m2": "vierkante meter"},
         short={"dhr": "de heer", "mevr": "mevrouw", "dr": "dokter", "bijv": "bijvoorbeeld", "enz": "enzovoort", "nr": "nummer", "&": "en"},
         month="januari februari maart april mei juni juli augustus september oktober november december", letters={}),
-    "sv": dict(point="komma|punkt", minus="minus|", plus="plus", to="till||streck|och", per="per|i|", by="gånger|gånger", and_="och", number="nummer", hour="|och", full="",
+    "sv": dict(point="komma|punkt", minus="minus|", plus="plus", to="till||streck|och", per="per|i|", and_="och", number="nummer", hour="|och", full="",
         sign={"%": "procent", "°": "grader", "°C": "grader celsius|grader", "°F": "grader fahrenheit|grader"}, money={"$": "dollar", "€": "euro", "£": "pund"}, cent="cent",
         unit={"km": "kilometer", "m": "meter", "cm": "centimeter", "mm": "millimeter", "kg": "kilo|kilogram", "g": "gram", "l": "liter", "h": "timmen", "tim": "timmen", "km2": "kvadratkilometer", "m2": "kvadratmeter"},
         short={"dr": "doktor", "nr": "nummer", "kl": "klockan", "bl.a": "bland annat", "t.ex": "till exempel", "osv": "och så vidare", "&": "och"},
         month="januari februari mars april maj juni juli augusti september oktober november december", letters={}),
-    "tr": dict(point="virgül|nokta", minus="eksi|", plus="artı", to="||ile|tire", per="bölü|", by="çarpı", and_="ve", number="numara", hour="", full="", sign={"°": "derece", "°C": "derece|santigrat derece", "°F": "fahrenhayt|derece fahrenhayt"},
+    "tr": dict(point="virgül|nokta", minus="eksi|", plus="artı", to="||ile|tire", per="bölü|", and_="ve", number="numara", hour="", full="", sign={"°": "derece", "°C": "derece|santigrat derece", "°F": "fahrenhayt|derece fahrenhayt"},
         money={"$": "dolar", "€": "avro|euro", "£": "sterlin", "₺": "lira"}, cent="sent",
         unit={"km": "kilometre", "m": "metre", "cm": "santimetre", "mm": "milimetre", "kg": "kilogram|kilo", "g": "gram", "km2": "kilometrekare|kilometre kare", "m2": "metrekare"}, short={"dr": "doktor", "vb": "ve benzeri", "&": "ve"}, month="", letters={}),
-    "vi": dict(point="phẩy|chấm", minus="âm|trừ|", plus="cộng", to="đến||tới|gạch", per="trên|một|", by="nhân", and_="và", number="số", hour="giờ", full="giờ", sign={"%": "phần trăm", "°": "độ", "°C": "độ xê|độ", "°F": "độ ép|độ"},
+    "vi": dict(point="phẩy|chấm", minus="âm|trừ|", plus="cộng", to="đến||tới|gạch", per="trên|một|", and_="và", number="số", hour="giờ", full="giờ", sign={"%": "phần trăm", "°": "độ", "°C": "độ xê|độ", "°F": "độ ép|độ"},
         money={"$": "đô la|đô", "€": "ơ rô", "£": "bảng"}, cent="xen", unit={"km": "ki lô mét|cây số", "m": "mét", "cm": "xăng ti mét", "mm": "mi li mét", "kg": "ki lô gam|cân", "km2": "ki lô mét vuông", "m2": "mét vuông", "h": "giờ"}, short={"&": "và"}, month="", letters={}),
-    "id": dict(point="koma|titik", minus="minus|", plus="plus|tambah", to="sampai|hingga||strip", per="per|", by="kali", and_="dan", number="nomor", hour="|lewat", full="", sign={"%": "persen", "°": "derajat", "°C": "derajat celsius|derajat", "°F": "derajat fahrenheit"},
+    "id": dict(point="koma|titik", minus="minus|", plus="plus|tambah", to="sampai|hingga||strip", per="per|", and_="dan", number="nomor", hour="|lewat", full="", sign={"%": "persen", "°": "derajat", "°C": "derajat celsius|derajat", "°F": "derajat fahrenheit"},
         money={"$": "dolar", "Rp": "rupiah", "€": "euro"}, cent="sen", unit={"km": "kilometer", "m": "meter", "cm": "sentimeter", "mm": "milimeter", "kg": "kilogram", "g": "gram", "km2": "kilometer persegi"}, short={"&": "dan"}, month="", letters={}),
-    "sw": dict(point="nukta|pointi", minus="hasi|", plus="jumlisha", to="hadi|mpaka||kwa", per="kwa|", by="kwa", and_="na", number="nambari", hour="na|", full="", sign={"%": "asilimia", "°": "digrii"}, money={"$": "dola", "€": "euro"}, cent="senti", unit={"km": "kilomita", "m": "mita", "kg": "kilo|kilogramu"}, short={"&": "na"}, month="", letters={}),
-    "cs": dict(point="celá|celých|celé|čárka", minus="minus|", plus="plus", to="až||do|pomlčka", per="za|", by="krát", and_="a", number="číslo", hour="|hodin", full="|hodin", sign={"%": "procent|procenta|procento", "°": "stupňů", "°C": "stupňů celsia|stupňů", "°F": "stupňů fahrenheita"},
+    "sw": dict(point="nukta|pointi", minus="hasi|", plus="jumlisha", to="hadi|mpaka||kwa", per="kwa|", and_="na", number="nambari", hour="na|", full="", sign={"%": "asilimia", "°": "digrii"}, money={"$": "dola", "€": "euro"}, cent="senti", unit={"km": "kilomita", "m": "mita", "kg": "kilo|kilogramu"}, short={"&": "na"}, month="", letters={}),
+    "cs": dict(point="celá|celých|celé|čárka", minus="minus|", plus="plus", to="až||do|pomlčka", per="za|", and_="a", number="číslo", hour="|hodin", full="|hodin", sign={"%": "procent|procenta|procento", "°": "stupňů", "°C": "stupňů celsia|stupňů", "°F": "stupňů fahrenheita"},
         money={"$": "dolarů|dolary", "€": "eur|euro", "Kč": "korun"}, cent="centů", unit={"km": "kilometrů|kilometry|kilometr", "m": "metrů|metry|metr", "cm": "centimetrů", "mm": "milimetrů|milimetry", "kg": "kilogramů|kilogramy|kilo", "g": "gramů", "h": "hodinu|hodin", "km2": "kilometrů čtverečních|čtverečních kilometrů"},
         short={"&": "a", "č": "číslo", "tzv": "takzvaný"}, month="ledna února března dubna května června července srpna září října listopadu prosince století", letters={}),
 }  # fmt: skip
@@ -303,8 +300,8 @@ SAY = {
 def _brief(point: str, percent: str, degrees: str, to: str, per: str, and_: str, number: str, hour: str, dollar: str, euro: str, units: str, short: str = "") -> dict:
     """The least that is said around numbers. units: km, m, cm, mm, kg, square and hour, split by spaces."""
     km, m, cm, mm, kg, square, h = units.split()
-    both = lambda a: "|".join(f"{q.replace('_', ' ')} {u}".replace("~ ", "") if "~" not in q else f"{u} {q[1:]}" for q in square.split("|") for u in a.split("|"))
-    return dict(point=point, minus="minus|", plus="plus", to=to, per=per, by="x", and_=and_, number=number, hour=hour, full=hour, sign={"%": percent, "°": degrees, "°C": f"{degrees}|{degrees} celsius", "°F": f"{degrees}|{degrees} fahrenheit"},
+    both = lambda a: "|".join(f"{u} {q[1:]}" if q[0] == "~" else f"{q} {u}" for q in square.split("|") for u in a.split("|"))
+    return dict(point=point, minus="minus|", plus="plus", to=to, per=per, and_=and_, number=number, hour=hour, full=hour, sign={"%": percent, "°": degrees, "°C": f"{degrees}|{degrees} celsius", "°F": f"{degrees}|{degrees} fahrenheit"},
                 money={"$": dollar, "€": euro}, cent="cent", unit={"km": km, "m": m, "cm": cm, "mm": mm, "kg": kg, "h": h, "km2": both(km), "m2": both(m)}, short={"&": and_, **dict(x.split(":") for x in short.split(";") if x)}, month="", letters={})  # fmt: skip
 
 
@@ -326,7 +323,7 @@ SAY["zh"]["letters"] = SAY["en"]["letters"]
 SAY["ru"]["unit"] |= {a: SAY["ru"]["unit"][b] for a, b in (("km", "км"), ("m", "м"), ("cm", "см"), ("mm", "мм"), ("kg", "кг"), ("km2", "км2"), ("m2", "м2"))}
 _TRADITIONAL = str.maketrans("点负减号钟两万亿摄华欧镑块厘别个", "點負減號鐘兩萬億攝華歐鎊塊厘別個")
 SAY["yue"] = {k: v.translate(_TRADITIONAL) if isinstance(v, str) else {a: b.translate(_TRADITIONAL) for a, b in v.items()} if k != "letters" else v for k, v in SAY["zh"].items()}
-POINT = "en zh yue ko ja th sw ms he hi".split()  # languages that write 2.5; the others write 2,5
+POINT = "en zh yue ko th sw ms".split()  # languages that write 2.5; the others write 2,5
 _PERCENT = {"zh": "百分之<", "yue": "百分之<", "tr": "yüzde <", "sw": "asilimia <"}  # languages that say it first
 _PAIRS = {  # short forms written as two tokens
     "es": {("a", "c"): ("antes de", "cristo"), ("d", "c"): ("después de", "cristo"), ("a", "m"): ("a", "eme"), ("p", "m"): ("pe", "eme"), ("ee", "uu"): ("estados", "unidos")},
@@ -512,7 +509,8 @@ def _ordinal(n: int, language: str, hint: str = "") -> list[str]:
         if n <= 10:
             return _choices(_FIRST[language][n - 1])
         if language == "it":
-            return [re.sub(r"[aeio]$", "", words[0][-1]).join([" ".join(words[0][:-1]) + " ", e]).strip() for e in ("esimo", "esima")]
+            stem = re.sub(r"[aeio]$", "", " ".join(words[0]))
+            return [stem + e for e in ("esimo", "esima")]
         if language == "pt" and n < 40:
             tens = {1: "décim(o|a)", 2: "vigésim(o|a)", 3: "trigésim(o|a)"}[n // 10]
             return _choices(tens + (" " + _FIRST["pt"][n % 10 - 1] if n % 10 else ""))[:4]
@@ -571,6 +569,11 @@ def _price(sign: str, text: str, language: str) -> list[list[str]]:
     return [plain, money + [""]]
 
 
+def _stands_in(sign: str, word: str) -> bool:
+    """Whether the money sign is in the token; one made of letters (RM, Kč) not as part of a longer word."""
+    return bool(re.search(rf"(?<![^\W\d_]){sign}(?![^\W\d_])", word)) if sign.isalpha() else sign in word
+
+
 def _in_capitals(words: Sequence[str]) -> set[int]:
     """Words of a passage written in capitals (four words in a row, or all of a text of two or more), which are not initials."""
     upper = [any(c.isalpha() for c in w) and w.upper() == w and w.lower() != w for w in words]
@@ -604,6 +607,8 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
         return None
     core = re.sub(r"^[^\w%s]+|[^\w%s]+$" % ((re.escape(_SPOKEN),) * 2), "", text)
     after_number = after_number or bool(_SCALE.match(before.lower()))
+    if after_number and core.isalpha() and core in say["money"]:  # 500 Kč
+        return [_ways(say["money"][core])]
     if (after_number or re.search(r".[23]$", core)) and core.lower() in say["unit"]:
         return [_ways(say["unit"][core.lower()])]
     if not any(k == "num" for k, _ in pieces):
@@ -628,7 +633,7 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
             return [_ordinal(_roman(m[1]), "fr")]
         dotted = re.fullmatch(r"(?:[^\W\d_]\.){2,}[^\W\d_]?", text.strip("()[],;:'\"’"))  # U.S., J.K.
         if language in ("zh", "yue") and core.isascii() and core.isupper() and len(core) < 6:
-            return [_spelled(core, language)]
+            return [_spelled(re.sub(r"[\W_]", "", core), language)]
         if (dotted or core.isupper() and 2 <= len(core) <= 5 and core.isalpha()) and language not in JOINED:
             letters = core.replace(".", "")
             spelled = _spelled(letters, language)
@@ -644,7 +649,6 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
         return None
 
     out: list[list[str]] = []
-    glued = "" if language in JOINED else " "
     i, money = 0, None
     while i < len(pieces):
         kind, piece = pieces[i]
@@ -658,11 +662,15 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
             ends = text.rstrip(")]\"'»“”,;:").endswith(piece + ".") and not nxt[0]
             n = int(piece) if piece.isdigit() and len(piece) < 7 else None
             if money:
-                out += _price(money, piece, language)
-                money = None
-                if nxt[0] == "word" and _SCALE.match(_ways(say["unit"].get(nxt[1].lower(), nxt[1].lower()))[0]):  # $3.5bn
+                scale = _ways(say["unit"].get(nxt[1].lower(), nxt[1].lower())) if nxt[0] == "word" else [""]
+                if _SCALE.match(scale[0]):  # $3.55bn
                     i += 1
-                    out.insert(len(out) - 1, _ways(say["unit"].get(nxt[1].lower(), nxt[1].lower())))
+                    out += [_number(piece, language), scale, _ways(say["money"][money]) + [""]]
+                elif _SCALE.match(after.lower()):  # $3.55 billion
+                    out += [_number(piece, language), _ways(say["money"][money]) + [""]]
+                else:
+                    out += _price(money, piece, language)
+                money = None
                 continue
             near = [w.strip(".,;:()").lower() for w in (before, after)]
             dated = any(w and w in say["month"].split() for w in near)
@@ -674,7 +682,7 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
                 for day, month in ((a, b), (b, a)):
                     if 0 < month < 13 and 0 < day < 32:
                         d = _ordinal(day, language, months[month - 1])[:2] + list(count(day, language, 2))
-                        forms += _mix([[months[month - 1]], d], most=3) if language == "en" else _mix([d, ["", "de", "of"][:1] if language not in ("es", "pt") else ["de"], [months[month - 1]]], most=3)
+                        forms += _mix([[months[month - 1]], d], most=3) if language == "en" else _mix([d, ["de"] if language in ("es", "pt") else [""], [months[month - 1]]], most=3)
                 forms += _mix([list(count(a, language, 1)), list(count(b, language, 1))])
                 return [forms, _whole(year, language)]
             if nxt[0] == "dash" and i + 1 < len(pieces) and pieces[i + 1][0] == "word" and _suffix(pieces[i + 1][1], language):
@@ -683,7 +691,7 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
             ordinal = nxt[0] == "word" and _suffix(nxt[1], language)
             if n is not None and ordinal:
                 i += 1
-                ways = [] if ordinal == "count" else _ordinal(n, language, nxt[1])
+                ways = _ordinal(n, language, nxt[1])
                 if ordinal == "plural":  # 1990s, 1980er, 80-х
                     ways = _decades(n, language)
                 out.append(ways + list(count(n, language)))
@@ -746,7 +754,12 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
             after_amount = last[0] in ("num", "slash") or last[0] == "dash" and len(pieces) > 2
             key = piece.lower()
             full = key + nxt[1] if nxt == ("num", "2") or nxt == ("num", "3") else key
-            if len(pieces) > i + 1 and nxt[0] == "slash" and f"{key}/{pieces[i + 1][1].lower()}" in say["unit"]:
+            if piece in say["money"]:  # Rp5.000, 500Kč
+                if nxt[0] == "num":
+                    money = piece
+                else:
+                    out.append(_ways(say["money"][piece]))
+            elif len(pieces) > i + 1 and nxt[0] == "slash" and f"{key}/{pieces[i + 1][1].lower()}" in say["unit"]:
                 i += 2
                 out.append(_ways(say["unit"][f"{key}/{pieces[i - 1][1].lower()}"]))
             elif after_amount and full in say["unit"] and full != key:
@@ -755,16 +768,16 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
             elif after_amount and key in say["unit"]:
                 out.append(_ways(say["unit"][key]) + (_spelled(key, language) if len(key) < 3 else []))
             elif piece.isupper() and piece.isascii() and len(piece) <= 5 or len(piece) == 1:
-                if piece + "$" == "US$" and nxt == ("sign", "$") and i + 1 < len(pieces):
+                if nxt == ("sign", "$") and i + 1 < len(pieces) and (piece == "US" or piece + "$" in say["money"]):  # US$5, R$5
                     i += 1
-                    money = "US$" if "US$" in say["money"] else "$"
+                    money = piece + "$" if piece + "$" in say["money"] else "$"
                     continue
                 spelled, word = _spelled(piece, language), [key] if _WORDLIKE.search(piece.upper()) else []
                 out.append((word + spelled if len(piece) > 3 else spelled + word) or [key])
             else:
                 out.append([piece])
     if language in JOINED:
-        return [_mix(out, glued)]
+        return [_mix(out, "")]
     return [[w.strip() for w in p] for p in out]
 
 
@@ -790,6 +803,15 @@ def _decades(n: int, language: str) -> list[str]:
     return ways
 
 
+_PARTS = {  # the parts of a whole that are not called by the ordinal: one, several
+    "en": {2: "half halves"},
+    "es": {2: "medio medios", 3: "tercio tercios"},
+    "fr": {2: "demi demis", 3: "tiers tiers", 4: "quart quarts"},
+    "it": {2: "mezzo mezzi"},
+    "pt": {2: "meio meios", 3: "terço terços"},
+}
+
+
 def _fraction(a: int, b: int, language: str) -> list[str]:
     half = {"en": "one half|a half|half", "es": "un medio|medio", "fr": "un demi", "de": "ein halb|einhalb", "it": "un mezzo|mezzo", "pt": "meio|um meio", "ru": "одна вторая|половина"}
     if (a, b) == (1, 2) and language in half:
@@ -799,15 +821,17 @@ def _fraction(a: int, b: int, language: str) -> list[str]:
     if language in ("zh", "yue"):
         return [count(b, language)[0] + "分之" + count(a, language)[0]]
     o = _ordinal(b, language, "я")
+    if b in _PARTS.get(language, {}):
+        return _mix([list(count(a, language)), [_PARTS[language][b].split()[a > 1]]], most=6)
     if language == "en":
         quarter = [("one quarter" if a == 1 else count(a, "en")[0] + " quarters")] if b == 4 else []
         return quarter + [f"{count(a, 'en')[0]} {w}{'s' if a > 1 else ''}" for w in o]
     if language == "de":
         return [f"{'ein' if a == 1 else count(a, 'de')[0]} {w[:-2]}el" for w in o[:1]]
-    if language == "es" and b == 3:
-        o = ["tercio"]
-    if language in ("es", "it", "pt", "fr"):
-        return _mix([list(count(a, language)), [w + ("" if a == 1 else "s" if language != "it" else "") for w in o]], most=6)
+    if language == "it":
+        return _mix([list(count(a, language)), [w if a == 1 else re.sub(r"o$", "i", w) for w in o[:1]]], most=6)
+    if language in ("es", "pt", "fr"):
+        return _mix([list(count(a, language)), [w if a == 1 else w + "s" for w in o]], most=6)
     if language == "ru":
         return [f"одна {o[0]}"] if a == 1 and o else []
     return []
@@ -827,7 +851,6 @@ def readings(words: Sequence[str], language: str) -> dict[int, list[list[str]]]:
         words = [unicodedata.normalize("NFKC", w) if re.search("[０-９％]", w) else w for w in words]
     out: dict[int, list[list[str]]] = {}
     say, k = SAY[code], 0
-    glue = "" if code in JOINED else " "
     loud = _in_capitals(words)
     at = lambda j: words[j] if 0 <= j < len(words) else ""
     while k < len(words):
@@ -840,11 +863,10 @@ def readings(words: Sequence[str], language: str) -> dict[int, list[list[str]]]:
                 j += 1
         if j > k + 1:
             groups = [int(re.sub(r"\D", "", w)) for w in words[k:j]]
-            held = k
             for g, group in enumerate(groups):
                 power = 1000 ** (len(groups) - 1 - g)
                 if group:
-                    held, ways = k + g, list(count(group * power, code)) if power == 1 or group * power > 0 else []
+                    ways = list(count(group * power, code))
                     if g + 1 < len(groups) and groups[g + 1] == 0:  # the word for the power goes to the zeros
                         cut = [w.rsplit(" ", 1) if " " in w else (w[: max(1, len(w) // 2)], w[max(1, len(w) // 2) :]) if code in JOINED else (w, "") for w in ways]
                         out[k + g], out[k + g + 1] = [list(dict.fromkeys(a for a, _ in cut))], [list(dict.fromkeys(b for _, b in cut))]
@@ -853,8 +875,9 @@ def readings(words: Sequence[str], language: str) -> dict[int, list[list[str]]]:
                 elif k + g not in out:
                     out[k + g] = [[""]]
             tail = re.search(r"[%€$]$", at(j - 1).rstrip(".,;:)"))
-            if tail:
-                out[j - 1].append(_ways({**say["money"], **say["sign"]}[tail[0]]))
+            signs = {**say["money"], **say["sign"]}
+            if tail and tail[0] in signs:
+                out[j - 1].append(_ways(signs[tail[0]]))
             k = j
             continue
         dotted = tuple(at(i).lower().strip("(),;:").rstrip(".") for i in (k, k + 1))
@@ -872,14 +895,14 @@ def readings(words: Sequence[str], language: str) -> dict[int, list[list[str]]]:
             out[k] = [["", "zéro zéro"]]
             k += 1
             continue
-        halves = re.fullmatch(r"\W*(\d+)[.,](\d\d)", at(k)) if code not in ("en", *JOINED) else None
-        if halves and int(halves[2]) and (dotted[1] in say["unit"] or at(k + 1).strip(".,;)") in say["money"]):  # 3,50 m: trois | mètres cinquante
+        halves = re.fullmatch(r"[(\"'«“„]*((\d+)[.,](\d\d))", at(k)) if code not in ("en", *JOINED) else None
+        if halves and int(halves[3]) and (dotted[1] in say["unit"] or at(k + 1).strip(".,;)") in say["money"]):  # 3,50 m: trois | mètres cinquante
             unit = say["unit"].get(dotted[1]) or say["money"][at(k + 1).strip(".,;)")]
-            out[k] = [_number(halves[0].lstrip("(\"'«“„"), code) + list(count(int(halves[1]), code, 3))]
-            out[k + 1] = [_ways(unit), ["", *count(int(halves[2]), code, 2)]]
+            out[k] = [_number(halves[1], code) + list(count(int(halves[2]), code, 3))]
+            out[k + 1] = [_ways(unit), ["", *count(int(halves[3]), code, 2)]]
             k += 2
             continue
-        sign = next((c for c in sorted(say["money"], key=len, reverse=True) if c in words[k]), None)
+        sign = next((c for c in sorted(say["money"], key=len, reverse=True) if _stands_in(c, words[k])), None)
         if sign and not re.search(r"\d", words[k]) and re.match(r"\W*\d", at(k + 1)):  # US$ 30: thirty | dollars
             out[k], out[k + 1] = _token(at(k + 1), code, "", at(k + 2)) or [[""]], [_ways(say["money"][sign])]
             k += 2
@@ -895,5 +918,5 @@ def readings(words: Sequence[str], language: str) -> dict[int, list[list[str]]]:
             out[k] = parts
         k += 1
     if code in JOINED:
-        out = {i: [[w.replace(" ", "") for w in _mix(p, glue)]] for i, p in out.items()}
+        out = {i: [[w.replace(" ", "") for w in _mix(p, "")]] for i, p in out.items()}
     return out

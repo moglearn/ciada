@@ -30,12 +30,16 @@ def _tables() -> tuple[tuple[str, ...], dict[str, int], np.ndarray]:
     return tokens, {t: i for i, t in enumerate(tokens)}, table
 
 
+def _is_sound(unit: int) -> bool:
+    """Whether an output column is a sound: the table's first feature marks silence and the like, its last but one the marks that belong to a letter (length, aspiration)."""
+    row = _tables()[2][unit]
+    return row[0] == 0 and row[-2] == 0
+
+
 def _spell(ipa: str) -> tuple[str, list[int]]:
-    _, ids, table = _tables()
-    k = table.shape[1]
+    ids = _tables()[1]
     d = "".join(SAME.get(c, c) for c in unicodedata.normalize("NFD", ipa))
-    d = "".join(SAME.get(c, c) for c in unicodedata.normalize("NFD", d))
-    base = [ids[c] for c in d if c in ids and table[ids[c], 0] == 0 and table[ids[c], k - 2] == 0]
+    base = [ids[c] for c in d if c in ids and _is_sound(ids[c])]
     nfc = unicodedata.normalize("NFC", d)
     if not base and "ç" in nfc:
         base = [ids["ç"]]
@@ -77,8 +81,5 @@ def unit_table() -> np.ndarray:
 
 def symbol(unit: int) -> str | None:
     """The IPA symbol of an output column, or None for the columns that are not sounds."""
-    tokens, _, table = _tables()
-    if unit < 4 or unit >= len(tokens):
-        return None
-    k = table.shape[1]
-    return tokens[unit] if table[unit, 0] == 0 and table[unit, k - 2] == 0 else None
+    tokens = _tables()[0]
+    return tokens[unit] if 0 <= unit < len(tokens) and _is_sound(unit) else None

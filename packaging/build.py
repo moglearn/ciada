@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT, HF = ROOT / "packaging/out", ROOT / "packaging/huggingface"
+ENGINE = [ROOT / "web" / f for f in ("index.js", "python.js", "models.js")]
 
 if __name__ == "__main__":
     wheel = Path(sys.argv[1])
@@ -38,5 +39,10 @@ if __name__ == "__main__":
         shutil.copy(ROOT / f, OUT / "hf-model")
 
     shutil.copytree(ROOT / "site", OUT / "hf-space", ignore=shutil.ignore_patterns("_headers", "robots.txt", "sitemap.xml"))
+    (OUT / "hf-space/engine").mkdir(exist_ok=True)
+    for old in (OUT / "hf-space/engine").iterdir():
+        old.unlink()
+    for f in (*ENGINE, wheel):
+        shutil.copy(f, OUT / "hf-space/engine")
     shutil.copy(HF / "space.md", OUT / "hf-space/README.md")
     print("npm, hf-model and hf-space are in", OUT.relative_to(ROOT))

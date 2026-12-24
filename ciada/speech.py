@@ -19,8 +19,9 @@ from . import models
 from .audio import SAMPLE_RATE
 
 FRAME = 0.02  # seconds between rows
-FIRST_FRAME = 0.035  # centre of row 0
-STEP = 0.005  # seconds between mel rows; row g is centred on g * STEP
+FIRST_FRAME = 0.035  # center of row 0
+STEP = 0.005  # seconds between mel rows; row g is centered on g * STEP
+ROW_SAMPLES, ROW_STEPS = 320, 4  # what a row spans: samples, and steps of the mel bands
 MEL_BANDS = 40
 FIRST_SOUND = 4  # columns before it are no sounds: silence, and marks of which one always comes in the very first row
 WINDOW, CONTEXT = 10.0, 2.0  # a recording over 14 s is heard in windows of 10 s with 2 s of context: memory grows with the window
@@ -30,6 +31,7 @@ MIN_FBANK_FRAMES = 9
 SILENCE = float(np.log(np.finfo(np.float32).eps))
 
 
+@functools.lru_cache(maxsize=None)
 def _tables(bands: int, low: float, high: float, width: int, power: float) -> tuple[np.ndarray, np.ndarray]:
     """(triangular mel bands over the power spectrum [bins, bands], Hann analysis window raised to `power`)"""
     scale = lambda f: 1127.0 * np.log(1.0 + f / 700.0)
@@ -44,21 +46,27 @@ def _tables(bands: int, low: float, high: float, width: int, power: float) -> tu
     return weights, (window**power).astype(np.float32)
 
 
-def _log_mel(wav: np.ndarray, hop: int, tables: tuple[np.ndarray, np.ndarray], block: int = 1000) -> np.ndarray:
-    """[steps, bands] log mel bands every `hop` samples.
+def _log_mel(wav: np.ndarray, hop: int, tables: tuple[np.ndarray, np.ndarray], lead: int = 0, block: int = 1000) -> np.ndarray:
+    """[steps, bands] log mel bands every `hop` samples, of the audio with `lead` zeros put before it.
 
-    The arithmetic of Kaldi's fbank (windows centred on their step, the sound mirrored at both ends,
-    mean removed, pre-emphasis 0.97, power spectrum), done a block of steps at a time.
+    The arithmetic of Kaldi's fbank (windows centered on their step, the sound mirrored at both ends,
+    mean removed, pre-emphasis 0.97, power spectrum). Done a block of steps at a time, so that the
+    audio is never copied whole.
     """
     weights, window = tables
-    width, n = len(window), len(wav)
+    width, n = len(window), lead + len(wav)
     steps = (n + hop // 2) // hop
-    before = width // 2 - hop // 2
-    wav = np.pad(wav, (before, max(0, (steps - 1) * hop + width - before - n)), "symmetric")
-    frames = np.lib.stride_tricks.sliding_window_view(wav, width)[::hop][:steps]
+    first = hop // 2 - width // 2  # sample at which the first window begins: before the audio
     m = np.empty((steps, weights.shape[1]), np.float32)
     for t in range(0, steps, block):
-        x = frames[t : t + block]
+        a, b = t * hop + first, (min(t + block, steps) - 1) * hop + first + width
+        if a >= lead and b <= n:
+            samples = wav[a - lead : b - lead]
+        else:
+            at = np.arange(a, b) % (2 * n)
+            at = np.minimum(at, 2 * n - 1 - at) - lead
+            samples = np.where(at < 0, np.float32(0), wav[np.maximum(at, 0)])
+        x = np.lib.stride_tricks.sliding_window_view(samples, width)[::hop]
         x = x - x.mean(1, keepdims=True)
         y = np.empty_like(x)
         y[:, 1:] = x[:, 1:] - np.float32(0.97) * x[:, :-1]
@@ -81,7 +89,7 @@ def fbank(wav: np.ndarray) -> np.ndarray:
 
 
 def mel(wav: np.ndarray, log_probs: np.ndarray | None = None) -> np.ndarray:
-    """[steps, 40] mel bands on the 5 ms grid, levelled to the speech of the recording."""
+    """[steps, 40] mel bands on the 5 ms grid, leveled to the speech of the recording."""
     m = raw_mel(wav)
     return level(m, on=active(m, log_probs))
 
@@ -95,7 +103,7 @@ def active(m: np.ndarray, log_probs: np.ndarray | None = None) -> np.ndarray:
     on = loud > min(low + 1.5, (low + high) / 2)
     if log_probs is not None:
         heard = np.flatnonzero(1 - np.exp(log_probs[:, 0]) > 0.2)
-        steps = (heard[:, None] * 4 + 5 + np.arange(4)).ravel()
+        steps = (heard[:, None] * ROW_STEPS + 5 + np.arange(ROW_STEPS)).ravel()  # row r is centered on step 4 r + 7: the steps around it
         on[steps[steps < len(on)]] = True
     total = np.concatenate([[0], np.cumsum(on)])
     t = np.arange(len(on))
@@ -103,7 +111,7 @@ def active(m: np.ndarray, log_probs: np.ndarray | None = None) -> np.ndarray:
 
 
 def level(m: np.ndarray, by: np.ndarray | None = None, on: np.ndarray | None = None) -> np.ndarray:
-    """Mel bands (changed in place) levelled to the loudness of `by`, or of themselves.
+    """Mel bands (changed in place) leveled to the loudness of `by`, or of themselves.
 
     With `on`, the steps with speech, silence does not count, and a passage much louder or quieter
     than the rest (a second speaker far from the microphone) is brought closer to it."""
@@ -111,7 +119,8 @@ def level(m: np.ndarray, by: np.ndarray | None = None, on: np.ndarray | None = N
     top = float(by.max()) - 18.0
     np.maximum(m, top, out=m)
     speech = np.maximum(by, top) if on is None or on.all() or not on.any() else m[on]
-    usual = np.percentile(speech, 90, axis=0, keepdims=True).astype(np.float32)
+    usual = np.percentile(speech, 90, axis=0, keepdims=True, overwrite_input=True).astype(np.float32)
+    del speech
     m -= usual
     if on is not None and np.count_nonzero(on) > 2 * NEAR:
         m -= _apart(m, on)[:, None]
@@ -140,9 +149,8 @@ def _apart(m: np.ndarray, on: np.ndarray, every: int = 400, ignored: float = 1.0
 
 
 def raw_mel(wav: np.ndarray) -> np.ndarray:
-    """[steps, 40] log mel bands, 60 to 7600 Hz, on the 5 ms grid, before levelling."""
-    wav = np.concatenate([np.zeros(40, np.float32), np.asarray(wav, np.float32)])
-    return _log_mel(wav, int(STEP * SAMPLE_RATE), _tables(MEL_BANDS, 60.0, 7600.0, 320, 1.0))
+    """[steps, 40] log mel bands, 60 to 7600 Hz, on the 5 ms grid, before leveling."""
+    return _log_mel(np.asarray(wav, np.float32), int(STEP * SAMPLE_RATE), _tables(MEL_BANDS, 60.0, 7600.0, 320, 1.0), lead=40)
 
 
 class Speech:
@@ -166,7 +174,7 @@ class Speech:
         while True:
             a = max(0, s - ctx)
             last = s + win >= n or n - (s + win) < ctx
-            windows.append((a, n if last else s + win + ctx, (s - a) // 320, last))
+            windows.append((a, n if last else s + win + ctx, (s - a) // ROW_SAMPLES, last))
             if last:
                 break
             s += win
@@ -178,8 +186,19 @@ class Speech:
 
         # a few windows at a time: the same numbers as one after another, in about two thirds of the time
         with ThreadPoolExecutor(min(AT_ONCE, len(windows))) as pool:
-            parts = list(pool.map(hear, windows))
-        return np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts])
+            log_probs, layers = map(list, zip(*pool.map(hear, windows)))
+        return _joined(log_probs), _joined(layers)
+
+
+def _joined(parts: list[np.ndarray]) -> np.ndarray:
+    """The parts one after another. Each is let go once it is copied, so that an hour is not held twice."""
+    out = np.empty((sum(map(len, parts)), *parts[0].shape[1:]), parts[0].dtype)
+    end = len(out)
+    while parts:
+        part = parts.pop()
+        out[end - len(part) : end] = part
+        end -= len(part)
+    return out
 
 
 _SPEECH: Speech | None = None

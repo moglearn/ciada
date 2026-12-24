@@ -1,16 +1,16 @@
 """The names Ciada and Pronunciada as one drawing: Pronunciada ends in Ciada, and both have the same mark.
 
-    python scripts/graphics/kin.py [FOLDER]
+    python scripts/graphics/kin.py FOLDER
 
 kin("ciada") shows the Ciada logo, and the class "on" (or hovering a link marked data-kin) turns it into Pronunciada's.
-kin("pronunciada") does the reverse. With FOLDER, writes the Pronunciada version there, for that site's footer.
+kin("pronunciada") does the reverse. This writes the Pronunciada version to FOLDER, for that site's footer.
 """
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-from logo import MARK, TRACKING, WEIGHT, mark, outline
+from logo import MARK, TRACKING, mark, outline
 
 CSS = """
 .kin{display:block;color:#000;height:21px;width:auto;overflow:visible}

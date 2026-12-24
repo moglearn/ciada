@@ -1,9 +1,24 @@
+"""The version is written in six places; they have to agree."""
+
 import re
 from pathlib import Path
 
+import pytest
+
 import ciada
 
+ROOT = Path(__file__).parents[1]
 
-def test_version():
-    text = (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
-    assert re.search(r'^version = "(.+)"', text, re.M).group(1) == ciada.__version__
+
+@pytest.mark.parametrize(
+    "file, pattern",
+    [
+        ("pyproject.toml", r'^version = "(.+)"'),
+        ("web/package.json", r'^\s*"version": "(.+)"'),
+        ("web/index.js", r"ciada-([\d.]+)-py3-none-any\.whl"),
+        ("CITATION.cff", r"^version: (.+)"),
+        ("packaging/conda/recipe.yaml", r'^  version: "(.+)"'),
+    ],
+)
+def test_version(file, pattern):
+    assert re.search(pattern, (ROOT / file).read_text(encoding="utf-8"), re.M).group(1) == ciada.__version__

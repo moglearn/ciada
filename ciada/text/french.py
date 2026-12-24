@@ -42,13 +42,12 @@ _ENT_SAID = {
     "souvent", "argent", "agent", "accent", "récent", "présent", "absent", "différent", "évident",
     "excellent", "parent", "talent", "patient", "client", "orient", "content", "président", "résident",
     "incident", "accident", "occident", "continent", "permanent", "apparent", "urgent", "innocent",
-    "adolescent", "violent", "équivalent", "serpent", "torrent", "couvent", "précédent", "récemment",
-    "fréquent", "prudent", "intelligent", "puissant", "transparent", "concurrent", "ardent", "comment",
-    "moment", "vraiment", "document", "monument", "instrument", "élément", "argument", "segment",
+    "adolescent", "violent", "équivalent", "serpent", "torrent", "couvent", "précédent",
+    "fréquent", "prudent", "intelligent", "puissant", "transparent", "concurrent", "ardent",
 }
 _MENT_VERBS = {"aiment", "forment", "ferment", "estiment", "nomment", "expriment", "consomment", "dorment", "confirment", "affirment", "réclament"}
 # -ill- said "il" and not "iy", and ch said "k", are both a matter of the word
-_ILL_AS_IL = re.compile(r"^(m|b|tr)illi(on|ard)|^mill[eéi](?!t$)|^mille|^(sé|be?lle|deaux|trou|neu|char?le|abbe|albert|gran|bidon)?ville?|^villa|^tranquill|^gilles?$|^lille|^achille|^bacill|^distill|^oscill|^vacill|^instill|^pupill|^capill|^codicill|^maxill|^williams?$|^syll")
+_ILL_AS_IL = re.compile(r"^(m|b|tr)illi(on|ard)|^mill[eéi]|^(sé|be?lle|deaux|trou|neu|char?le|abbe|albert|gran|bidon)?ville?|^villa|^tranquill|^gilles?$|^lille|^achille|^bacill|^distill|^oscill|^vacill|^instill|^pupill|^capill|^codicill|^maxill|^williams?$|^syll")
 _CH_AS_K = re.compile(r"^arch(é[oé]|a[nï]|e[oé]|on)|^orch[ei]|^ch(œ|or|ao|a[ml]d|iro)|^écho(s?$|gra|lo)|^psych|^te?chn|^schiz|^mach[ia]v|^zurich|^munich|bach$|^eucha|^tachy|^brachi|^trach")
 _ELISION = {
     "l": ["l"], "d": ["d"], "j": ["ʒ"], "m": ["m"], "t": ["t"], "s": ["s"], "n": ["n"], "c": ["s"],
@@ -293,7 +292,7 @@ def read_french(word: str) -> list[str] | None:
         if part in _WHOLE:
             out += _WHOLE[part]
             continue
-        if not all(_is_v(ch) or _is_c(ch) for ch in part) or any(ch in "ÉÈM" for ch in part):
+        if not all(_is_v(ch) or _is_c(ch) for ch in part):
             return None
         sounds = _read(part if part in _E_WORDS else _ending(part), part in _E_WORDS)
         if sounds is None:

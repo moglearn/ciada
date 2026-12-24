@@ -7,7 +7,7 @@ import os
 import sys
 
 from . import __version__, align, languages
-from .formats import WRITERS, plain_data
+from .formats import WRITERS, plain_data, writer
 from .models import ModelError
 
 
@@ -20,6 +20,15 @@ def read_text(path: str) -> str:
         return data.decode(code)
     except UnicodeDecodeError:
         raise ValueError(f"{path} is not UTF-8 text: save it as UTF-8") from None
+
+
+def text_of(given: str) -> str:
+    """The text itself, or what is in the file it names."""
+    if given.startswith("@"):
+        return read_text(given[1:])
+    if given.lower().endswith(".txt") and (os.path.isfile(given) or len(given.split()) == 1):
+        return read_text(given)
+    return given
 
 
 def shown(result) -> str:
@@ -46,11 +55,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--version", action="version", version=f"ciada {__version__}")
     args = p.parse_args(argv)
     try:
-        wrong = [o for o in args.output if os.path.splitext(o)[1].lower() not in WRITERS]
-        if wrong:
-            raise ValueError(f"cannot tell the format from {wrong[0]!r}: end the name in one of {', '.join(sorted(WRITERS))}")
-        name = args.text[1:] if args.text.startswith("@") else args.text if args.text.lower().endswith(".txt") and os.path.isfile(args.text) else None
-        result = align(args.audio, read_text(name) if name else args.text, args.language, check=args.check)
+        for o in args.output:
+            writer(o)  # a name it cannot write is told before the work, not after it
+        result = align(args.audio, text_of(args.text), args.language, check=args.check)
         for o in args.output:
             result.save(o)
         if args.textgrid:

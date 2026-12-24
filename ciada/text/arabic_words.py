@@ -42,8 +42,8 @@ _TABLE = """
 أنه=ʔannah/u أنها=ʔannaha أنهم=ʔannahum أنك=ʔannak/a/i أني=ʔanni أنني=ʔannani أننا=ʔannana أنكم=ʔannakum إنه=ʔinnah/u إنها=ʔinnaha إنهم=ʔinnahum إنك=ʔinnak/a/i إني=ʔinni إنني=ʔinnani إننا=ʔinnana
 لأنه=liʔannah/u لأنها=liʔannaha لأنهم=liʔannahum لأنك=liʔannak/a لأني=liʔanni لأنني=liʔannani لأننا=liʔannana بأنه=biʔannah/u بأنها=biʔannaha بأنك=biʔannak/a بأني=biʔanni بأننا=biʔannana كأنه=kaʔannah/u كأنها=kaʔannaha لكنه=lakinnah/u لكنها=lakinnaha لكني=lakinni لكنني=lakinnani لكنهم=lakinnahum
 كله=kulluh/u كلها=kulluha,kullaha كلهم=kulluhum كلنا=kulluna بعضها=baʕduha بعضهم=baʕduhum نفس=nafs/a/i/u نفسه=nafsih/i,nafsah/u,nafsuh/u نفسها=nafsaha,nafsiha نفسك=nafsak/a,nafsik/a نفسي=nafsi أنفسهم=ʔanfusihim,ʔanfusahum
-قبل=qabl/a/i بعد=baʕd/a/u/i عند=ʕind/a بين=bajn/a تحت=taħt/a فوق=fawq/a أمام=ʔamam/a خلف=xalf/a وراء=waraʔ/a حول=ħawl/a خلال=xilal/a عبر=ʕabr/a ضد=didd/a نحو=naħw/a دون=dun/a بدون=bidun/i أثناء=ʔaθnaʔ/a داخل=daxil/a خارج=xaridʒ/a حيث=ħajθ/u غير=ɣajr/u/a/i مثل=miθl/a/u/i سوى=siwa ضمن=dimn/a حين=ħin/a حوالي=ħawalaj بجانب=bidʒanib/i بعدها=baʕdaha قبلها=qablaha بينهم=bajnahum بينهما=bajnahuma بيننا=bajnana عنده=ʕindah/u عندها=ʕindaha عندي=ʕindi عندك=ʕindak/a عندنا=ʕindana بعده=baʕdah/u قبله=qablah/u حوله=ħawlah/u حولها=ħawlaha
-جدا=dʒiddan أيضا=ʔajdan أبدا=ʔabadan دائما=daʔiman كثيرا=kaθiran قليلا=qalilan غدا=ɣadan شكرا=ʃukran معا=maʕan أحيانا=ʔaħjanan فعلا=fiʕlan حقا=ħaqqan تماما=tamaman أولا=ʔawwalan تقريبا=taqriban طبعا=tabʕan مثلا=maθalan حاليا=ħalijjan غالبا=ɣaliban نظرا=naðaran بدلا=badalan سابقا=sabiqan لاحقا=laħiqan فورا=fawran سريعا=sariʕan جيدا=dʒajjidan قريبا=qariban مجددا=mudʒaddadan مرحبا=marħaban أهلا=ʔahlan عفوا=ʕafwan يوميا=jawmijjan خصوصا=xususan مباشرة=mubaʃaratan عادة=ʕadatan خاصة=xassatan,xassa فجأة=fadʒʔatan,fadʒʔa حسنا=ħasanan شيئا=ʃajʔan أحدا=ʔaħadan واحدا=waħidan يوما=jawman وحده=waħdah/u وحدها=waħdaha فقط=faqat أمس=ʔams/i اليوم=aljawm/a غير=ɣajr
+قبل=qabl/a/i بعد=baʕd/a/u/i عند=ʕind/a بين=bajn/a تحت=taħt/a فوق=fawq/a أمام=ʔamam/a خلف=xalf/a وراء=waraʔ/a حول=ħawl/a,ħawl خلال=xilal/a عبر=ʕabr/a ضد=didd/a نحو=naħw/a دون=dun/a بدون=bidun/i أثناء=ʔaθnaʔ/a داخل=daxil/a خارج=xaridʒ/a حيث=ħajθ/u غير=ɣajr/u/a/i,ɣajr مثل=miθl/a/u/i سوى=siwa ضمن=dimn/a حين=ħin/a حوالي=ħawalaj بجانب=bidʒanib/i بعدها=baʕdaha قبلها=qablaha بينهم=bajnahum بينهما=bajnahuma بيننا=bajnana عنده=ʕindah/u عندها=ʕindaha عندي=ʕindi عندك=ʕindak/a عندنا=ʕindana بعده=baʕdah/u قبله=qablah/u حوله=ħawlah/u حولها=ħawlaha
+جدا=dʒiddan أيضا=ʔajdan أبدا=ʔabadan دائما=daʔiman كثيرا=kaθiran قليلا=qalilan غدا=ɣadan شكرا=ʃukran معا=maʕan أحيانا=ʔaħjanan فعلا=fiʕlan حقا=ħaqqan تماما=tamaman أولا=ʔawwalan تقريبا=taqriban طبعا=tabʕan مثلا=maθalan حاليا=ħalijjan غالبا=ɣaliban نظرا=naðaran بدلا=badalan سابقا=sabiqan لاحقا=laħiqan فورا=fawran سريعا=sariʕan جيدا=dʒajjidan قريبا=qariban مجددا=mudʒaddadan مرحبا=marħaban أهلا=ʔahlan عفوا=ʕafwan يوميا=jawmijjan خصوصا=xususan مباشرة=mubaʃaratan عادة=ʕadatan خاصة=xassatan,xassa فجأة=fadʒʔatan,fadʒʔa حسنا=ħasanan شيئا=ʃajʔan أحدا=ʔaħadan واحدا=waħidan يوما=jawman وحده=waħdah/u وحدها=waħdaha فقط=faqat أمس=ʔams/i اليوم=aljawm/a 
 يوم=jawm يومين=jawmajn/i أيام=ʔajjam ليلة=lajla ليل=lajl الليل=allajl الليلة=allajla ليلا=lajlan صيف=sajf صباح=sabaħ مساء=masaʔ أسبوع=ʔusbuʕ شهر=ʃahr سنة=sana سنوات=sanawat عام=ʕam ساعة=saʕa دقيقة=daqiqa وقت=waqt مرة=marra مرات=marrat مرتين=marratajn/i عدة=ʕiddat/i,ʕidda زمن=zaman
 واحد=waħid واحدة=waħida أحد=ʔaħad إحدى=ʔiħda اثنان=iθnan/i اثنين=iθnajn/i اثنتين=iθnatajn/i ثلاثة=θalaθa ثلاث=θalaθ أربعة=ʔarbaʕa أربع=ʔarbaʕ خمسة=xamsa خمس=xams ستة=sitta ست=sitt سبعة=sabʕa سبع=sabʕ ثمانية=θamanija ثماني=θamani تسعة=tisʕa تسع=tisʕ عشرة=ʕaʃara عشر=ʕaʃar/a,ʕaʃr عشرين=ʕiʃrin/a عشرون=ʕiʃrun/a مئة=miʔa مائة=miʔa مئات=miʔat ألف=ʔalf آلاف=ʔalaf مليون=miljun
 أول=ʔawwal الأول=alʔawwal الأولى=alʔula أولى=ʔula ثاني=θani ثانية=θanija ثالث=θaliθ أخيرا=ʔaxiran آخر=ʔaxar أخرى=ʔuxra الأخرى=alʔuxra الآخرين=alʔaxarin/a
@@ -52,11 +52,10 @@ _TABLE = """
 تم=tamm/a تمت=tammat ذهب=ðahab/a,ðahab ذهبت=ðahabt/u,ðahabat جاء=dʒaʔ/a جاءت=dʒaʔat صار=sar/a أصبح=ʔasbaħ/a أصبحت=ʔasbaħat,ʔasbaħt/u بدأ=badaʔ/a بدأت=badaʔat,badaʔt/u رأى=raʔa رأيت=raʔajt/u/a وجد=wadʒad/a وجدت=wadʒadt/u,wadʒadat أخذ=ʔaxað/a أخذت=ʔaxaðt/u,ʔaxaðat عرف=ʕaraf/a علم=ʕalim/a,ʕilm,ʕalam عمل=ʕamal,ʕamil/a فعل=faʕal/a,fiʕl فعلت=faʕalt/u/a,faʕalat وصل=wasal/a وصلت=wasalt/u,wasalat ترك=tarak/a كتب=katab/a,kutub/u خرج=xaradʒ/a دخل=daxal/a دخلت=daxalat,daxalt/u مات=mat/a عاد=ʕad/a نام=nam/a شاهد=ʃahad/a سمع=samiʕ/a سمعت=samiʕt/u فتح=fataħ/a أكل=ʔakal/a,ʔakl شرب=ʃarib/a لعب=laʕib/a جلس=dʒalas/a حدث=ħadaθ/a حصل=ħasal/a طلب=talab/a رجع=radʒaʕ/a ظل=ðall/a جعل=dʒaʕal/a أراد=ʔarad/a أردت=ʔaradt/u أعطى=ʔaʕta أحببت=ʔaħbabt/u نسيت=nasit/u قرأت=qaraʔt/u قرأ=qaraʔ/a قضى=qada خلق=xalaq/a آمن=ʔaman/a آمنوا=ʔamanu يؤمن=juʔmin/u قام=qam/a قامت=qamat
 الله=allah/u/i/a والله=wallah/i لله=lillah/i بالله=billah/i اللهم=allahumm/a رب=rabb/i ربي=rabbi ربنا=rabbana ربك=rabbuk/a,rabbik/a النبي=annabijj/i رسول=rasul محمد=muħammad السلام=assalam صلى=salla سلم=sallam/a الدنيا=addunja الآخرة=alʔaxira الناس=annas/u/i/a الذكر=aððikr القرآن=alqurʔan
 رجل=radʒul الرجل=arradʒul رجال=ridʒal امرأة=imraʔa المرأة=almarʔa نساء=nisaʔ ولد=walad بنت=bint طفل=tifl أطفال=ʔatfal الأطفال=alʔatfal أب=ʔab أبي=ʔabi أبو=ʔabu أبوك=ʔabuk/a أمي=ʔummi أخ=ʔax أخي=ʔaxi أختي=ʔuxti أخت=ʔuxt ابن=ibn ابنة=ibna ابني=ibni صديق=sadiq صديقي=sadiqi أصدقاء=ʔasdiqaʔ شخص=ʃaxs أشخاص=ʔaʃxas ناس=nas أهل=ʔahl زوج=zawdʒ زوجة=zawdʒa زوجتي=zawdʒati عائلة=ʕaʔila طبيب=tabib ملك=malik,mulk معلم=muʕallim مدير=mudir رئيس=raʔis السيد=assajjid سيد=sajjid سيدي=sajjidi
-شيء=ʃajʔ الشيء=aʃʃajʔ أشياء=ʔaʃjaʔ بيت=bajt البيت=albajt منزل=manzil المنزل=almanzil غرفة=ɣurfa الغرفة=alɣurfa باب=bab الباب=albab مدينة=madina المدينة=almadina مدرسة=madrasa المدرسة=almadrasa العمل=alʕamal ماء=maʔ الماء=almaʔ طعام=taʕam الطعام=attaʕam كتاب=kitab الكتاب=alkitab سيارة=sajjara السيارة=assajjara طريق=tariq الطريق=attariq شارع=ʃariʕ أرض=ʔard الأرض=alʔard سماء=samaʔ السماء=assamaʔ شمس=ʃams الشمس=aʃʃams قمر=qamar القمر=alqamar بحر=baħr البحر=albaħr يد=jad يدي=jadi يده=jaduh/u,jadih/i عين=ʕajn عيني=ʕajni عينيه=ʕajnajh/i رأس=raʔs قلب=qalb القلب=alqalb قلبي=qalbi وجه=wadʒh صوت=sawt نار=nar النار=annar نفط=naft لون=lawn اسم=ism اسمي=ismi اسمه=ismuh/u اسمها=ismuha مال=mal المال=almal حياة=ħajat الحياة=alħajat حياتي=ħajati موت=mawt الموت=almawt حب=ħubb الحب=alħubb حرب=ħarb الحرب=alħarb سلام=salam خير=xajr الخير=alxajr شر=ʃarr نوم=nawm النوم=annawm جو=dʒaww قوة=quwwa عالم=ʕalam,ʕalim العالم=alʕalam دولة=dawla الدولة=addawla بلد=balad البلد=albalad بلاد=bilad البلاد=albilad لغة=luɣa اللغة=alluɣa كلمة=kalima كلام=kalam الكلام=alkalam سؤال=suʔal فكرة=fikra مشكلة=muʃkila مكان=makan المكان=almakan أماكن=ʔamakin جزء=dʒuzʔ نوع=nawʕ أنواع=ʔanwaʕ عدد=ʕadad حال=ħal أمر=ʔamr الأمر=alʔamr أمور=ʔumur سبب=sabab بسبب=bisabab/i بشكل=biʃakl/i شكل=ʃakl حول=ħawl كأس=kaʔs قهوة=qahwa شاي=ʃaj خبز=xubz لحم=laħm حليب=ħalib كلب=kalb قطة=qitta طائرة=taʔira هاتف=hatif الهاتف=alhatif مستشفى=mustaʃfa العربية=alʕarabijja عربي=ʕarabijj الإنترنت=alʔintarnit إنترنت=ʔintarnit
+شيء=ʃajʔ الشيء=aʃʃajʔ أشياء=ʔaʃjaʔ بيت=bajt البيت=albajt منزل=manzil المنزل=almanzil غرفة=ɣurfa الغرفة=alɣurfa باب=bab الباب=albab مدينة=madina المدينة=almadina مدرسة=madrasa المدرسة=almadrasa العمل=alʕamal ماء=maʔ الماء=almaʔ طعام=taʕam الطعام=attaʕam كتاب=kitab الكتاب=alkitab سيارة=sajjara السيارة=assajjara طريق=tariq الطريق=attariq شارع=ʃariʕ أرض=ʔard الأرض=alʔard سماء=samaʔ السماء=assamaʔ شمس=ʃams الشمس=aʃʃams قمر=qamar القمر=alqamar بحر=baħr البحر=albaħr يد=jad يدي=jadi يده=jaduh/u,jadih/i عين=ʕajn عيني=ʕajni عينيه=ʕajnajh/i رأس=raʔs قلب=qalb القلب=alqalb قلبي=qalbi وجه=wadʒh صوت=sawt نار=nar النار=annar نفط=naft لون=lawn اسم=ism اسمي=ismi اسمه=ismuh/u اسمها=ismuha مال=mal المال=almal حياة=ħajat الحياة=alħajat حياتي=ħajati موت=mawt الموت=almawt حب=ħubb الحب=alħubb حرب=ħarb الحرب=alħarb سلام=salam خير=xajr الخير=alxajr شر=ʃarr نوم=nawm النوم=annawm جو=dʒaww قوة=quwwa عالم=ʕalam,ʕalim العالم=alʕalam دولة=dawla الدولة=addawla بلد=balad البلد=albalad بلاد=bilad البلاد=albilad لغة=luɣa اللغة=alluɣa كلمة=kalima كلام=kalam الكلام=alkalam سؤال=suʔal فكرة=fikra مشكلة=muʃkila مكان=makan المكان=almakan أماكن=ʔamakin جزء=dʒuzʔ نوع=nawʕ أنواع=ʔanwaʕ عدد=ʕadad حال=ħal أمر=ʔamr الأمر=alʔamr أمور=ʔumur سبب=sabab بسبب=bisabab/i بشكل=biʃakl/i شكل=ʃakl كأس=kaʔs قهوة=qahwa شاي=ʃaj خبز=xubz لحم=laħm حليب=ħalib كلب=kalb قطة=qitta طائرة=taʔira هاتف=hatif الهاتف=alhatif مستشفى=mustaʃfa العربية=alʕarabijja عربي=ʕarabijj الإنترنت=alʔintarnit إنترنت=ʔintarnit
 هيا=hajja تعال=taʕal/a انظر=unður/i اذهب=iðhab هات=hat دع=daʕ لعل=laʕall/a ليت=lajt/a بالفعل=bilfiʕl بالتأكيد=bittaʔkid بالطبع=bittabʕ بالنسبة=binnisbat/i للغاية=lilɣaja رغم=raɣm/a الرغم=arraɣm/i بالرغم=birraɣm/i
 """  # fmt: skip
 
-_DIGRAPHS = ("dʒ",)
 _MARKED = re.compile("[\u064b-\u0652\u0670]")
 _ALIFS = str.maketrans("أإآٱ", "اااا")
 _SUN = frozenset("تثدذرزسشصضطظلن")
@@ -94,13 +93,7 @@ def _alike(units) -> dict[int, tuple[int, ...]]:
 
 def _parse(way: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
     stem, *ends = way.split("/")
-    out, i = [], 0
-    while i < len(stem):
-        two = stem[i : i + 2]
-        step = 2 if two in _DIGRAPHS else 1
-        out.append(stem[i : i + step])
-        i += step
-    return tuple(out), tuple(ends)
+    return tuple(re.findall("dʒ|.", stem)), tuple(ends)
 
 
 @functools.lru_cache(maxsize=1)
@@ -143,20 +136,18 @@ def table_ways(word: str) -> list[tuple[tuple[str, ...], tuple[str, ...]]] | Non
 
 
 class _Word:
-    """Builds one word into the lattice. States: (kind, consonants since the last vowel), kind "" at the start of the word."""
+    """Builds one word into the lattice. States: how many consonants were said since the last vowel, -1 before anything was said."""
 
     def __init__(self, lattice: Lattice, tag: int, start: dict):
         self.g, self.tag = lattice, tag
-        self.at = start  # state -> node; states are the number of consonants said since a vowel; -1: nothing said yet
+        self.at = start  # state -> node
+        self.first = True  # still in the first consonants of the word
 
     def step(self, ways: Sequence[tuple[Sequence[str], float]], free: bool = True) -> None:
         """Every way of the next letter, from every state. free: a short vowel may come in before a consonant."""
         g, new = self.g, {}
 
-        def to(state):
-            if state not in new:
-                new[state] = []
-            return new[state]
+        to = lambda state: new.setdefault(state, [])
 
         for state, node in self.at.items():
             for sounds, cost in ways:
@@ -190,8 +181,6 @@ class _Word:
             for n, x, c in arcs:
                 g.arc(n, b, x, c, self.tag)
             self.at[state] = b
-
-    first = True  # still in the first consonants of the word
 
 
 def _letters(word: str) -> tuple[list[list[tuple[tuple[str, ...], float]]], int]:
@@ -227,12 +216,12 @@ def _letters(word: str) -> tuple[list[list[tuple[tuple[str, ...], float]]], int]
             out.append([(("ʔ", "i"), 0.0)] if c == "إ" else [(("ʔ", "a"), 0.0), (("ʔ", "u"), 0.5)])
         elif c in "وي":
             glide, vowel, pair = ("w", "u", ("a", "w")) if c == "و" else ("j", "i", ("a", "j"))
-            if i == 0 or before in "اىآ" and i or (before in "وي" and i):
+            if i == 0 or before in "اىآوي":
                 out.append([((glide,), 0.0)] + ([((vowel,), GLIDE)] if i else []))
             elif c == "و" and after == "ا" and i + 2 == n:  # the plural ending -u, written with a silent alif
                 out.append([((vowel,), 0.0), (pair, GLIDE)])
                 break
-            elif after in ("ا", "ى", "ة") and after:
+            elif after in ("ا", "ى", "ة"):
                 out.append([(("a", glide), 0.0), ((glide,), 1.0), ((vowel, glide), 0.0 if c == "ي" else 1.0)])
             else:
                 out.append([((vowel,), 0.0), (pair, GLIDE), ((glide,), CLUSTER)])
@@ -282,14 +271,14 @@ def add_word(g: Lattice, word: str, sounds: Sequence[str], tag: int, before: dic
 
     def finish(node: int, last: str, owed: Sequence[str]) -> None:
         if marked and (stem[-1] == "ة" or not is_vowel(last)):
-            v = g.node()
             if stem[-1] == "ة":  # its t is only said before an ending
+                ends["V"].append((node, None, 0.0 if after is None else OWED))
                 t = g.node()
                 g.arc(node, t, "t", 0.0, tag)
-                ends["V"].append((node, None, 0.0 if after is None else OWED))
-                node, v = t, g.node()
+                node = t
             else:
                 ends["C"].append((node, None, 0.0 if after is None else OWED))
+            v = g.node()
             g.arc(node, v, marked[0], 0.0, tag)
             ends["V"].append((v, None, OWED if len(marked) > 1 else 0.0))
             if len(marked) > 1:

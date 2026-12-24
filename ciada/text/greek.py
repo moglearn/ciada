@@ -17,7 +17,7 @@ _CONSONANTS = {
     "ξ": "k s", "π": "p", "ρ": "ɾ", "σ": "s", "τ": "t", "φ": "f", "χ": "x", "ψ": "p s",
 }
 _VOICED = set("βγδζλμνρ")
-_FRONT = {"κ": "c", "γ": "ʝ", "χ": "ç"}  # before e and i
+_FRONTED = {"k": "c", "ɣ": "ʝ", "x": "ç", "ɡ": "ɟ"}  # said further forward before e and i
 _ACUTE, _DIAERESIS = "\u0301", "\u0308"
 
 
@@ -123,12 +123,11 @@ def read_greek(word: str) -> list[str] | None:
                 can_soften and not stressed and kind(j + 1) == "V"
                 and not (last == "ρ" and kind(j - 2) == "C")  # πατριώτης
             )
-            front = vowel in ("e", "i")
-            if front and last in _FRONT and sounds[-1] in ("k", "ɣ", "x", "ɡ"):
-                sounds[-1] = {"k": "c", "ɣ": "ʝ", "x": "ç", "ɡ": "ɟ"}[sounds[-1]]
+            if vowel in ("e", "i"):
+                sounds[-1] = _FRONTED.get(sounds[-1], sounds[-1])
             if softens:
                 j += 1  # the i is not a vowel here
-                if sounds[-1] in ("c", "ʝ", "ç", "ɟ"):
+                if sounds[-1] in _FRONTED.values():
                     pass
                 elif last == "λ":
                     sounds[-1] = "ʎ"
