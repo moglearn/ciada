@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
 - A word beside laughter, a door or another noise no longer spreads over it. On practice clips of conversation, words next to a laugh that were off by more than 0.2 seconds went from 17% to 9%, and words said while laughing from 40% to 20%.
 - An hour of audio needs 1.4 GB of memory. It was 5.8 GB.

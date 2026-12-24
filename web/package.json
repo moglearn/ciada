@@ -1,6 +1,6 @@
 {
   "name": "@moglearn/ciada",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Next-gen forced alignment for 102 languages in the browser: when each word and each sound was said",
   "type": "module",
   "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
