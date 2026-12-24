@@ -25,6 +25,7 @@ ROW_SAMPLES, ROW_STEPS = 320, 4  # what a row spans: samples, and steps of the m
 MEL_BANDS = 40
 FIRST_SOUND = 4  # columns before it are no sounds: silence, and marks of which one always comes in the very first row
 WINDOW, CONTEXT = 10.0, 2.0  # a recording over 14 s is heard in windows of 10 s with 2 s of context: memory grows with the window
+UNITS, LAYERS = 127, 704  # columns of the speech model's two outputs
 AT_ONCE = 2  # windows heard at the same time; more takes memory and is no faster
 _FFT = 512  # samples a window is padded to before the transform
 MIN_FBANK_FRAMES = 9
@@ -118,10 +119,11 @@ def level(m: np.ndarray, by: np.ndarray | None = None, on: np.ndarray | None = N
     by = m if by is None else by
     top = float(by.max()) - 18.0
     np.maximum(m, top, out=m)
-    speech = np.maximum(by, top) if on is None or on.all() or not on.any() else m[on]
-    usual = np.percentile(speech, 90, axis=0, keepdims=True, overwrite_input=True).astype(np.float32)
-    del speech
-    m -= usual
+    everything = on is None or on.all() or not on.any()
+    for k in range(m.shape[1]):  # a band at a time, so that an hour is not copied whole
+        speech = np.maximum(by[:, k], top) if everything else m[on, k]
+        usual = np.percentile(speech, 90, overwrite_input=True).astype(np.float32)
+        m[:, k] -= usual
     if on is not None and np.count_nonzero(on) > 2 * NEAR:
         m -= _apart(m, on)[:, None]
     m /= 3.0
@@ -169,36 +171,29 @@ class Speech:
         n, win, ctx = len(wav), int(WINDOW * SAMPLE_RATE), int(CONTEXT * SAMPLE_RATE)
         if n <= win + 2 * ctx:
             return self._run(wav)
-        rows = int(WINDOW / FRAME)
         windows, s = [], 0
         while True:
-            a = max(0, s - ctx)
             last = s + win >= n or n - (s + win) < ctx
-            windows.append((a, n if last else s + win + ctx, (s - a) // ROW_SAMPLES, last))
+            windows.append((s, last))
             if last:
                 break
             s += win
 
         def hear(window):
-            a, b, k, last = window
-            lp, enc = self._run(wav[a:b])
-            return (lp[k:], enc[k:]) if last else (lp[k : k + rows], enc[k : k + rows])
+            s, last = window
+            a = max(0, s - ctx)
+            lp, enc = self._run(wav[a : n if last else s + win + ctx])
+            k, r = (s - a) // ROW_SAMPLES, s // ROW_SAMPLES  # where the window itself begins: in these rows, and in all of them
+            count = len(lp) - k if last else win // ROW_SAMPLES
+            log_probs[r : r + count], layers[r : r + count] = lp[k : k + count], enc[k : k + count]
+            return r + count
 
+        # written straight into place, so that an hour is never held twice
+        log_probs, layers = np.empty((n // ROW_SAMPLES + 1, UNITS), np.float16), np.empty((n // ROW_SAMPLES + 1, LAYERS), np.int8)
         # a few windows at a time: the same numbers as one after another, in about two thirds of the time
         with ThreadPoolExecutor(min(AT_ONCE, len(windows))) as pool:
-            log_probs, layers = map(list, zip(*pool.map(hear, windows)))
-        return _joined(log_probs), _joined(layers)
-
-
-def _joined(parts: list[np.ndarray]) -> np.ndarray:
-    """The parts one after another. Each is let go once it is copied, so that an hour is not held twice."""
-    out = np.empty((sum(map(len, parts)), *parts[0].shape[1:]), parts[0].dtype)
-    end = len(out)
-    while parts:
-        part = parts.pop()
-        out[end - len(part) : end] = part
-        end -= len(part)
-    return out
+            rows = max(pool.map(hear, windows))
+        return log_probs[:rows], layers[:rows]
 
 
 _SPEECH: Speech | None = None

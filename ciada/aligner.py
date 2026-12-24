@@ -504,6 +504,7 @@ def align(
     a, b = _speech_only(lp, len(wav))
     if b - a < len(wav):
         wav = wav[a:b]
+        del lp, layers, mel
         lp, layers = speech.default()(wav)
         mel = speech.raw_mel(wav)
     seconds = len(wav) / SAMPLE_RATE  # without the silence taken off the ends
@@ -691,7 +692,7 @@ def align_many(items, language: str | None = None, *, check: bool = False, worke
         audio: arrays are copied to the worker.
     Returns one result per item, in order: an Alignment, or the exception that item raised (a bad
     file does not stop the rest). Each process loads its own copy of the models, about 0.3 GB, and
-    a long recording needs its own memory on top (about 1 GB for an hour), so keep `workers`
+    a long recording needs its own memory on top (about 1.1 GB for an hour), so keep `workers`
     small for long recordings. Call it under `if __name__ == "__main__":` in a script.
     """
     import multiprocessing

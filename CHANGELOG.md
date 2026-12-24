@@ -3,7 +3,7 @@
 ## Unreleased
 
 - A word beside laughter, a door or another noise no longer spreads over it. On practice clips of conversation, words next to a laugh that were off by more than 0.2 seconds went from 17% to 9%, and words said while laughing from 40% to 20%.
-- An hour of audio needs 1.2 GB of memory. It was 2.6 GB.
+- An hour of audio needs 1.4 GB of memory. It was 5.8 GB.
 - Reading a long English script needs far less memory and half the time.
 - Prices and measures such as "$80.13 km", "$1.25 million" and "R$ 50" are read. Some of them stopped the program before.
 - `Live` no longer runs ahead of the speaker for the rest of a recording after one word taken too early.
