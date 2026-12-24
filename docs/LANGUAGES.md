@@ -43,8 +43,8 @@ Live alignment cannot wait for the recording, so there each number is read its l
 
 Pass its two- or three-letter code. The text is turned into Latin letters if it is in another script (this needs `pip install "ciada[any]"`), and each letter is read at its commonest value across the world's spellings. Text in Arabic or Hebrew script gets its unwritten vowels picked by the audio.
 
-Measured on field recordings of 28 languages nobody wrote a reader for, with word times corrected by hand (DoReCo): 83.5 % of word edges within 25 ms, against 84.4 % with the linguists' own phonetic transcription of the same recordings.
+Measured on field recordings of 7 languages that have no reader and were not in the training data, with word times corrected by hand (DoReCo, 222 recordings): 80.2 % of word edges within 25 ms, against 81.0 % with the linguists' own phonetic transcription of the same recordings. The letter values were chosen with these recordings in view.
 
-It does badly where spelling is far from sound. Pretending not to know the language, it scores 76.5 % on French where the French reader scores 98.1 %, and 65.0 % on Arabic where the Arabic reader scores 76.2 %. None of the 102 languages in the FLEURS set is read this way any more; each has a reader of its own.
+It does badly where spelling is far from sound. An earlier version that was not told the language scored 76.5 % on French where the French reader scored 98.1 %, and 65.0 % on Arabic where the Arabic reader scored 76.2 %. None of the 102 languages in the FLEURS set is read this way any more; each has a reader of its own.
 
 If you have the sounds of each word, from a dictionary or your own reader, pass them as `sounds=` and none of the above applies.

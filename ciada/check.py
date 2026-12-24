@@ -44,8 +44,8 @@ def fit(total: float, sounds: int, log_probs: np.ndarray) -> float:
     """How well a text and a recording belong together: the search's score per sound, less what the
     clarity of the recording alone would give (how sure the speech model is of the sounds it hears).
 
-    On practice clips a right text gets 4 in the middle, 1.5 in a room or in noise; another text of the
-    same language gets -1; noise with no speech -5."""
+    On practice clips a right text gets 6 in the middle, 5 in a room or in noise; another text of the
+    same language gets 0.5, or 1 in noise; noise with no speech -4."""
     p = np.asarray(log_probs, np.float32)
     best = p.argmax(axis=1)
     top = np.exp(p[np.arange(len(p)), best][best >= FIRST_SOUND])

@@ -14,9 +14,14 @@ Everything the released models learned from. No TIMIT, Buckeye, WildPhonemes hel
 | [LibriSpeech](https://www.openslr.org/12), dev-clean and dev-other | English | software | CC BY 4.0 |
 | [AISHELL-3](https://www.openslr.org/93) | Mandarin | software | Apache 2.0 |
 
-Copies of these recordings with noise, other voices and simulated rooms added were used as well.
+Copies of these recordings with noise, music, other voices and rooms added were used as well. The added sounds come from:
 
-"Software" means the Montreal Forced Aligner's released models or earlier versions of Ciada placed the marks. The final networks were trained to copy a larger Ciada model that learned from the same recordings.
+| Set | What was used | License |
+|---|---|---|
+| [MUSAN](https://www.openslr.org/17) | noise, music and speech, only the files that are in the public domain or CC BY | CC BY 4.0 (the collection) |
+| [Room Impulse Response and Noise Database](https://www.openslr.org/28) | simulated small and medium rooms | Apache 2.0 |
+
+"Software" means the Montreal Forced Aligner's released models or earlier versions of Ciada placed the marks. The networks were first trained to copy a larger Ciada model that learned from the same recordings. In a last round, all of them were trained together on the noisy copies: for English on the marks and on what the earlier version of Ciada answers for the clean recording, and for the other languages mostly on the latter. The released files are the average of several such rounds and the version before them.
 
 ## Models and word lists
 
@@ -26,4 +31,4 @@ Copies of these recordings with noise, other voices and simulated rooms added we
 
 ## Recordings used to choose settings
 
-Some settings were chosen by scores on recordings that were not trained on: DoReCo clips kept aside, the 160 TIMIT sentences that NLTK distributes (16 speakers, all from TIMIT's training part), and 260 clips of Buckeye speakers s25 and s26. Speaker s25 is in FA-Bench's test set.
+Some settings were chosen by scores on practice recordings: DoReCo clips, the 160 TIMIT sentences that NLTK distributes (16 speakers, all from TIMIT's training part), 260 clips of Buckeye speakers s25 and s26, and 480 clips of the eight speakers in FA-Bench's Buckeye dev set. Speaker s25 is in FA-Bench's test set.

@@ -104,11 +104,11 @@ def cards() -> str:
 <p>We added two words to this script. With <code>check=True</code>, both came back marked as not said. An added word that sounds like its neighbor can still slip through.</p>
 {unsaid()}</article>
 <article class="card"><h3>It tells you how sure it is</h3>
-<p>Every edge comes with a margin, wider where Ciada is less sure. On recordings marked by hand, about four edges in five were inside theirs.</p>
+<p>Every edge comes with a margin, wider where Ciada is less sure. On recordings marked by hand in ten languages, three edges in four were inside theirs.</p>
 {margins()}</article>
 <article class="card wide three">
 <div><h3>In a web page</h3><p>The whole package runs in a browser tab, and the recording never leaves it. <a href="demo/">Try it</a>.</p></div>
-<div><h3>In echoey rooms</h3><p>Ciada finds room echo and takes it out before aligning. From a meeting-table microphone, 86.9% of word edges were within 25 ms of its own result on the speaker’s headset.</p></div>
+<div><h3>In echoey rooms</h3><p>Ciada finds room echo and takes it out before aligning. From a meeting-table microphone, 89.6% of word edges were within 25 ms of its own result on the speaker’s headset.</p></div>
 <div><h3>While someone speaks</h3><p><code>ciada.Live</code> aligns audio as it arrives. A word is final about 0.6 seconds after it was said. This part is experimental.</p></div></article>
 </div>"""
 

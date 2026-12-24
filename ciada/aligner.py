@@ -41,7 +41,7 @@ class Word:
 
     start, end: seconds, or None when the word was not found in the audio (`said` is False).
     start_margin, end_margin: how far off the edge may be, in seconds. On recordings with
-    hand-placed edges, about four real edges in five lay within this distance.
+    hand-placed edges in ten languages, about three real edges in four lay within this distance.
     """
 
     text: str
@@ -60,8 +60,8 @@ _GAP = 0.015  # seconds between two words that make a pause
 class Alignment:
     """words: every word of the text, in order. uncovered: (start, end) of speech the text does not
     have, reported for recordings longer than 30 s. duration: seconds of audio.
-    fit: how well the text and the recording belong together: about 4 for clear speech and its own
-        words, under 1 for other words (see `check.fit`).
+    fit: how well the text and the recording belong together: about 6 for clear speech and its own
+        words, under 3 for nearly all other words (see `check.fit`).
     warning: set when the text and the recording do not seem to belong together; the times are then
         a guess, whatever their margins say."""
 
@@ -229,7 +229,7 @@ def _build(words, word_sounds, said, start, end, start_spread, end_spread, durat
         n = len(sounds)
         margins = [None, None]
         if start_spread is not None and np.isfinite(start_spread[k]):
-            margins = [checks.ranges(start_spread[k])[1], checks.ranges(end_spread[k + n - 1])[1]]
+            margins = [checks.ranges(start_spread[k])[2], checks.ranges(end_spread[k + n - 1])[2]]
         out.append(Word(text, round(float(start[k]), 4), round(float(end[k + n - 1]), 4), margins[0], margins[1], True,
                         [Sound(s, round(float(start[k + i]), 4), round(float(end[k + i]), 4)) for i, s in enumerate(sounds)]))  # fmt: skip
         k += n
@@ -602,7 +602,7 @@ def align(
 
 
 AT_EDGE = 0.03  # seconds: a word placed this close to the start or the end of the recording begins or ends there
-POOR_FIT = 0.8  # under this the text is probably not what was said
+POOR_FIT = 2.7  # under this the text is probably not what was said
 
 
 def _finished(words: list[Word], uncovered, duration: float, shift: float, total: float, lp: np.ndarray) -> Alignment:

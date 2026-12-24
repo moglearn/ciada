@@ -281,7 +281,7 @@ def languages() -> None:
 <p class="lead">The listening part of Ciada is one model for every language. What differs is how the text is turned into sounds.</p>
 <div class="rows">
 <div><h3>Checked on hand-placed edges</h3><p>{1 + len(HAND) + len(MARKED)} languages have been compared with word edges a person placed. The others were read from their spelling rules and compared only with how well the reading fits real recordings.</p></div>
-<div><h3>A language that is not here</h3><p>Pass its two- or three-letter code. Each letter is then read the way it is read most often across languages. On field recordings of 28 languages with no reader, this put 83.5% of word edges within 25 ms, against 84.4% with the linguists' own phonetic transcription. It does badly where spelling is far from sound. Scripts other than Latin need <code>pip install "ciada[any]"</code>.</p></div>
+<div><h3>A language that is not here</h3><p>Pass its two- or three-letter code. Each letter is then read the way it is read most often across languages. On field recordings of 7 languages that have no reader and were not in the training data, this put 80.2% of word edges within 25 ms, against 81.0% with the linguists' own phonetic transcription. It does badly where spelling is far from sound. Scripts other than Latin need <code>pip install "ciada[any]"</code>.</p></div>
 <div><h3>Your own sounds</h3><p>If you have the pronunciation of each word in IPA, pass it as <code>sounds=</code> and no reader is used.</p></div>
 </div></section>
 <section style="margin-bottom:96px"><div class="scroll"><table><thead><tr><th>Language</th><th>Own name</th><th>Code</th><th>How it is read</th><th>Checked on hand-placed edges</th></tr></thead><tbody>{rows}</tbody></table></div></section>"""
