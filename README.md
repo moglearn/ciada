@@ -8,6 +8,7 @@
 </p>
 
 <p align="center">
+  <a href="https://ciada.dev/demo/">Demo</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/BENCHMARKS.md">Benchmarks</a> ·
   <a href="docs/LANGUAGES.md">Languages</a> ·
