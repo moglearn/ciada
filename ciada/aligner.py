@@ -646,9 +646,7 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp) -> _Fou
 
     uncovered = ev.uncovered()
     # the pieces do not depend on each other, so they are searched side by side
-    cut = long.pieces(ev)
-    with ThreadPoolExecutor(min(_at_once(), PIECES)) as pool:
-        placed = list(pool.map(place, cut))
+    placed = speech.with_help(place, long.pieces(ev), min(_at_once(), PIECES))
     start, end, start_spread, end_spread = (np.concatenate([getattr(p, name) for p in placed] or [np.zeros(0)]) for name in ("start", "end", "start_spread", "end_spread"))
     return _Found(word_sounds, ev.said, start, end, start_spread, end_spread, sum(p.total for p in placed), [(round(a, 2), round(b, 2)) for a, b in uncovered])
 

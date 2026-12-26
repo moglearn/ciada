@@ -8,28 +8,40 @@ import pickle
 import queue
 import signal
 import threading
-from concurrent.futures import BrokenExecutor, Future, ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, BrokenExecutor, Future, ThreadPoolExecutor, wait
 from typing import Iterable, Iterator
 
 from . import letters, network, speech
 from .aligner import Alignment, align
 
 AHEAD = 2  # recordings handed out per worker: one to work on and one that waits, so that no worker is idle
+KEPT = 100  # results per worker that may wait for a slow recording before them
 SHARE = 4  # recordings aligned side by side in one process, on one copy of the models: as fast as a process for each, in a third of the memory
 
 
 def align_many(items: Iterable, language: str | None = None, *, check: bool = False, workers: int | None = None) -> list[Alignment | Exception]:
     """`align_each` as a list: everything at once when the last recording is done."""
-    return list(align_each(list(items), language, check=check, workers=workers))
+    items = list(items)
+    workers = _workers(items, workers)
+    # the shortest ones last, so that all workers come to the end together
+    size = [_size(item) for item in items]
+    last = sorted(range(len(items)), key=size.__getitem__)[: AHEAD * workers][::-1]
+    held = set(last)
+    order = [k for k in range(len(items)) if k not in held] + last
+    out: list = [None] * len(items)
+    for k, result in zip(order, _each((items[k] for k in order), language, check, workers, len(items))):
+        out[k] = result
+    return out
 
 
 def align_each(items: Iterable, language: str | None = None, *, check: bool = False, workers: int | None = None) -> Iterator[Alignment | Exception]:
-    """Align many recordings, `workers` of them at a time (default: two thirds of the cores, at most 16), and give
+    """Align many recordings, `workers` of them at a time (default: one for each core, at most 16), and give
     back each result as soon as it and those before it are done.
 
     items: (audio, text) pairs, or (audio, text, language) to mix languages. Paths are best as
         audio: arrays are copied to the worker. Items are taken a few at a time, so a generator
-        over millions of them is fine.
+        over millions of them is fine. While a long recording is under way, those after it go on,
+        and their results wait for it.
     Yields one result per item, in order: an Alignment, or the exception that item raised. A bad file
     does not stop the rest, and neither does one that takes its process down with it: the processes
     are started again, and the recordings that were under way are tried once more, one at a time.
@@ -39,20 +51,48 @@ def align_each(items: Iterable, language: str | None = None, *, check: bool = Fa
     Call it under `if __name__ == "__main__":` in a script. With one worker (or one recording) the work is
     done in the calling process, which a recording that needs more memory than there is then ends.
     """
+    yield from _each(items, language, check, _workers(items, workers), KEPT)
+
+
+def _workers(items, workers: int | None) -> int:
     if workers is None:
-        workers = max(1, min(16, (os.cpu_count() or 2) * 2 // 3))
-    if hasattr(items, "__len__"):
-        workers = min(workers, len(items))
+        cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1  # those this process may use
+        workers = min(cores, 16)
+    return min(workers, len(items)) if hasattr(items, "__len__") else workers
+
+
+def _size(item) -> int:
+    """About how long a recording is against others of its kind: the bytes of a file, the samples of an array."""
+    try:
+        audio = item[0][0] if isinstance(item[0], tuple) else item[0]
+        return os.path.getsize(audio) if isinstance(audio, (str, os.PathLike)) else len(audio)
+    except Exception:  # the worker says what is wrong with it
+        return 0
+
+
+def _each(items: Iterable, language, check, workers: int, kept: int) -> Iterator[Alignment | Exception]:
     if workers <= 1:
         for item in items:
             yield _one(item, language, check)
         return
     rest = iter(items)
-    under_way: collections.deque[tuple[object, Future]] = collections.deque()
+    under_way: collections.deque[list] = collections.deque()  # [item, job] of what is taken and not given back, in order
+    open_jobs: dict[Future, list] = {}  # those of them not known to be done
     pool, failed = _Processes(workers), None
     try:
         while True:
-            while failed is None and len(under_way) < workers * AHEAD:
+            for job in [job for job in open_jobs if job.done()]:
+                if isinstance(job.exception(), BrokenExecutor):
+                    pool.stop()
+                    lost = [taken for taken in under_way if isinstance(taken[1].exception(), BrokenExecutor)]
+                    for taken, result in zip(lost, _one_at_a_time([item for item, _ in lost], language, check)):
+                        taken[:] = None, _done(result)
+                    open_jobs.clear()
+                    pool = _Processes(workers)
+                    break
+                open_jobs.pop(job)[0] = None  # a result may wait long for its turn, the audio need not
+            # a slow recording holds back the results after it, but not the work
+            while failed is None and (len(under_way) < workers * AHEAD or (len(open_jobs) <= workers and len(under_way) < workers * kept)):
                 try:
                     item = next(rest)
                 except StopIteration:
@@ -60,24 +100,21 @@ def align_each(items: Iterable, language: str | None = None, *, check: bool = Fa
                 except Exception as e:  # raised once the recordings already taken are given back
                     failed = e
                     break
-                under_way.append((item, pool.submit(item, language, check)))
+                taken = [item, pool.submit(item, language, check)]
+                under_way.append(taken)
+                open_jobs[taken[1]] = taken
             if not under_way:
                 if failed is not None:
                     raise failed
                 return
-            try:
-                result = under_way[0][1].result()
-            except BrokenExecutor:
-                pool.stop()
-                lost = [isinstance(job.exception(), BrokenExecutor) for _, job in under_way]
-                again = iter(_one_at_a_time([item for (item, _), gone in zip(under_way, lost) if gone], language, check))
-                under_way = collections.deque((item, _done(next(again)) if gone else job) for (item, job), gone in zip(under_way, lost))
-                pool = _Processes(workers)
+            if not under_way[0][1].done():
+                wait(open_jobs, return_when=FIRST_COMPLETED)
                 continue
-            except Exception as e:  # the item could not be sent to a worker
-                result = e
-            under_way.popleft()
-            yield result
+            error = under_way[0][1].exception()
+            if isinstance(error, BrokenExecutor):
+                continue
+            _, job = under_way.popleft()
+            yield job.result() if error is None else error  # an error here: the item could not be sent to a worker
     finally:
         pool.stop()
 
@@ -146,10 +183,19 @@ def _serve(lines) -> None:
     speech.THREADS = network.THREADS = letters.THREADS = 1  # one core per recording
     speech.AT_ONCE = 1
     threads = [threading.Thread(target=_answer, args=(line,), daemon=True) for line in lines]
+    threading.Thread(target=_load, daemon=True).start()
     for t in threads:
         t.start()
     for t in threads:
         t.join()
+
+
+def _load() -> None:
+    """The aligner's networks, while the first recordings wait for the speech model."""
+    try:
+        network.default()
+    except Exception:
+        pass  # the first recording says so
 
 
 def _answer(line) -> None:

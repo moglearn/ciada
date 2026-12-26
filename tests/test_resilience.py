@@ -306,7 +306,8 @@ def test_a_process_that_dies_while_audio_is_on_its_way_to_it_stops_nothing(tmp_p
     assert "died" in out.stdout, out.stderr
 
 
-def test_align_each_takes_a_few_items_at_a_time_and_can_be_left_early():
+def test_align_each_takes_a_few_items_at_a_time_and_can_be_left_early(monkeypatch):
+    monkeypatch.setattr("ciada.many.KEPT", 2)  # results per worker that may wait for the first
     taken = []
 
     def items():
@@ -318,6 +319,30 @@ def test_align_each_takes_a_few_items_at_a_time_and_can_be_left_early():
     assert [w.text for w in next(results).words] == ["hola", "mundo"] and len(taken) <= 4
     results.close()
     assert len(taken) <= 4
+
+
+def test_a_slow_recording_does_not_hold_up_those_after_it():
+    taken = []
+
+    def items():
+        yield _Sleeps(), "hola"
+        for k, item in enumerate(_clips(30)):
+            taken.append(k)
+            yield item
+
+    results = list(ciada.align_each(items(), "es", workers=2))
+    assert isinstance(results[0], Exception) and [w.text for r in results[1:] for w in r.words] == ["hola", "mundo"] * 30
+    taken.clear()
+    results = ciada.align_each(items(), "es", workers=2)
+    next(results)
+    assert len(taken) > 4
+    results.close()
+
+
+def test_align_many_gives_results_in_the_order_of_the_recordings():
+    seconds = [1.0, 3.0, 1.5, 2.5, 2.0, 1.2, 2.8]
+    out = ciada.align_many([(_voice(s), "hola mundo") for s in seconds], "es", workers=2)
+    assert [round(r.duration, 1) for r in out] == seconds
 
 
 def test_ciada_loads_where_there_are_no_processes():

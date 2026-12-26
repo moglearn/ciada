@@ -49,6 +49,29 @@ def side_by_side(f, items) -> list:
     return list(_pool().map(f, items))
 
 
+def with_help(f, items, at_once: int) -> list:
+    """f of every item, `at_once` of them at a time, one always here: a thread that needs much memory keeps some of it on
+    Linux, so there should not be one more than there is work for."""
+    items = list(items)
+    out: list = [None] * len(items)
+    rest = iter(range(len(items)))
+
+    def work() -> None:
+        for k in rest:
+            out[k] = f(items[k])
+
+    helpers = min(at_once, len(items)) - 1
+    if helpers < 1:
+        work()
+        return out
+    with ThreadPoolExecutor(helpers) as pool:
+        jobs = [pool.submit(work) for _ in range(helpers)]
+        work()
+        for job in jobs:
+            job.result()
+    return out
+
+
 @functools.lru_cache(maxsize=None)
 def _tables(bands: int, low: float, high: float, width: int, power: float) -> tuple[np.ndarray, np.ndarray]:
     """(triangular mel bands over the power spectrum [bins, bands], Hann analysis window raised to `power`)"""
@@ -217,8 +240,7 @@ class Speech:
         # written straight into place, so that an hour is never held twice
         log_probs, layers = np.empty((n // ROW_SAMPLES + 1, UNITS), np.float16), np.empty((n // ROW_SAMPLES + 1, LAYERS), np.int8)
         # a few windows at a time: the same numbers as one after another, in about two thirds of the time
-        with ThreadPoolExecutor(min(AT_ONCE, len(windows))) as pool:
-            rows = max(pool.map(hear, windows))
+        rows = max(with_help(hear, windows, AT_ONCE))
         return log_probs[:rows], layers[:rows]
 
 
