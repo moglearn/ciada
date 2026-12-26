@@ -11,11 +11,12 @@ from __future__ import annotations
 import numpy as np
 
 from .audio import SAMPLE_RATE
+from .speech import side_by_side
 
 _FFT, _HOP = 512, 128  # samples: 32 ms windows every 8 ms
 _TAPS, _DELAY = 10, 2  # steps of the past used for the prediction, and how many of the latest are left out
 _BLOCK = 2500  # steps (20 s) that share one prediction
-_FEW, _BINS = 128, 8  # windows transformed, and bins cleaned, in one go: work space that fits the processor's cache, however long the recording
+_FEW, _BINS = 256, 8  # windows transformed, and bins cleaned, in one go: work space that fits the processor's cache, however long the recording
 _WINDOW = np.hanning(_FFT + 1)[:_FFT].astype(np.float32)
 _BANDS = ((8, 16), (16, 28), (28, 44), (44, 64), (64, 96), (96, 140), (140, 224))  # bins of 31 Hz
 FALL = -160.0  # dB per second; without echo the bands fall faster than this
@@ -52,9 +53,16 @@ def _add(out: np.ndarray, spectrum: np.ndarray, start: int) -> None:
         out[(start + k) * _HOP : (start + k) * _HOP + len(part)] += part
 
 
-def _levels(spectrum: np.ndarray) -> np.ndarray:
-    power = spectrum.real**2 + spectrum.imag**2
-    return np.stack([10 * np.log10(power[:, a:b].sum(1) + 1e-9) for a, b in _BANDS], 1)
+def _levels(wav: np.ndarray) -> np.ndarray:
+    """[steps, bands] loudness of each band in dB."""
+    n = _steps(len(wav))
+
+    def some(k: int) -> np.ndarray:
+        spectrum = _spectrum(wav, k, min(k + _FEW, n))
+        power = spectrum.real**2 + spectrum.imag**2
+        return np.stack([power[:, a:b].sum(1) for a, b in _BANDS], 1)
+
+    return 10 * np.log10(np.concatenate(side_by_side(some, range(0, n, _FEW))) + 1e-9)
 
 
 def fall(levels: np.ndarray) -> float:
@@ -103,7 +111,7 @@ def reduce_echo(wav: np.ndarray) -> np.ndarray:
         return wav
     cuts = [round(q) for q in np.linspace(0, n, max(1, round(n / _BLOCK)) + 1)]
     pieces = list(zip(cuts, cuts[1:]))
-    if fall(np.concatenate([_levels(_spectrum(wav, a, min(a + _FEW, n))) for a in range(0, n, _FEW)])) < FALL:
+    if fall(_levels(wav)) < FALL:
         return wav
     out = np.zeros((n + _FFT // _HOP) * _HOP, np.float32)
     before = after = 0.0
