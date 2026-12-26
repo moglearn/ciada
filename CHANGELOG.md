@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2
+
+- Faster everywhere. On an Apple M3 Pro, 162 English recordings take 5.4 seconds with `align_many` instead of 7.5, and 9.2 instead of 11.0 one after another. Those times include starting up. An hour of audio in one file takes 20 seconds.
+- Less memory. Many recordings at once need about half of what they did, and echo removal needs a ninth.
+- `align_many` and `align_each` work on one recording per core by default, at most 16, and on one at a time on a machine with two cores. `workers` is now the number of recordings at a time. Up to four of them share a process and its models.
+- In `align_each` a long recording no longer holds up the ones behind it. The results still come in order.
+- Word times are the same as in 0.1.1 on a Mac. On Linux they moved by 0.08 ms on average and 3.7 ms at most in our check.
+- The letter model file has new inputs, so the models of 0.1.2 do not work with an older Ciada.
+
 ## 0.1.1
 
 - A word beside laughter, a door or another noise no longer spreads over it. On practice clips of conversation, words next to a laugh that were off by more than 0.2 seconds went from 17% to 9%, and words said while laughing from 40% to 20%.

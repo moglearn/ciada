@@ -23,7 +23,7 @@ pip install ciada
 
 <picture>
   <source media="(max-width: 610px)" srcset="docs/assets/figures-compact.jpg">
-  <img src="docs/assets/figures.jpg" width="100%" alt="More accurate than the Montreal Forced Aligner in 10 of 10 languages. 102 languages read from plain text. 200 times real time on an Apple M3 Pro CPU.">
+  <img src="docs/assets/figures.jpg" width="100%" alt="More accurate than the Montreal Forced Aligner in 10 of 10 languages. 102 languages read from plain text. 330 times real time on a laptop CPU, many recordings at a time.">
 </picture>
 
 ## What it can do
@@ -151,7 +151,7 @@ ciada.align("clip.wav", "guten Morgen", sounds=[["ɡ", "uː", "t", "ə", "n"], [
 
 ## Real recordings
 
-**Long recordings.** Anything over 30 seconds is first matched roughly to its text and then aligned in pieces. Passages that were never read come back marked as not said, and speech the text does not have is listed in `result.uncovered`. An hour of audio took 27 seconds on an Apple M3 Pro and 1.4 GB of memory. In that test 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip. Memory and time grow evenly with the length: 9.8 hours in one file took 5 minutes and 7.2 GB.
+**Long recordings.** Anything over 30 seconds is first matched roughly to its text and then aligned in pieces. Passages that were never read come back marked as not said, and speech the text does not have is listed in `result.uncovered`. An hour of audio took 20 seconds on an Apple M3 Pro and 1.3 GB of memory. In that test 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip. Memory and time grow evenly with the length: 9.8 hours in one file took 5 minutes and 7.2 GB.
 
 **Wrong or missing words.** `result.warning` is set when the text and the recording do not seem to belong together. With `check=True`, single words that were never said come back with `said=False` and no times.
 

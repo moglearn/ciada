@@ -120,7 +120,7 @@ def home() -> None:
     picks = "".join(f'<button type="button" aria-pressed="{str(i == 0).lower()}">{n}<small>{esc(s)}</small></button>' for i, (n, s, _) in enumerate(outs))
     pres = "".join(f'<pre{"" if i == 0 else " hidden"} tabindex="0">{esc(t.rstrip())}</pre>' for i, (_, _, t) in enumerate(outs))
     tabs = "".join(f'<button type="button" data-code="{c}" aria-pressed="false">{json.loads((SITE / f"samples/{c}.json").read_text(encoding="utf-8"))["name"]}</button>' for c in CARD)
-    fast = f"<div><b>{SPEED['ciada']}×</b><span>real time on an Apple M3 Pro laptop, on the CPU</span></div>"
+    fast = f"<div><b>{SPEED['ciada']}×</b><span>real time on an Apple M3 Pro laptop’s CPU, many recordings at a time</span></div>"
     ends = {k: v[1] for k, v in NAMES.items()}
     row = "es ar hi zh en bn pt ru ja ur vi tr ko fr de ta te mr th fa sw am ka hy el he my km lo uk pl ha yo zu".split()
     body = f"""

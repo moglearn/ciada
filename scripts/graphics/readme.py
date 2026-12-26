@@ -79,7 +79,7 @@ def chart(name: str, w: int, compact: bool) -> None:
 
 def figures(name: str, w: int, h: int, columns: int) -> None:
     cells = [("10 of 10", "languages more accurate than<br>the Montreal Forced Aligner"), ("102", "languages read from<br>plain text")]
-    cells.append((f'{SPEED["ciada"]}<em>×</em>', "real time on an<br>Apple M3 Pro CPU"))
+    cells.append((f'{SPEED["ciada"]}<em>×</em>', "real time on a laptop CPU,<br>many recordings at a time"))
     render(html('<div class="c">' + "".join(f"<div><b>{a}</b><span>{b}</span></div>" for a, b in cells) + "</div>",
                 f".c{{width:{w}px;height:{h}px;padding:0 48px;display:grid;grid-template-columns:repeat({columns},auto);justify-content:{'space-between' if columns > 1 else 'start'};align-content:space-evenly;align-items:center;color:#fff;background:#030e0b url({FIELD}) center/cover}}"
                 "b{display:block;font:300 62px/1 Geist;letter-spacing:-.045em}em{font:300 28px Geist;margin-left:6px;letter-spacing:0}span{display:block;margin-top:14px;font-size:16px;line-height:1.4;color:#d4efe2}"), OUT / name, w, h)

@@ -36,13 +36,13 @@ Ciada against the Montreal Forced Aligner (MFA), the usual tool for this job, on
 
 ## Speed
 
-162 English recordings from FLEURS, 30 minutes in all, on an Apple M3 Pro laptop. Each command was timed from launch to its last file. MFA was fastest with six processes, shown here, and it aligned 160 of the 162. A run on half the recordings suggests that about 32 of its 48 seconds go to starting up, so on a large collection the gap narrows to roughly double.
+162 English recordings from FLEURS, 30 minutes in all, on an Apple M3 Pro laptop. Each command was timed from launch to its last file. MFA was fastest with six processes, shown here, and it aligned 160 of the 162. A run on half the recordings suggests that about 31 of its 41 seconds go to starting up, so on a large collection the gap narrows to roughly double.
 
 | System | Time for 30 minutes of speech | Times real time | Peak memory of one process |
 | --- | ---: | ---: | ---: |
-| Ciada, align_many | 9.0 s | 200× | 0.7 GB |
-| Ciada, one recording at a time | 12.0 s | 151× | 0.8 GB |
-| MFA 3.4.5, six processes | 48.2 s | 38× | 1.8 GB |
+| Ciada, align_many | 5.4 s | 334× | 0.6 GB |
+| Ciada, one recording at a time | 9.2 s | 197× | 0.5 GB |
+| MFA 3.4.5, six processes | 40.6 s | 45× | 1.8 GB |
 
 ## How it was measured
 
