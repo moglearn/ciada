@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   test:
-    name: tests (${{ matrix.os }}, py${{ matrix.python }})
+    name: tests (${{ matrix.os }}, py${{ matrix.python }}${{ matrix.runtime && format(', onnxruntime {0}', matrix.runtime) }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
@@ -23,9 +23,12 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         python: ["3.10", "3.12", "3.14"]
+        runtime: [""]  # the newest onnxruntime
         include:
           - {os: windows-latest, python: "3.10"}
           - {os: windows-latest, python: "3.12"}
+          - {os: ubuntu-latest, python: "3.12", runtime: "1.23.2"}  # the oldest onnxruntime allowed
+          - {os: ubuntu-latest, python: "3.12", runtime: "1.26.0"}  # stricter about what it loads than those before and after
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -34,6 +37,8 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install -e ".[all]" pytest onnx
+      - if: matrix.runtime
+        run: pip install onnxruntime==${{ matrix.runtime }}
       - run: pytest -q
 
   wheel:

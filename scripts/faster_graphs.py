@@ -129,6 +129,17 @@ def settle_shapes(graph: Graph) -> None:
     graph.clean()
 
 
+def settle_branches(graph: Graph) -> None:
+    """A branch that is always taken, and only reads a table, becomes the table. Besides the time, onnxruntime 1.24 to
+    1.27 cannot load a model in which the condition of an If is a constant."""
+    for n in [n for n in graph.nodes if n.op_type == "If" and n.input[0] in graph.weights]:
+        taken = "then_branch" if graph.weights[n.input[0]].item() else "else_branch"
+        branch = next(a.g for a in n.attribute if a.name == taken)
+        if len(branch.node) == 1 and branch.node[0].op_type == "Constant":
+            graph.use(graph.constant(n.output[0] + "_table", numpy_helper.to_array(branch.node[0].attribute[0].t)), n.output[0])
+    graph.clean()
+
+
 def clip_with_all_threads(graph: Graph) -> None:
     """min(x, 80), the overflow guard of the activations, as a Clip: Min runs on one thread, Clip on all of them."""
     for n in graph.nodes:
@@ -159,7 +170,7 @@ def flat_transposes(graph: Graph) -> None:
 
 def main(source: str, target: str) -> None:
     graph = Graph(onnx.load(source))
-    for step in (settle_shapes, clip_with_all_threads, flat_transposes):
+    for step in (settle_shapes, settle_branches, clip_with_all_threads, flat_transposes):
         step(graph)
         print(f"{step.__name__}: {len(graph.nodes)} nodes")
     onnx.save(graph.save(), target)
