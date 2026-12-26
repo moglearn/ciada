@@ -562,7 +562,8 @@ def _unguarded(model):
         add = made.get(log.input[0])
         for exp in (made[i] for i in (add.input if add is not None else ()) if i in made and made[i].op_type == "Exp"):
             top = made.get(exp.input[0])
-            limits = [fixed[i] for i in top.input if i in fixed] if top is not None and top.op_type == "Min" else []
+            above = {"Min": slice(None), "Clip": slice(2, 3)}.get(top.op_type, slice(0)) if top is not None else slice(0)  # Clip's third input is its upper limit
+            limits = [fixed[i] for i in top.input[above] if i in fixed] if top is not None else []
             if top is not None and top.op_type == "Neg" and made[top.input[0]].op_type == "Abs":
                 continue  # e^-|x| cannot
             if not any(np.frombuffer(t.raw_data, np.float32).max() < 88 for t in limits):
@@ -576,7 +577,7 @@ def test_speech_model_cannot_overflow():
 
     model = onnx.load(models.path("speech"))
     assert _unguarded(model) == []
-    guards = sum(n.op_type == "Min" and "act_top" in n.input for n in model.graph.node)
+    guards = sum(n.op_type == "Clip" and n.input[2:] == ["act_top"] for n in model.graph.node)
     for t in model.graph.initializer:
         if t.name == "act_top":
             t.raw_data = np.float32(1e9).tobytes()
