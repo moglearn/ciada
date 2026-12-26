@@ -1,8 +1,9 @@
-"""Rewrite the speech model's graph so that it runs faster and gives the same numbers, bit for bit.
+"""Rewrite the graphs of the speech model and the letter model so that they run faster and give the same numbers, bit for bit.
 
     python scripts/faster_graphs.py speech.onnx faster.onnx      (needs onnx)
+    python scripts/faster_graphs.py letters.onnx faster.onnx
 
-The exported graph works out every shape at run time and applies masks for batches that Ciada never
+The exported speech model works out every shape at run time and applies masks for batches that Ciada never
 makes. No weight changes, and no sum is taken in another order: the model is quantized while it
 runs, so even the last bit of a float can flip a step of the scale and move everything after it.
 """
@@ -17,6 +18,7 @@ import onnxruntime as ort
 from onnx import helper, numpy_helper
 
 LENGTHS = (9, 10, 11, 12, 13, 14, 15, 16, 57, 58, 101, 334)  # frames: what holds at all of these holds at every length
+FRONT_BANDS = 19  # what is left of the 80 mel bands where the 7 x 7 filter sits
 INT, BOOL = np.dtype(np.int64), np.dtype(bool)
 
 
@@ -168,9 +170,85 @@ def flat_transposes(graph: Graph) -> None:
     graph.clean()
 
 
+def several_frames_at_once(graph: Graph, frames: int = 8) -> None:
+    """The 7 x 7 filter that every channel has for itself: 8 copies of it, each a frame later than the one before, move
+    on by 8 frames at a time. The runtime takes a channel's filters together, and one alone is its slowest case.
+
+    Every output still adds up the same products in the same order, with zeros before and after them. That holds
+    while a filter has at most 128 weights (here 14 x 7): the runtime cuts longer sums into parts."""
+    for n in [n for n in graph.nodes if n.op_type == "Conv"]:
+        attributes = {a.name: helper.get_attribute_value(a) for a in n.attribute}
+        weights = graph.weights[n.input[1]]
+        if weights.shape[1:] != (1, 7, 7) or attributes["group"] != len(weights):
+            continue
+        channels, _, high, wide = weights.shape
+        name = n.output[0]
+        copies = np.zeros((channels, frames, high + frames - 1, wide), np.float32)
+        for k in range(frames):
+            copies[:, k, k : k + high] = weights[:, 0]
+        graph.constant(name + "_filters", copies.reshape(channels * frames, 1, high + frames - 1, wide))
+        graph.constant(name + "_bias", np.repeat(graph.weights[n.input[2]], frames))
+        graph.constant(name + "_apart", np.array([channels, frames, -1, FRONT_BANDS], np.int64))
+        graph.constant(name + "_joined", np.array([1, channels, -1, FRONT_BANDS], np.int64))
+        graph.constant(name + "_zero", np.array([0], np.int64))
+        graph.constant(name + "_axis", np.array([2], np.int64))
+        top, left, bottom, right = attributes["pads"]
+        graph.replace(
+            n,
+            helper.make_node("Conv", [n.input[0], name + "_filters", name + "_bias"], [name + "_a"], group=channels, strides=[frames, 1], pads=[top, left, bottom + frames - 1, right]),
+            helper.make_node("Reshape", [name + "_a", name + "_apart"], [name + "_b"]),
+            helper.make_node("Transpose", [name + "_b"], [name + "_c"], perm=[0, 2, 1, 3]),
+            helper.make_node("Reshape", [name + "_c", name + "_joined"], [name + "_d"]),
+            helper.make_node("Shape", [n.input[0]], [name + "_frames"], start=2, end=3),
+            helper.make_node("Slice", [name + "_d", name + "_zero", name + "_frames", name + "_axis"], [name]),
+        )
+    graph.clean()
+
+
+def only_the_word(graph: Graph) -> None:
+    """The letter model reads a word with letters of its neighbors, and only the word's own letters are asked for: the
+    second layer comes from either side only as far as the word, and only the word is scored. Rows of different
+    lengths can be read together, because each layer that comes from the end is told where its row ends.
+
+    New inputs: `length`, the letters in each row; `first` and `last`, where in the rows the words begin and end."""
+    node = helper.make_node
+    lower, upper = (n for n in graph.nodes if n.op_type == "GRU")
+    scores = next(n for n in graph.nodes if n.op_type == "MatMul")
+    for name, value in {"zero": [0], "one": [1], "everything": [1 << 40], "both": [0, 0, -1]}.items():
+        graph.constant(name, np.array(value, np.int64))
+    for k, side in enumerate(("on", "back")):
+        for part, name in zip("WRB", upper.input[1:4]):
+            graph.constant(f"{side}_{part}", graph.weights[name][k : k + 1])
+    size = {"hidden_size": 256, "linear_before_reset": 1}
+    lower.input[4] = "length"
+    del lower.input[5:]
+    y, asked = upper.input[0], scores.input[0]
+    graph.nodes = [n for n in graph.nodes if n is not upper and asked not in n.output]
+    graph.nodes += [
+        node("Slice", [y, "zero", "last", "zero"], ["y_on"]),
+        node("GRU", ["y_on", "on_W", "on_R", "on_B"], ["on_all"], direction="forward", **size),
+        node("Slice", ["on_all", "first", "last", "zero"], ["on"]),
+        node("Slice", [y, "first", "everything", "zero"], ["y_back"]),
+        node("Cast", ["first"], ["first_32"], to=onnx.TensorProto.INT32),
+        node("Sub", ["length", "first_32"], ["length_back"]),
+        node("GRU", ["y_back", "back_W", "back_R", "back_B", "length_back"], ["back_all"], direction="reverse", **size),
+        node("Sub", ["last", "first"], ["count"]),
+        node("Slice", ["back_all", "zero", "count", "zero"], ["back"]),
+        node("Concat", ["on", "back"], ["sides"], axis=1),
+        node("Transpose", ["sides"], ["sides_by_row"], perm=[2, 0, 1, 3]),
+        node("Reshape", ["sides_by_row", "both"], [asked]),
+    ]
+    g = graph.model.graph
+    g.input.append(helper.make_tensor_value_info("length", onnx.TensorProto.INT32, ["B"]))
+    g.input.extend(helper.make_tensor_value_info(name, onnx.TensorProto.INT64, [1]) for name in ("first", "last"))
+    g.output[0].type.tensor_type.shape.dim[1].dim_param = "m"
+    graph.clean()
+
+
 def main(source: str, target: str) -> None:
     graph = Graph(onnx.load(source))
-    for step in (settle_shapes, settle_branches, clip_with_all_threads, flat_transposes):
+    speech = (settle_shapes, settle_branches, clip_with_all_threads, flat_transposes, several_frames_at_once)
+    for step in (only_the_word,) if any(n.op_type == "GRU" for n in graph.nodes) else speech:
         step(graph)
         print(f"{step.__name__}: {len(graph.nodes)} nodes")
     onnx.save(graph.save(), target)

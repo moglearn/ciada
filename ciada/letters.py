@@ -23,7 +23,7 @@ import numpy as np
 from . import models
 
 EDGE = "<b>"  # stands between a word and its context
-BATCH = 64  # words read at once
+BATCH = 4  # words read at once: the processor is then as busy as it gets, and few of them are padded
 THREADS = 2  # of the shared session, which runs beside the speech model. Set before first use.
 
 
@@ -93,9 +93,9 @@ class LetterModel:
             after = spelled[real[i + 1]][: self._context] if i + 1 < len(real) else []
             rows.append(before + [EDGE] + spelled[k] + [EDGE] + after)
             own.append((len(before) + 1, len(before) + 1 + len(spelled[k])))
-        for (i, k), lp in zip(enumerate(real), self._log_probs(rows, self._language[code])):
+        for k, lp in zip(real, self._log_probs(rows, own, self._language[code])):
             sounds: list[str] = []
-            for q in lp[slice(*own[i])]:
+            for q in lp:
                 o = int(q.argmax())
                 if o == self._silent and np.exp(q[o]) < self._keep:  # a letter is silent only when the model is fairly sure
                     q = q.copy()
@@ -106,21 +106,24 @@ class LetterModel:
             out[k] = known.split() if known else sounds or ["ə"]
         return out
 
-    def _log_probs(self, rows: list[list[str]], language: int) -> list[np.ndarray]:
-        """For every row of letters its [letters, outputs] log probabilities.
+    def _log_probs(self, rows: list[list[str]], own: list[tuple[int, int]], language: int) -> list[np.ndarray]:
+        """For every row of letters the [letters, outputs] log probabilities of its `own` ones, from one place up to another.
 
-        Only rows of the same length are read together: the network also hears the padding that a shorter
-        one would need, and a word would then be read by what else is in the text."""
+        Rows of about the same length are read together. The network is told how long each is, so
+        that a word is not read by what else is in the text."""
         out: list = [None] * len(rows)
-        by_length: dict[int, list[int]] = {}
-        for i, row in enumerate(rows):
-            by_length.setdefault(len(row), []).append(i)
-        for group in by_length.values():
-            for a in range(0, len(group), BATCH):
-                part = group[a : a + BATCH]
-                x = np.array([[self._letter.get(c, 0) for c in rows[i]] for i in part], np.int64)
-                for i, lp in zip(part, self._session.run(None, {"letters": x, "language": np.full(len(part), language, np.int64)})[0]):
-                    out[i] = lp
+        order = sorted(range(len(rows)), key=lambda i: (len(rows[i]), own[i]))
+        for a in range(0, len(order), BATCH):
+            part = order[a : a + BATCH]
+            first, last = min(own[i][0] for i in part), max(own[i][1] for i in part)
+            length = np.array([len(rows[i]) for i in part], np.int32)
+            x = np.zeros((len(part), length.max()), np.int64)
+            for line, i in zip(x, part):
+                line[: len(rows[i])] = [self._letter.get(c, 0) for c in rows[i]]
+            feed = {"letters": x, "language": np.full(len(part), language, np.int64), "length": length}
+            feed |= {"first": np.array([first], np.int64), "last": np.array([last], np.int64)}
+            for i, lp in zip(part, self._session.run(None, feed)[0]):
+                out[i] = lp[own[i][0] - first : own[i][1] - first]
         return out
 
 

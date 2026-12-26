@@ -434,8 +434,12 @@ def test_an_english_word_is_read_the_same_whatever_else_is_in_the_text():
 
     m = default()
     rows = [["c", "a", "t"], list("international"), ["d", "o", "g"], ["a"]]
-    for row, together in zip(rows, m._log_probs(rows, 0)):
-        assert np.allclose(m._log_probs([row], 0)[0], together, atol=1e-4)
+    whole = [(0, len(row)) for row in rows]
+    for row, own, together in zip(rows, whole, m._log_probs(rows, whole, 0)):
+        alone = m._log_probs([row], [own], 0)[0]
+        assert np.allclose(alone, together, atol=1e-4)
+        part = (len(row) // 3, len(row) // 3 + 1)  # only one letter asked for: the others still count
+        assert np.allclose(m._log_probs([row], [part], 0)[0], alone[slice(*part)], atol=1e-4)
 
 
 def test_silence_gets_the_same_floor_however_the_audio_is_cut_up(monkeypatch):
