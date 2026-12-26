@@ -580,7 +580,7 @@ def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check:
         if path is None:
             raise ValueError(TOO_SHORT)
     sounds, word = search.flat([w for w, here in zip(word_sounds, said) if here])
-    scores = score(sounds, word)
+    scores = search.weighed(score(sounds, word), word)  # it is searched twice or more
     path = path or search.decode(scores, word)
     if path is None:
         raise ValueError(TOO_SHORT)
@@ -633,6 +633,7 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp) -> _Fou
         sounds, word = search.flat([before] * front + [word_sounds[w] for w in ws] + [after] * behind)
         own, count = slice(len(before), len(sounds) - len(after)), len(sounds) - len(before) - len(after)
         scores = search.free(net.pairs(hear(r0, r1), sounds, word), [(a - r0 * speech.FRAME + INSIDE, b - r0 * speech.FRAME - INSIDE) for a, b in uncovered])
+        scores = search.weighed(scores, word)  # it is searched twice or more
         path = search.decode(scores, word)
         if path is None:  # no room for the words: spread them evenly and give no margins
             edges, unknown = np.linspace(f0, f1, count + 1) * speech.FRAME, np.full(count, np.nan)
