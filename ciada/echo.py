@@ -15,6 +15,7 @@ from .audio import SAMPLE_RATE
 _FFT, _HOP = 512, 128  # samples: 32 ms windows every 8 ms
 _TAPS, _DELAY = 10, 2  # steps of the past used for the prediction, and how many of the latest are left out
 _BLOCK = 2500  # steps (20 s) that share one prediction
+_FEW, _BINS = 128, 8  # windows transformed, and bins cleaned, in one go: work space that fits the processor's cache, however long the recording
 _WINDOW = np.hanning(_FFT + 1)[:_FFT].astype(np.float32)
 _BANDS = ((8, 16), (16, 28), (28, 44), (44, 64), (64, 96), (96, 140), (140, 224))  # bins of 31 Hz
 FALL = -160.0  # dB per second; without echo the bands fall faster than this
@@ -30,13 +31,22 @@ def _spectrum(wav: np.ndarray, start: int = 0, stop: int | None = None) -> np.nd
     """The windows from start to stop as [steps, bins]; the first begins a window's length before the audio."""
     stop = _steps(len(wav)) if stop is None else stop
     a, b = (start - _FFT // _HOP) * _HOP, (stop - 1) * _HOP
-    x = np.pad(np.asarray(wav[max(a, 0) : max(b, 0)], np.float32), (max(-a, 0), max(b - len(wav), 0)))
-    return np.fft.rfft(np.lib.stride_tricks.sliding_window_view(x, _FFT)[::_HOP] * _WINDOW, axis=1).astype(np.complex64)
+    x = wav[max(a, 0) : max(b, 0)]
+    if len(x) < b - a:
+        x = np.pad(x, (max(-a, 0), b - max(a, len(wav)) if b > len(wav) else 0))
+    windows = np.lib.stride_tricks.sliding_window_view(x, _FFT)[::_HOP]
+    out = np.empty((stop - start, _FFT // 2 + 1), np.complex64)
+    for k in range(0, len(out), _FEW):
+        out[k : k + _FEW] = np.fft.rfft(windows[k : k + _FEW] * _WINDOW, axis=1)
+    return out
 
 
 def _add(out: np.ndarray, spectrum: np.ndarray, start: int) -> None:
     """Add the windows from step start on to `out`, which begins where the first window of all does."""
-    frames = np.fft.irfft(spectrum, _FFT, axis=1).astype(np.float32) * _WINDOW
+    frames = np.empty((len(spectrum), _FFT), np.float32)
+    for k in range(0, len(frames), _FEW):
+        frames[k : k + _FEW] = np.fft.irfft(spectrum[k : k + _FEW], _FFT, axis=1)
+        frames[k : k + _FEW] *= _WINDOW
     for k in range(_FFT // _HOP):
         part = frames[k :: _FFT // _HOP].reshape(-1)
         out[(start + k) * _HOP : (start + k) * _HOP + len(part)] += part
@@ -60,24 +70,28 @@ def fall(levels: np.ndarray) -> float:
 
 def _without_ringing(y: np.ndarray, start: int, stop: int) -> np.ndarray:
     """[steps, bins] steps start to stop of the spectrum y, less what is still ringing in them from the steps before."""
-    past = np.zeros((y.shape[1], stop - start, _TAPS + 1), np.complex64)  # [bins, steps, taps, then the step itself]
-    for k in range(_TAPS):
-        lag = _DELAY + k
-        a = max(start, lag)
-        past[:, a - start :, k] = y[a - lag : stop - lag].T
-    now = y[start:stop].T
-    past[:, :, _TAPS] = now
-    clean = now
+    out = np.empty((stop - start, y.shape[1]), np.complex64)
+    past = np.empty((_BINS, stop - start, _TAPS + 1), np.complex64)  # [bins, steps, taps, then the step itself]
     ridge = np.eye(_TAPS, dtype=np.complex64)
-    for _ in range(2):
-        power = clean.real**2 + clean.imag**2
-        power[:, 1:-1] = (power[:, :-2] + power[:, 1:-1] + power[:, 2:]) / 3
-        power = np.maximum(power, power.max(1, keepdims=True) * 1e-6 + 1e-12)
-        both = np.matmul((past[:, :, :_TAPS] / power[:, :, None]).conj().transpose(0, 2, 1), past)
-        size = np.trace(both[:, :, :_TAPS], axis1=1, axis2=2).real[:, None, None] / _TAPS
-        filters = np.linalg.solve(both[:, :, :_TAPS] + (size * 1e-3 + 1e-8) * ridge, both[:, :, _TAPS:])
-        clean = now - np.matmul(past[:, :, :_TAPS], filters)[:, :, 0]
-    return clean.T
+    for f in range(0, y.shape[1], _BINS):  # every bin is predicted from itself alone
+        bins = y[:, f : f + _BINS].T
+        x = past[: len(bins)]
+        for k in range(_TAPS):
+            lag = _DELAY + k
+            a = max(start, lag)
+            x[:, : a - start, k] = 0
+            x[:, a - start :, k] = bins[:, a - lag : stop - lag]
+        x[:, :, _TAPS] = clean = now = bins[:, start:stop]
+        for _ in range(2):
+            power = clean.real**2 + clean.imag**2
+            power[:, 1:-1] = (power[:, :-2] + power[:, 1:-1] + power[:, 2:]) / 3
+            power = np.maximum(power, power.max(1, keepdims=True) * 1e-6 + 1e-12)
+            both = np.matmul((x[:, :, :_TAPS] / power[:, :, None]).conj().transpose(0, 2, 1), x)
+            size = np.trace(both[:, :, :_TAPS], axis1=1, axis2=2).real[:, None, None] / _TAPS
+            filters = np.linalg.solve(both[:, :, :_TAPS] + (size * 1e-3 + 1e-8) * ridge, both[:, :, _TAPS:])
+            clean = now - np.matmul(x[:, :, :_TAPS], filters)[:, :, 0]
+        out[:, f : f + _BINS] = clean.T
+    return out
 
 
 def reduce_echo(wav: np.ndarray) -> np.ndarray:
@@ -89,7 +103,7 @@ def reduce_echo(wav: np.ndarray) -> np.ndarray:
         return wav
     cuts = [round(q) for q in np.linspace(0, n, max(1, round(n / _BLOCK)) + 1)]
     pieces = list(zip(cuts, cuts[1:]))
-    if fall(np.concatenate([_levels(_spectrum(wav, a, b)) for a, b in pieces])) < FALL:
+    if fall(np.concatenate([_levels(_spectrum(wav, a, min(a + _FEW, n))) for a in range(0, n, _FEW)])) < FALL:
         return wav
     out = np.zeros((n + _FFT // _HOP) * _HOP, np.float32)
     before = after = 0.0
