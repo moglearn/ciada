@@ -10,6 +10,7 @@ four stages gave.
 from __future__ import annotations
 
 import functools
+import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -32,6 +33,22 @@ MIN_FBANK_FRAMES = 9
 SILENCE = float(np.log(np.finfo(np.float32).eps))
 
 
+@functools.lru_cache(maxsize=1)
+def _pool() -> ThreadPoolExecutor:
+    return ThreadPoolExecutor(min(4, os.cpu_count() or 1), "ciada")
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_pool.cache_clear)  # threads do not live on in a forked process
+
+
+def side_by_side(f, items) -> list:
+    """f of every item, on a few cores where this process may use them (see `THREADS`); f must not call this again."""
+    if THREADS == 1 or len(items) < 2:
+        return [f(x) for x in items]
+    return list(_pool().map(f, items))
+
+
 @functools.lru_cache(maxsize=None)
 def _tables(bands: int, low: float, high: float, width: int, power: float) -> tuple[np.ndarray, np.ndarray]:
     """(triangular mel bands over the power spectrum [bins, bands], Hann analysis window raised to `power`)"""
@@ -47,19 +64,20 @@ def _tables(bands: int, low: float, high: float, width: int, power: float) -> tu
     return weights, (window**power).astype(np.float32)
 
 
-def _log_mel(wav: np.ndarray, hop: int, tables: tuple[np.ndarray, np.ndarray], lead: int = 0, block: int = 1000) -> np.ndarray:
+def _log_mel(wav: np.ndarray, hop: int, tables: tuple[np.ndarray, np.ndarray], lead: int = 0, block: int = 256, share=map) -> np.ndarray:
     """[steps, bands] log mel bands every `hop` samples, of the audio with `lead` zeros put before it.
 
     The arithmetic of Kaldi's fbank (windows centered on their step, the sound mirrored at both ends,
     mean removed, pre-emphasis 0.97, power spectrum). Done a block of steps at a time, so that the
-    audio is never copied whole.
+    audio is never copied whole and the work stays in the processor's cache; `share` runs the blocks.
     """
     weights, window = tables
     width, n = len(window), lead + len(wav)
     steps = (n + hop // 2) // hop
     first = hop // 2 - width // 2  # sample at which the first window begins: before the audio
     m = np.empty((steps, weights.shape[1]), np.float32)
-    for t in range(0, steps, block):
+
+    def some(t: int) -> None:
         a, b = t * hop + first, (min(t + block, steps) - 1) * hop + first + width
         if a >= lead and b <= n:
             samples = wav[a - lead : b - lead]
@@ -69,13 +87,16 @@ def _log_mel(wav: np.ndarray, hop: int, tables: tuple[np.ndarray, np.ndarray], l
             samples = np.where(at < 0, np.float32(0), wav[np.maximum(at, 0)])
         x = np.lib.stride_tricks.sliding_window_view(samples, width)[::hop]
         x = x - x.mean(1, keepdims=True)
-        y = np.empty_like(x)
-        y[:, 1:] = x[:, 1:] - np.float32(0.97) * x[:, :-1]
-        y[:, 0] = x[:, 0] - np.float32(0.97) * x[:, 0]
-        y *= window
-        z = np.fft.rfft(y, _FFT, axis=1)
+        y = np.float32(0.97) * x
+        x[:, 1:] -= y[:, :-1]
+        x[:, 0] -= y[:, 0]
+        x *= window
+        z = np.fft.rfft(x, _FFT, axis=1)
         power = (z.real**2 + z.imag**2).astype(np.float32)
-        m[t : t + block] = np.log(np.maximum(power @ weights, np.finfo(np.float32).eps))
+        out = np.matmul(power, weights, out=m[t : t + block])
+        np.log(np.maximum(out, np.finfo(np.float32).eps, out=out), out=out)
+
+    list(share(some, range(0, steps, block)))
     return m
 
 
@@ -83,7 +104,7 @@ def fbank(wav: np.ndarray) -> np.ndarray:
     """The speech model's input: 80 log-mel bands, 20 to 7600 Hz, every 10 ms."""
     out = np.empty((0, 80), np.float32)
     if len(wav) >= 80:
-        out = _log_mel(np.asarray(wav, np.float32), 160, _tables(80, 20.0, 7600.0, 400, 0.85))
+        out = _log_mel(np.asarray(wav, np.float32), 160, _tables(80, 20.0, 7600.0, 400, 0.85), share=side_by_side)
     if len(out) < MIN_FBANK_FRAMES:
         out = np.concatenate([out, np.full((MIN_FBANK_FRAMES - len(out), 80), SILENCE, np.float32)])
     return out
@@ -120,10 +141,13 @@ def level(m: np.ndarray, by: np.ndarray | None = None, on: np.ndarray | None = N
     top = float(by.max()) - 18.0
     np.maximum(m, top, out=m)
     everything = on is None or on.all() or not on.any()
-    for k in range(m.shape[1]):  # a band at a time, so that an hour is not copied whole
-        speech = np.maximum(by[:, k], top) if everything else m[on, k]
-        usual = np.percentile(speech, 90, overwrite_input=True).astype(np.float32)
-        m[:, k] -= usual
+    few = 10 if len(m) < 50_000 else 1  # bands at a time, so that an hour is not copied whole
+
+    def some(k: int) -> None:
+        speech = np.maximum(by[:, k : k + few], top) if everything else m[on, k : k + few]
+        m[:, k : k + few] -= np.percentile(speech, 90, axis=0, overwrite_input=True).astype(np.float32)
+
+    side_by_side(some, range(0, m.shape[1], few))
     if on is not None and np.count_nonzero(on) > 2 * NEAR:
         m -= _apart(m, on)[:, None]
     m /= 3.0
@@ -139,14 +163,16 @@ def _apart(m: np.ndarray, on: np.ndarray, every: int = 400, ignored: float = 1.0
     `ignored`: ordinary ups and downs stay as they are."""
     where = np.flatnonzero(on)
     at = np.arange(0, len(m) + every, every)
-    out = np.zeros(len(at))
-    for i, t in enumerate(at):
+
+    def one(t: int) -> float:
         a, b = np.searchsorted(where, (t - NEAR, t + NEAR))
         if b - a < NEAR:  # little speech nearby: the nearest 4 s of it
             a = max(0, min(int(np.searchsorted(where, t)) - NEAR // 2, len(where) - NEAR))
             b = a + NEAR
-        x = float(np.percentile(m[where[a:b]], 90, axis=0).mean())
-        out[i] = np.sign(x) * max(0.0, abs(x) - ignored)
+        x = float(np.percentile(m[where[a:b]], 90, axis=0, overwrite_input=True).mean())
+        return float(np.sign(x) * max(0.0, abs(x) - ignored))
+
+    out = side_by_side(one, at)
     return np.interp(np.arange(len(m)), at, out).astype(np.float32)
 
 
