@@ -27,6 +27,7 @@ TOO_SHORT = "the recording is too short for this text"
 INSIDE = 0.5  # seconds: this far inside speech that the text does not have, no word of the text is said
 AROUND = 50  # rows (1 s) of audio on either side of a piece that the networks also hear
 LONG = 30.0  # seconds; a longer recording is lined up roughly first and searched in pieces
+PIECES = 2  # of them searched at the same time; more takes memory and is no faster
 VOWELS_BY_EAR = ("ar", "ur", "fa", "ps", "sd", "he")  # scripts that leave short vowels out
 VOWELS_TRIED = {"fa": ("a", "e", "o"), "he": ("a", "e", "i", "o", "u"), "ps": ("a", "ə", "i", "u")}  # a, i, u elsewhere
 
@@ -644,9 +645,9 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp) -> _Fou
         return search.Path(path.start[own] + at, path.end[own] + at, path.sure[own], path.start_spread[own], path.end_spread[own], total * count / len(sounds))
 
     uncovered = ev.uncovered()
-    # the pieces do not depend on each other, so a few are searched at a time
+    # the pieces do not depend on each other, so they are searched side by side
     cut = long.pieces(ev)
-    with ThreadPoolExecutor(min(_at_once(), max(len(cut), 1))) as pool:
+    with ThreadPoolExecutor(min(_at_once(), PIECES)) as pool:
         placed = list(pool.map(place, cut))
     start, end, start_spread, end_spread = (np.concatenate([getattr(p, name) for p in placed] or [np.zeros(0)]) for name in ("start", "end", "start_spread", "end_spread"))
     return _Found(word_sounds, ev.said, start, end, start_spread, end_spread, sum(p.total for p in placed), [(round(a, 2), round(b, 2)) for a, b in uncovered])
