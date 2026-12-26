@@ -161,6 +161,18 @@ def test_the_search_weighs_every_alignment():
         assert abs(search.decode(s, word).total - search.total(s, word)) < 1e-9
 
 
+def test_steps_with_no_weight_to_speak_of_may_be_left_out():
+    rng = np.random.default_rng(2)
+    word = [0, 0, 1, 1, 1, 2, 3, 3]
+    for steps, noise in ((60, 0.3), (1500, 0.3), (1500, 3.0)):  # the last with pauses whose sums need more than one stretch
+        s = _made_up(rng, len(word), steps, noise)
+        s.pause[steps // 3 : steps // 2] += noise
+        whole, part = search._solve(s, word, cut=0.0)[0], search.decode(s, word)
+        again = search.decode(search.weighed(s, word), word)
+        for x, y, z in zip(whole, part, again):
+            assert np.allclose(x, y, rtol=1e-12, atol=1e-11) and np.array_equal(y, z)
+
+
 def test_long_silences_do_not_overflow_the_search():
     word = [0, 0, 1, 1, 2]
     at = [100, 160, 6000, 6100, 11900]
