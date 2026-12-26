@@ -35,8 +35,8 @@ def align_many(items: Iterable, language: str | None = None, *, check: bool = Fa
 
 
 def align_each(items: Iterable, language: str | None = None, *, check: bool = False, workers: int | None = None) -> Iterator[Alignment | Exception]:
-    """Align many recordings, `workers` of them at a time (default: one for each core, at most 16), and give
-    back each result as soon as it and those before it are done.
+    """Align many recordings, `workers` of them at a time (default: one for each core, at most 16,
+    and just one on two cores), and give back each result as soon as it and those before it are done.
 
     items: (audio, text) pairs, or (audio, text, language) to mix languages. Paths are best as
         audio: arrays are copied to the worker. Items are taken a few at a time, so a generator
@@ -57,7 +57,7 @@ def align_each(items: Iterable, language: str | None = None, *, check: bool = Fa
 def _workers(items, workers: int | None) -> int:
     if workers is None:
         cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1  # those this process may use
-        workers = min(cores, 16)
+        workers = min(cores, 16) if cores > 2 else 1  # two cores do best on one recording together
     return min(workers, len(items)) if hasattr(items, "__len__") else workers
 
 

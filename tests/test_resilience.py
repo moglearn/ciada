@@ -339,6 +339,15 @@ def test_a_slow_recording_does_not_hold_up_those_after_it():
     results.close()
 
 
+def test_how_many_recordings_at_a_time(monkeypatch):
+    from ciada import many
+
+    for cores, at_once in ((1, 1), (2, 1), (4, 4), (12, 12), (64, 16)):
+        monkeypatch.setattr(many.os, "sched_getaffinity", lambda _, cores=cores: range(cores), raising=False)
+        assert many._workers(range(1000), None) == at_once
+    assert many._workers(range(3), None) == 3 and many._workers(range(1000), 5) == 5
+
+
 def test_align_many_gives_results_in_the_order_of_the_recordings():
     seconds = [1.0, 3.0, 1.5, 2.5, 2.0, 1.2, 2.8]
     out = ciada.align_many([(_voice(s), "hola mundo") for s in seconds], "es", workers=2)

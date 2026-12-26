@@ -57,7 +57,7 @@ if __name__ == "__main__":
         ...
 ```
 
-Several run at once, in processes of up to four each, and come back in order. `align_each` hands over each result as soon as it is ready and takes the recordings a few at a time. By default there is one recording at a time for each core, at most 16; `workers` sets another number. A file that cannot be read, or that takes its process down, comes back as an error, and the rest carry on. `align_many` does the same and returns a list at the end.
+Several run at once, in processes of up to four each, and come back in order. `align_each` hands over each result as soon as it is ready and takes the recordings a few at a time. By default there is one recording at a time for each core, at most 16, and on a machine with two cores just one; `workers` sets another number. A file that cannot be read, or that takes its process down, comes back as an error, and the rest carry on. `align_many` does the same and returns a list at the end.
 
 ## While the audio arrives
 
