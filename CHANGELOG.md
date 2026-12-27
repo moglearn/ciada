@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- `check=True` also finds speech that is not in the text: "um", a word said twice, a remark. It is listed in `result.extra` with its times, its sounds and its place among the words, and the words beside it are placed better: next to words taken out of the text, 54% of the edges in conversation were within 25 ms instead of 43%, and 73% instead of 64% in read speech. `check=True` now takes two to three times as long as without it. `ciada --check` prints it, and a TextGrid gets an "extra" tier.
 - Long recordings that say the same thing more than once are lined up correctly: a chapter read twice, a file that loops, drills. Before, an hour played three times had 63% of its words more than a second off, and 24 minutes read by two people one after the other were mostly marked as not said. Other recordings give the same result as in 0.1.2.
 
 ## 0.1.2

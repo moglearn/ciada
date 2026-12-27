@@ -7,12 +7,13 @@ import functools
 import re
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import NamedTuple, Sequence
 
 import numpy as np
 
 from . import check as checks
+from . import extra as extras
 from . import formats, letters, long, network, search, speech
 from .audio import SAMPLE_RATE, load_audio, raise_by, with_floor
 from .codes import known
@@ -27,6 +28,7 @@ TOO_SHORT = "the recording is too short for this text"
 INSIDE = 0.5  # seconds: this far inside speech that the text does not have, no word of the text is said
 AROUND = 50  # rows (1 s) of audio on either side of a piece that the networks also hear
 LONG = 30.0  # seconds; a longer recording is lined up roughly first and searched in pieces
+MATCHED = 0.3  # share of the text's sounds that the quick read must have before short pieces of extra speech are looked for
 PIECES = 2  # of them searched at the same time; more takes memory and is no faster
 VOWELS_BY_EAR = ("ar", "ur", "fa", "ps", "sd", "he")  # scripts that leave short vowels out
 VOWELS_TRIED = {"fa": ("a", "e", "o"), "he": ("a", "e", "i", "o", "u"), "ps": ("a", "ə", "i", "u")}  # a, i, u elsewhere
@@ -57,6 +59,19 @@ class Word:
     sounds: list[Sound] = field(default_factory=list)
 
 
+@dataclass
+class Extra:
+    """Speech that the text does not have.
+
+    before: which word of the text it stands before, counted from 0; after the last word it is how many words there are.
+    sounds: what it sounded like to the speech model, in IPA. A quick read, rougher than the sounds of the words."""
+
+    start: float
+    end: float
+    before: int
+    sounds: list[str] = field(default_factory=list)
+
+
 _GAP = 0.015  # seconds between two words that make a pause
 
 
@@ -67,13 +82,16 @@ class Alignment:
     fit: how well the text and the recording belong together: about 6 for clear speech and its own
         words, under 2.5 for nearly all other words (see `check.fit`). A wrong text of a few words can get more.
     warning: set when the text and the recording do not seem to belong together; the times are then
-        a guess, whatever their margins say."""
+        a guess, whatever their margins say.
+    extra: with `check`, all speech that the text does not have, down to an "um" or a word said twice;
+        without it, the passages in `uncovered`."""
 
     words: list[Word]
     uncovered: list[tuple[float, float]]
     duration: float
     fit: float | None = None
     warning: str | None = None
+    extra: list[Extra] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -113,7 +131,8 @@ class Alignment:
         formats.save(self, path)
 
     def to_textgrid(self) -> str:
-        """The alignment as a Praat TextGrid with a "words" and a "sounds" tier. Words that were not said are left out."""
+        """The alignment as a Praat TextGrid with a "words" and a "sounds" tier. Words that were not said are left out.
+        Speech that the text does not have, when any was found, gets an "extra" tier."""
 
         def tier(name: str, marks: list[tuple[float, float, str]]) -> list[str]:
             rows, at = [], 0.0
@@ -137,6 +156,8 @@ class Alignment:
 
         said = [w for w in self.words if w.said]
         tiers = [tier("words", [(w.start, w.end, w.text) for w in said]), tier("sounds", [(s.start, s.end, s.ipa) for w in said for s in w.sounds])]
+        if self.extra:
+            tiers.append(tier("extra", [(x.start, x.end, " ".join(x.sounds)) for x in self.extra]))
         head = ['File type = "ooTextFile"', 'Object class = "TextGrid"', "", "xmin = 0", f"xmax = {self.duration:.4f}", "tiers? <exists>", f"size = {len(tiers)}", "item []:"]
         for i, t in enumerate(tiers, 1):
             head += [f"    item [{i}]:"] + t
@@ -500,9 +521,10 @@ def align(
         reader. Any other two- or three-letter code is read by the any-language reader.
     sounds: instead of `language`, the sounds of each word yourself, as lists of IPA strings (any
         language; `text` is then only used to label the words).
-    check: also look for single words of the text that were never said (takes a little longer).
-        Recordings longer than 30 s are always checked for whole passages that were never said and
-        for speech the text does not cover; `check` adds nothing there.
+    check: also look for single words of the text that were never said, and for speech that the text
+        does not have, such as "um" or a word said twice (`extra` in the result). Takes two to three times as long.
+        Recordings longer than 30 s are always checked for whole passages of either kind; there
+        `check` adds the short pieces of extra speech.
     sample_rate: the rate of a bare array of samples (16 kHz when not given).
     """
     wav = load_audio(audio, sample_rate)
@@ -551,8 +573,8 @@ def align(
             raise ValueError(TOO_SHORT)
         found = _align_short(words, word_sounds, vowels, mel, layers, lp, check)
     else:
-        found = _align_long(words, word_sounds, vowels, mel, layers, lp)
-    return _finished(_build(words, found, seconds), found.uncovered, duration, a / SAMPLE_RATE, found.total, lp)
+        found = _align_long(words, word_sounds, vowels, mel, layers, lp, check)
+    return _finished(_build(words, found, seconds), found.uncovered, duration, a / SAMPLE_RATE, found.total, lp, found.extra)
 
 
 class _Found(NamedTuple):
@@ -565,7 +587,8 @@ class _Found(NamedTuple):
     start_spread: np.ndarray
     end_spread: np.ndarray
     total: float
-    uncovered: Sequence[tuple[float, float]] = ()  # speech that the text does not have
+    uncovered: Sequence[tuple[float, float]] = ()  # passages that the text does not have
+    extra: Sequence[Extra] = ()
 
 
 def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check: bool) -> _Found:
@@ -580,19 +603,72 @@ def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check:
         said, path = checks.unsaid(net, heard, word_sounds)
         if path is None:
             raise ValueError(TOO_SHORT)
-    sounds, word = search.flat([w for w, here in zip(word_sounds, said) if here])
+    spoken = [w for w, here in zip(word_sounds, said) if here]
+    path, total = _search(score, spoken, path)
+    if path is None:
+        raise ValueError(TOO_SHORT)
+    more: list[Extra] = []
+    if check and checks.fit(total, sum(map(len, spoken)), lp) >= POOR_FIT:
+        path, more = _with_extra(net, heard, lp, spoken, path, score)
+        _count_all(more, said)
+    return _Found(word_sounds, said, path.start, path.end, path.start_spread, path.end_spread, total, (), more)
+
+
+def _search(score, word_sounds, path: search.Path | None = None, lengths: bool = True) -> tuple[search.Path | None, float]:
+    """-> (the path over the sounds of these words, how well they fit). path: what the first search found, when that is known.
+    lengths: let the usual lengths of sounds help where the search is unsure."""
+    sounds, word = search.flat(word_sounds)
     scores = search.weighed(score(sounds, word), word)  # it is searched twice or more
     path = path or search.decode(scores, word)
     if path is None:
-        raise ValueError(TOO_SHORT)
+        return None, 0.0
     total = search.spoken(scores, path)
     path, scores = search.let_go(scores, word, path)
-    if path.sure.mean() < search.UNSURE:
+    if lengths and path.sure.mean() < search.UNSURE:
         path = search.with_lengths(scores, word, sounds, path)
-    return _Found(word_sounds, said, path.start, path.end, path.start_spread, path.end_spread, total)
+    return path, total
 
 
-def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp) -> _Found:
+def _with_extra(net, heard, lp, word_sounds, path: search.Path, score, lengths: bool = True) -> tuple[search.Path, list[Extra]]:
+    """Speech that these words do not have, and the path over their own sounds once it has been given its place."""
+    texts, put_in = list(word_sounds), [False] * len(word_sounds)
+    first, last = _ends(texts)
+    for _ in range(extras.ROUNDS):
+        found = extras.find(net, heard, lp, texts, path.start[first], path.end[last], put_in)
+        if not found:
+            break
+        more, mark = list(texts), list(put_in)
+        for x in reversed(found):
+            more.insert(x.place, x.sounds)
+            mark.insert(x.place, True)
+        new, _ = _search(score, more, lengths=lengths)
+        if new is None:
+            break
+        texts, put_in, path = more, mark, new
+        first, last = _ends(texts)
+    own = np.repeat(~np.array(put_in), [len(w) for w in texts])
+    out = [
+        Extra(float(path.start[first[i]]), float(path.end[last[i]]), int(i) - sum(put_in[:i]), list(texts[i]))
+        for i in np.flatnonzero(put_in)
+        if path.end[last[i]] - path.start[first[i]] >= extras.SHORTEST
+    ]
+    return path._replace(**{name: getattr(path, name)[own] for name in search.Path._fields if name != "total"}), out
+
+
+def _ends(word_sounds) -> tuple[np.ndarray, np.ndarray]:
+    """The place of the first and of the last sound of every word among all sounds."""
+    after = np.cumsum([len(w) for w in word_sounds])
+    return np.concatenate([[0], after[:-1]]), after - 1
+
+
+def _count_all(more: list[Extra], said: np.ndarray) -> None:
+    """`before` counts the words that were said; make it count all words of the text."""
+    here = np.append(np.flatnonzero(said), len(said))
+    for x in more:
+        x.before = int(here[x.before])
+
+
+def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: bool) -> _Found:
     """The text lined up with the whole recording roughly, then searched piece by piece (see `long`)."""
     net = network.default()
 
@@ -626,37 +702,60 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp) -> _Fou
         raise ValueError(TOO_SHORT)
     heard_last.cache_clear()
 
-    def place(piece) -> search.Path:
-        """The path over the sounds of a piece, in seconds from the start of the recording."""
+    def place(piece) -> tuple[search.Path, list[Extra]]:
+        """The path over the sounds of a piece and speech that it does not have, in seconds from the start of the recording."""
         f0, f1, ws = piece
         r0, r1, front, behind = long.widened(ev, f0, f1, ws)
         before, after = word_sounds[ws[0] - 1] if front else [], word_sounds[ws[-1] + 1] if behind else []
-        sounds, word = search.flat([before] * front + [word_sounds[w] for w in ws] + [after] * behind)
-        own, count = slice(len(before), len(sounds) - len(after)), len(sounds) - len(before) - len(after)
-        scores = search.free(net.pairs(hear(r0, r1), sounds, word), [(a - r0 * speech.FRAME + INSIDE, b - r0 * speech.FRAME - INSIDE) for a, b in uncovered])
-        scores = search.weighed(scores, word)  # it is searched twice or more
-        path = search.decode(scores, word)
+        texts = [before] * front + [word_sounds[w] for w in ws] + [after] * behind
+        sounds = [x for w in texts for x in w]
+        own, count, at = slice(len(before), len(sounds) - len(after)), len(sounds) - len(before) - len(after), r0 * speech.FRAME
+        heard, spans = hear(r0, r1), [(a - at, b - at) for a, b in uncovered]
+        score = lambda s, w: search.free(net.pairs(heard, s, w), [(a + INSIDE, b - INSIDE) for a, b in spans])
+        path, total = _search(score, texts, lengths=False)
         if path is None:  # no room for the words: spread them evenly and give no margins
             edges, unknown = np.linspace(f0, f1, count + 1) * speech.FRAME, np.full(count, np.nan)
-            return search.Path(edges[:-1], edges[1:], unknown, unknown, unknown, 0.0)
-        total = search.spoken(scores, path)
-        path, _ = search.let_go(scores, word, path)
-        at = r0 * speech.FRAME
-        return search.Path(path.start[own] + at, path.end[own] + at, path.sure[own], path.start_spread[own], path.end_spread[own], total * count / len(sounds))
+            return search.Path(edges[:-1], edges[1:], unknown, unknown, unknown, 0.0), []
+        more: list[Extra] = []
+        if check and good:
+            path, more = _with_extra(net, heard, silenced[r0:r1], texts, path, score, lengths=False)
+            more = [x for x in more if front <= x.before <= front + len(ws)]
+            for x in more:
+                x.start, x.end, x.before = x.start + at, x.end + at, x.before - front + int(ws[0])
+        return search.Path(path.start[own] + at, path.end[own] + at, path.sure[own], path.start_spread[own], path.end_spread[own], total * count / len(sounds)), more
 
     uncovered = ev.uncovered()
+    good = ev.matched >= MATCHED
+    silenced = lp
+    if check and uncovered:  # these passages are known already
+        silenced = lp.copy()
+        for i, j in ev.extra:
+            rows = slice(ev.heard[i][1], ev.heard[j - 1][2] + 1)
+            silenced[rows], silenced[rows, 0] = -60, 0
     # the pieces do not depend on each other, so they are searched side by side
     placed = speech.with_help(place, long.pieces(ev), min(_at_once(), PIECES))
-    start, end, start_spread, end_spread = (np.concatenate([getattr(p, name) for p in placed] or [np.zeros(0)]) for name in ("start", "end", "start_spread", "end_spread"))
-    return _Found(word_sounds, ev.said, start, end, start_spread, end_spread, sum(p.total for p in placed), [(round(a, 2), round(b, 2)) for a, b in uncovered])
+    start, end, start_spread, end_spread = (np.concatenate([getattr(p, name) for p, _ in placed] or [np.zeros(0)]) for name in ("start", "end", "start_spread", "end_spread"))
+    more: list[Extra] = []
+    if uncovered:
+        spoken = np.flatnonzero(ev.said)
+        first, last = _ends([word_sounds[w] for w in spoken])
+        middles = (start[first] + end[last]) / 2
+        for (a, b), (i, j) in zip(uncovered, ev.extra):
+            k = int(np.searchsorted(middles, (a + b) / 2))
+            more.append(Extra(a, b, int(spoken[k]) if k < len(spoken) else len(ev.said), [x for x in (symbol(h[0]) for h in ev.heard[i:j]) if x]))
+    for _, found in placed:  # what lies between two pieces may be found from both sides
+        more += [x for x in found if all(x.end <= y.start or x.start >= y.end for y in more)]
+    more.sort(key=lambda x: x.start)
+    return _Found(word_sounds, ev.said, start, end, start_spread, end_spread, sum(p.total for p, _ in placed), [(round(a, 2), round(b, 2)) for a, b in uncovered], more)
 
 
 AT_EDGE = 0.03  # seconds: a word placed this close to the start or the end of the recording begins or ends there
 POOR_FIT = 2.5  # under this the text is probably not what was said
 
 
-def _finished(words: list[Word], uncovered: Sequence[tuple[float, float]], duration: float, shift: float, total: float, lp: np.ndarray) -> Alignment:
+def _finished(words: list[Word], uncovered: Sequence[tuple[float, float]], duration: float, shift: float, total: float, lp: np.ndarray, extra: Sequence[Extra] = ()) -> Alignment:
     """The result, moved by the seconds of silence that were taken off the front, with the verdict on the text."""
+    extra = [replace(x, start=round(x.start + shift, 4), end=round(x.end + shift, 4)) for x in extra]
     if shift:
         for w in words:
             if w.said:
@@ -675,11 +774,11 @@ def _finished(words: list[Word], uncovered: Sequence[tuple[float, float]], durat
             said[-1].sounds[-1].end = round(duration, 4)
     n = sum(len(w.sounds) for w in words)
     if not n:
-        return Alignment(words, list(uncovered), duration, None, "none of the text was found in the recording")
+        return Alignment(words, list(uncovered), duration, None, "none of the text was found in the recording", extra)
     fit = round(checks.fit(total, n, lp), 2)
     poor = "the text does not seem to match the recording: check the text, the language and that there is speech"
     some = "less than half of the text was found in the recording" if 2 * len(said) < len(words) else None
-    return Alignment(words, list(uncovered), duration, fit, poor if fit < POOR_FIT else some)
+    return Alignment(words, list(uncovered), duration, fit, poor if fit < POOR_FIT else some, extra)
 
 
 KEPT = 1.0  # seconds of silence kept before the first and after the last sound heard

@@ -45,8 +45,11 @@ result = ciada.align("clip.wav", text, "en", check=True)
 
 result.warning                                # set when text and audio do not belong together, or most of the text was not found
 [w.text for w in result.words if not w.said]  # words that were never said
-result.uncovered                              # speech the text does not have, in long recordings
+for x in result.extra:                        # speech the text does not have: an "um", a word said twice
+    print(x.start, x.end, x.sounds, "before word", x.before)
 ```
+
+`x.sounds` is what it sounded like, in IPA. Extra speech gets its own time, so the words beside it are placed better too. In our practice recordings 9 of 10 pieces with six or more sounds were found, 6 of 10 "um"s and "uh"s, and a third of the words with one or two sounds. A text with nothing missing gave three or four finds in 1,000 words. `check=True` takes two to three times as long.
 
 ## Many recordings
 

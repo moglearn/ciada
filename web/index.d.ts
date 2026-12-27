@@ -9,6 +9,8 @@ export interface Word {
   end_margin: number | null;
   sounds: Sound[];
 }
+/** Speech that the text does not have. `before` counts the words of the text that come before it. */
+export interface Extra { start: number; end: number; before: number; sounds: string[] }
 export interface Alignment {
   words: Word[];
   /** Stretches of speech the text does not have, in recordings over 30 seconds */
@@ -18,6 +20,8 @@ export interface Alignment {
   fit: number | null;
   /** Set when the text and the recording do not seem to belong together */
   warning: string | null;
+  /** With `check`, all speech that the text does not have, such as "um" or a word said twice */
+  extra: Extra[];
 }
 export interface Samples { samples: Float32Array; rate: number }
 export interface Aligned {

@@ -46,14 +46,18 @@ def writable(path: str, inputs: list[str]) -> None:
 
 
 def shown(result) -> str:
-    """One line per word for a person to read."""
+    """One line per word for a person to read, and one for each piece of speech that the text does not have, where it was said."""
     wide = max([len(w.text) for w in result.words] + [4])
     rows = [f"{'word':<{wide}}   start     end   sounds"]
-    for w in result.words:
+    more = {i: [x for x in result.extra if x.before == i] for i in range(len(result.words) + 1)}
+    row = lambda x: f"{'...':<{wide}}  {x.start:6.2f}  {x.end:6.2f}   not in the text: {' '.join(x.sounds)}"
+    for i, w in enumerate(result.words):
+        rows += map(row, more[i])
         if w.said:
             rows.append(f"{w.text:<{wide}}  {w.start:6.2f}  {w.end:6.2f}   {' '.join(s.ipa for s in w.sounds)}")
         else:
             rows.append(f"{w.text:<{wide}}       -       -   not said")
+    rows += map(row, more[len(result.words)])
     return "\n".join(rows) + "\n"
 
 
@@ -64,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("language", help="a language code: " + ", ".join(languages()))
     p.add_argument("-o", "--output", metavar="FILE", action="append", default=[], help="write a file, its kind read from the name: " + ", ".join(sorted(WRITERS)) + " (.txt is an Audacity label track). Can be given more than once")
     p.add_argument("--json", action="store_true", help="print JSON instead of a table")
-    p.add_argument("--check", action="store_true", help="also look for single words that were never said")
+    p.add_argument("--check", action="store_true", help="also look for single words that were never said, and for speech that is not in the text")
     p.add_argument("--textgrid", metavar="FILE", help="write a Praat TextGrid here")
     p.add_argument("--version", action="version", version=f"ciada {__version__}")
     args = p.parse_args(argv)
