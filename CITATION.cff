@@ -5,7 +5,6 @@ type: software
 authors:
   - family-names: Sun
     given-names: Bill
-    affiliation: Moglearn
 repository-code: "https://github.com/moglearn/ciada"
 url: "https://github.com/moglearn/ciada"
 license: Apache-2.0
