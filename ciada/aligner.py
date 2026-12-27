@@ -522,7 +522,7 @@ def align(
     sounds: instead of `language`, the sounds of each word yourself, as lists of IPA strings (any
         language; `text` is then only used to label the words).
     check: also look for single words of the text that were never said, and for speech that the text
-        does not have, such as "um" or a word said twice (`extra` in the result). Takes two to three times as long.
+        does not have, such as "um" or a word said twice (`extra` in the result). Takes a little under twice as long.
         Recordings longer than 30 s are always checked for whole passages of either kind; there
         `check` adds the short pieces of extra speech.
     sample_rate: the rate of a bare array of samples (16 kHz when not given).

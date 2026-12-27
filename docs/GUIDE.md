@@ -49,7 +49,7 @@ for x in result.extra:                        # speech the text does not have: a
     print(x.start, x.end, x.sounds, "before word", x.before)
 ```
 
-`x.sounds` is what it sounded like, in IPA. Extra speech gets its own time, so the words beside it are placed better too. In our practice recordings 9 of 10 pieces with six or more sounds were found, 6 of 10 "um"s and "uh"s, and a third of the words with one or two sounds. A text with nothing missing gave three or four finds in 1,000 words. `check=True` takes two to three times as long.
+`x.sounds` is what it sounded like, in IPA. Extra speech gets its own time, so the words beside it are placed better too. In our practice recordings 9 of 10 pieces with six or more sounds were found, 6 of 10 "um"s and "uh"s, and a third of the words with one or two sounds. A text with nothing missing gave three or four finds in 1,000 words. `check=True` takes a little under twice as long.
 
 ## Many recordings
 
