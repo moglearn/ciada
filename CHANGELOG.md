@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+
+- Long recordings that say the same thing more than once are lined up correctly: a chapter read twice, a file that loops, drills. Before, an hour played three times had 63% of its words more than a second off, and 24 minutes read by two people one after the other were mostly marked as not said. Other recordings give the same result as in 0.1.2.
+
 ## 0.1.2
 
 - Faster everywhere. On an Apple M3 Pro, 162 English recordings take 5.4 seconds with `align_many` instead of 7.5, and 9.2 instead of 11.0 one after another. Those times include starting up. An hour of audio in one file takes 20 seconds.

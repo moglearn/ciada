@@ -306,6 +306,48 @@ def test_match_finds_the_common_order():
     assert all(x[0] < y[0] and x[1] < y[1] for x, y in zip(pairs, pairs[1:]))
 
 
+def _often_misheard(rng, sounds, share):
+    """The sounds with this share of them replaced by any other."""
+    return [int(rng.integers(4, 60)) if rng.random() < share else int(s) for s in sounds]
+
+
+def _length_of_shared(a, b):
+    """Longest common subsequence of a with every prefix of b, the plain way."""
+    row = [0] * (len(b) + 1)
+    for x in a:
+        before = row[:]
+        for j, y in enumerate(b, 1):
+            row[j] = before[j - 1] + 1 if x == y else max(before[j], row[j - 1])
+    return row
+
+
+def test_shared_counts_like_the_plain_table():
+    rng = np.random.default_rng(3)
+    for n, m in ((1, 1), (7, 8), (40, 64), (90, 65), (30, 200)):
+        a, b = rng.integers(0, 6, n).tolist(), rng.integers(0, 6, m).tolist()
+        assert long._shared(a, b).tolist() == _length_of_shared(a, b)
+
+
+@pytest.mark.parametrize("share", [0.0, 0.3])
+@pytest.mark.parametrize("copies, length", [(2, 6000), (3, 6000), (100, 150)])  # a chapter read twice, a file played three times, a drill
+def test_match_keeps_repeats_in_their_order(copies, length, share):
+    rng = np.random.default_rng(copies)
+    text = rng.integers(4, 60, length).tolist() * copies
+    pairs = long.match(_often_misheard(rng, text, share), text)
+    assert len(pairs) > (1 - share) * 0.97 * len(text)
+    assert np.mean([i == j for i, j in pairs]) > 0.97
+
+
+def test_one_anchor_alone_does_not_decide():
+    rng = np.random.default_rng(5)
+    chapter = rng.integers(4, 60, 6000).tolist()
+    text = chapter * 2
+    heard = _often_misheard(rng, text, 0.3)
+    text[1000:1008] = heard[7000:7008] = [61, 62, 63, 64, 65, 66, 67, 68]  # once on each side, and in the wrong copy
+    pairs = long.match(heard, text)
+    assert np.mean([i == j for i, j in pairs]) > 0.97 and len(pairs) > 0.65 * len(text)
+
+
 def test_one_gap():
     a = list("abcdefghij")
     assert long.one_gap(a, list("abcde") + list("XYZWQ") + list("fghij")) == (5, 10)

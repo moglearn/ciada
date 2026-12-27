@@ -5,8 +5,10 @@ read" or "there is speech here your text does not have". So a long recording is 
 roughly, using nothing but the speech model's own quick read of it:
 
 1. The sounds it heard are matched to the sounds of the text. Runs of sounds that occur once on
-   each side are found first and anchor the rest, so the cost does not grow with the square of the
-   length; what lies between two anchors is then matched exactly.
+   each side anchor the rest, so the cost does not grow with the square of the length. Where a
+   long stretch has none, because its content is repeated or poorly recognized, the order of the
+   text decides: the anchors are the most short runs that both sides have in the same order. What
+   lies between two anchors is matched exactly.
 2. Sounds that the recording shows to be one sound written two ways are merged, and the match is
    made again.
 3. A stretch where little matches is weighed. If the text has more sounds there than the audio,
@@ -36,6 +38,9 @@ LONG_EXTRA = 10.0  # seconds it must last where that share is under WEAK
 UNMATCHED_WORDS, UNMATCHED_WORD = 0.3, 0.2  # a stretch of the text is looked at where less than this share is matched over five words, and in the words at its ends
 UNMATCHED_HEARD, HEARD_SPAN = 0.25, 21  # a stretch of what was heard, where less than this share is matched over so many sounds
 BESIDE = 300  # sounds on either side that tell how well the voice is recognized
+RUN, SHORT_RUN = 8, 3  # sounds in a run that occurs once on each side, and in one that need not
+BACKED, NEAR = 4, 300  # an anchor counts when so many others lie within so many sounds of it on both sides
+SMALL_TABLE = 8_000_000  # a stretch whose table has up to this many cells is matched exactly
 FULL_TABLE = 25_000_000  # largest gap matched by a full table
 KEEP_LINE = -2.8  # taking a passage out may cost the model at most this much per sound
 DENSE_SPAN, DENSE = 31, 0.35  # a solid match has at least this share matched in the sounds around it
@@ -131,53 +136,103 @@ def _increasing(js: Sequence[int]) -> list[int]:
     return out[::-1]
 
 
-def match(a: Sequence[int], b: Sequence[int], runs=(8, 5, 3), small: int = 8_000_000) -> list[tuple[int, int]]:
+def _runs(x: Sequence[int], n: int) -> list[tuple[int, ...]]:
+    """Every run of n items."""
+    return [tuple(x[i : i + n]) for i in range(len(x) - n + 1)]
+
+
+def _once(a: Sequence[int], b: Sequence[int]) -> list[tuple[int, int]]:
+    """Anchors: where a run of RUN items that occurs once in a and once in b begins, in the order of both.
+
+    A single one can be wrong: of a passage read twice, one copy may be misheard, and the other
+    then looks like the only one. So an anchor needs others beside it.
+    """
+    ra, rb = _runs(a, RUN), _runs(b, RUN)
+    na, nb, at = collections.Counter(ra), collections.Counter(rb), {r: j for j, r in enumerate(rb)}
+    found = [(i, at[r]) for i, r in enumerate(ra) if na[r] == 1 and nb[r] == 1]
+    apart: list[tuple[int, int]] = []
+    for x in _increasing([j for _, j in found]):
+        i, j = found[x]
+        if not apart or (i >= apart[-1][0] + RUN and j >= apart[-1][1] + RUN):
+            apart.append((i, j))
+
+    def backed(x: int) -> bool:
+        i, j = apart[x]
+        beside = apart[max(0, x - BACKED) : x] + apart[x + 1 : x + 1 + BACKED]
+        return sum(abs(i - i2) <= NEAR and abs(j - j2) <= NEAR for i2, j2 in beside) >= BACKED
+
+    return [p for x, p in enumerate(apart) if backed(x)]
+
+
+def _shared(a: Sequence[int], b: Sequence[int]) -> np.ndarray:
+    """For every prefix of b, how many items it shares with a in the same order (the longest common subsequence).
+
+    A row of the table is one long number with a bit for every item of b, so a row costs a few
+    operations on whole numbers (Hyyro 2004) and an hour of speech takes about a second."""
+    m, items = len(b), np.asarray(b)
+    order = np.argsort(items, kind="stable")
+    where = {}
+    for js in np.split(order, np.flatnonzero(np.diff(items[order])) + 1):
+        bits = np.zeros(m, np.uint8)
+        bits[js] = 1
+        where[int(items[js[0]])] = int.from_bytes(np.packbits(bits, bitorder="little").tobytes(), "little")
+    full = (1 << m) - 1
+    row = full
+    for x in a:
+        if x in where:
+            hit = row & where[x]
+            row = ((row + hit) | (row - hit)) & full
+    bits = np.unpackbits(np.frombuffer(row.to_bytes((m + 7) // 8, "little"), np.uint8), bitorder="little")[:m]
+    return np.concatenate([[0], np.cumsum(1 - bits.astype(int))])
+
+
+def _in_order(a: Sequence[int], b: Sequence[int]) -> list[tuple[int, int]]:
+    """Anchors: where runs of SHORT_RUN items begin, chosen so that as many as possible stand in the order of both."""
+    number: dict[tuple[int, ...], int] = {}
+    ra, rb = ([number.setdefault(r, len(number)) for r in _runs(x, SHORT_RUN)] for x in (a, b))
+    out, todo = [], [(0, len(ra), 0, len(rb))]
+    while todo:  # a is halved, and b cut where the two halves share the most, until a table is small enough
+        a0, a1, b0, b1 = todo.pop()
+        if a0 == a1 or b0 == b1:
+            continue
+        if (a1 - a0) * (b1 - b0) <= SMALL_TABLE:
+            out += [(a0 + i, b0 + j) for i, j in _pairs(ra[a0:a1], rb[b0:b1])]
+            continue
+        half = (a0 + a1) // 2
+        shared = _shared(ra[a0:half], rb[b0:b1]) + _shared(ra[half:a1][::-1], rb[b0:b1][::-1])[::-1]
+        if shared.max():
+            cut = b0 + int(shared.argmax())
+            todo += [(a0, half, b0, cut), (half, a1, cut, b1)]
+    return sorted(out)
+
+
+def _fill(a: Sequence[int], b: Sequence[int], anchors: list[tuple[int, int]], n: int, rest: Callable) -> list[tuple[int, int]]:
+    """The pairs in the anchors, which are runs of n items, and those that `rest` finds between them."""
+    out, i0, j0 = [], 0, 0
+    for i, j in [*anchors, (len(a), len(b))]:
+        if i < i0 or j < j0:  # overlaps the one before
+            continue
+        out += [(i0 + x, j0 + y) for x, y in rest(a[i0:i], b[j0:j])]
+        if i < len(a):
+            out += [(i + t, j + t) for t in range(n)]
+        i0, j0 = i + n, j + n
+    return out
+
+
+def match(a: Sequence[int], b: Sequence[int]) -> list[tuple[int, int]]:
     """Increasing list of (position in a, position in b) holding equal items.
 
-    Stretches whose table has up to `small` cells are matched exactly; anchors are only for what
-    is larger than that. Short anchors inside a wide, poorly recognized stretch are often chance,
-    and one wrong anchor shifts everything between it and the next good one.
+    Anchors are only for what is too large to be matched exactly: one wrong anchor shifts
+    everything between it and the next good one.
     """
-    out: list[tuple[int, int]] = []
-    todo = [(0, len(a), 0, len(b), 0)]
-    while todo:
-        a0, a1, b0, b1, r = todo.pop()
-        n, m = a1 - a0, b1 - b0
-        if n <= 0 or m <= 0:
-            continue
-        if n * m <= small:
-            out += [(a0 + i, b0 + j) for i, j in _pairs(a[a0:a1], b[b0:b1])]
-            continue
-        anchors: dict[int, int] = {}
-        k = 0
-        while r < len(runs) and not anchors:  # runs of k items that occur once on each side
-            k = runs[r]
-            count = collections.Counter(tuple(a[i : i + k]) for i in range(a0, a1 - k + 1))
-            where: dict[tuple, int] = {}
-            for j in range(b0, b1 - k + 1):
-                g = tuple(b[j : j + k])
-                where[g] = -1 if g in where else j
-            for i in range(a0, a1 - k + 1):
-                g = tuple(a[i : i + k])
-                if count[g] == 1 and where.get(g, -1) >= 0:
-                    anchors[i] = where[g]
-            if not anchors:
-                r += 1
-        if not anchors:
-            if n * m <= FULL_TABLE:
-                out += [(a0 + i, b0 + j) for i, j in _pairs(a[a0:a1], b[b0:b1])]
-            continue
-        order = sorted(anchors)
-        pi, pj = a0, b0
-        for x in _increasing([anchors[i] for i in order]):
-            i, j = order[x], anchors[order[x]]
-            if i < pi or j < pj:
-                continue
-            todo.append((pi, i, pj, j, r))
-            out += [(i + t, j + t) for t in range(k)]
-            pi, pj = i + k, j + k
-        todo.append((pi, a1, pj, b1, r))
-    return sorted(out)
+
+    def exact(a, b):
+        return _pairs(a, b) if len(a) * len(b) <= FULL_TABLE else []
+
+    def by_order(a, b):
+        return exact(a, b) if len(a) * len(b) <= SMALL_TABLE else _fill(a, b, _in_order(a, b), SHORT_RUN, exact)
+
+    return by_order(a, b) if len(a) * len(b) <= SMALL_TABLE else _fill(a, b, _once(a, b), RUN, by_order)
 
 
 def written_differently(a, b, table: np.ndarray, few: float = 0.3, reach: float = 1.0) -> dict[int, int]:
