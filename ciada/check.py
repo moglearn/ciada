@@ -16,12 +16,12 @@ from __future__ import annotations
 import functools
 import json
 from importlib import resources
-from typing import Sequence
+from typing import Callable, Sequence
 
 import numpy as np
 
 from . import search
-from .network import Heard, Network
+from .network import Scores
 from .speech import FIRST_SOUND
 
 WORTH = 4.0  # what each sound of a word must add to how well the text fits, or the word was not said
@@ -53,9 +53,10 @@ def fit(total: float, sounds: int, log_probs: np.ndarray) -> float:
     return total / max(sounds, 1) - 10.0 * float(top.mean() if len(top) else 1.0)
 
 
-def unsaid(net: Network, heard: Heard, word_sounds: Sequence[Sequence[str]]) -> tuple[np.ndarray, search.Path] | tuple[None, None]:
-    """-> (said: one bool per word, path over the sounds of the words that were said), or (None, None) if the audio is too short."""
-    score = lambda s, w: net.pairs(heard, s, w)
+def unsaid(score: Callable[..., Scores], word_sounds: Sequence[Sequence[str]]) -> tuple[np.ndarray, search.Path] | tuple[None, None]:
+    """-> (said: one bool per word, path over the sounds of the words that were said), or (None, None) if the audio is too short.
+
+    score(sounds, word): the networks' scores of a text on this audio."""
     needed = [WORTH * len(w) for w in word_sounds]
     keep = list(range(len(word_sounds)))
     path = None

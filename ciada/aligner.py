@@ -595,12 +595,12 @@ def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check:
     """One search over the whole recording."""
     net = network.default()
     heard = net.listen(mel, layers, lp)
-    score = lambda s, w: net.pairs(heard, s, w)
+    score = _scorer(net, heard)
     if vowels:
         word_sounds = _add_vowels(words, word_sounds, vowels, lp, score)
     said, path = np.ones(len(words), bool), None
     if check:
-        said, path = checks.unsaid(net, heard, word_sounds)
+        said, path = checks.unsaid(score, word_sounds)
         if path is None:
             raise ValueError(TOO_SHORT)
     spoken = [w for w, here in zip(word_sounds, said) if here]
@@ -609,9 +609,22 @@ def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check:
         raise ValueError(TOO_SHORT)
     more: list[Extra] = []
     if check and checks.fit(total, sum(map(len, spoken)), lp) >= POOR_FIT:
-        path, more = _with_extra(net, heard, lp, spoken, path, score)
+        path, more = _with_extra(score, heard, lp, spoken, path)
         _count_all(more, said)
     return _Found(word_sounds, said, path.start, path.end, path.start_spread, path.end_spread, total, (), more)
+
+
+def _scorer(net: network.Network, heard: network.Heard):
+    """-> score(sounds, word, part=None): the networks' scores of a text on this audio, or on a part of its steps. The last text on
+    the whole audio is kept, because the checks and the search ask for the same one."""
+    whole = functools.lru_cache(maxsize=1)(lambda sounds, word: net.pairs(heard, sounds, word))
+
+    def score(sounds, word, part: slice | None = None) -> network.Scores:
+        if part is None:
+            return whole(tuple(sounds), tuple(word))
+        return net.pairs(heard.part(part.start, part.stop), sounds, word)
+
+    return score
 
 
 def _search(score, word_sounds, path: search.Path | None = None, lengths: bool = True) -> tuple[search.Path | None, float]:
@@ -629,19 +642,20 @@ def _search(score, word_sounds, path: search.Path | None = None, lengths: bool =
     return path, total
 
 
-def _with_extra(net, heard, lp, word_sounds, path: search.Path, score, lengths: bool = True) -> tuple[search.Path, list[Extra]]:
-    """Speech that these words do not have, and the path over their own sounds once it has been given its place."""
+def _with_extra(score, heard: network.Heard, lp, word_sounds, path: search.Path, spans=(), lengths: bool = True) -> tuple[search.Path, list[Extra]]:
+    """Speech that these words do not have, and the path over their own sounds once it has been given its place.
+    spans: where the pause is free, in seconds."""
     texts, put_in = list(word_sounds), [False] * len(word_sounds)
     first, last = _ends(texts)
     for _ in range(extras.ROUNDS):
-        found = extras.find(net, heard, lp, texts, path.start[first], path.end[last], put_in)
+        found = extras.find(score, heard, lp, texts, path.start[first], path.end[last], put_in)
         if not found:
             break
         more, mark = list(texts), list(put_in)
         for x in reversed(found):
             more.insert(x.place, x.sounds)
             mark.insert(x.place, True)
-        new, _ = _search(score, more, lengths=lengths)
+        new, _ = _search(lambda s, w: search.free(score(s, w), spans), more, lengths=lengths)
         if new is None:
             break
         texts, put_in, path = more, mark, new
@@ -710,15 +724,15 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: 
         texts = [before] * front + [word_sounds[w] for w in ws] + [after] * behind
         sounds = [x for w in texts for x in w]
         own, count, at = slice(len(before), len(sounds) - len(after)), len(sounds) - len(before) - len(after), r0 * speech.FRAME
-        heard, spans = hear(r0, r1), [(a - at, b - at) for a, b in uncovered]
-        score = lambda s, w: search.free(net.pairs(heard, s, w), [(a + INSIDE, b - INSIDE) for a, b in spans])
-        path, total = _search(score, texts, lengths=False)
+        heard, spans = hear(r0, r1), [(a - at + INSIDE, b - at - INSIDE) for a, b in uncovered]
+        score = _scorer(net, heard)
+        path, total = _search(lambda s, w: search.free(score(s, w), spans), texts, lengths=False)
         if path is None:  # no room for the words: spread them evenly and give no margins
             edges, unknown = np.linspace(f0, f1, count + 1) * speech.FRAME, np.full(count, np.nan)
             return search.Path(edges[:-1], edges[1:], unknown, unknown, unknown, 0.0), []
         more: list[Extra] = []
         if check and good:
-            path, more = _with_extra(net, heard, silenced[r0:r1], texts, path, score, lengths=False)
+            path, more = _with_extra(score, heard, silenced[r0:r1], texts, path, spans, lengths=False)
             more = [x for x in more if front <= x.before <= front + len(ws)]
             for x in more:
                 x.start, x.end, x.before = x.start + at, x.end + at, x.before - front + int(ws[0])

@@ -17,13 +17,13 @@ and that the transcript does not have.
 from __future__ import annotations
 
 import functools
-from typing import NamedTuple, Sequence
+from typing import Callable, NamedTuple, Sequence
 
 import numpy as np
 
 from . import search
 from .long import heard as quick_read
-from .network import Heard, Network
+from .network import Heard, Scores
 from .sounds import symbol, unit_table, units
 from .speech import FIRST_FRAME, FRAME, STEP
 
@@ -36,6 +36,8 @@ APART = 0.12  # seconds between two words where a hesitation is looked for
 HESITATIONS = (("ʌ",), ("ʌ", "m"), ("ə",), ("m",))
 WORDS = 3  # on either side, that are searched again with each candidate
 ROUNDS = 3  # times the whole text is searched again with what was found
+
+Score = Callable[[Sequence[str | None], Sequence[int], slice | None], Scores]
 
 
 class Insertion(NamedTuple):
@@ -104,59 +106,106 @@ def _candidates(read, word_sounds, start, end) -> set[tuple[int, int, int]]:
     return out
 
 
-def find(net: Network, heard: Heard, log_probs: np.ndarray, word_sounds: Sequence[Sequence[str]], start: np.ndarray, end: np.ndarray, put_in: Sequence[bool]) -> list[Insertion]:
+class _Trial(NamedTuple):
+    place: int
+    sounds: list[str]
+    start: float  # when they were heard, in seconds
+    end: float
+    needed: float
+
+
+def find(score: Score, heard: Heard, log_probs: np.ndarray, word_sounds: Sequence[Sequence[str]], start: np.ndarray, end: np.ndarray, put_in: Sequence[bool]) -> list[Insertion]:
     """What should be put into this text, whose words were placed at start to end (seconds); no two at one place.
 
+    score(sounds, word, part): the networks' scores of a text on this audio, or on a part of it.
     put_in: which of the words were put in before; nothing is looked for right beside them."""
-    n, seconds = len(word_sounds), heard.steps * STEP
+    n = len(word_sounds)
     read = [r for r in quick_read(log_probs) if symbol(r[0]) is not None]
     silence = log_probs[:, 0]
-    alone: dict[tuple, float] = {}
-
-    def worth(k: int, sounds: list[str], t0: float, t1: float, needed: float) -> float:
-        """How much better the words around place k fit with these sounds between them, which were heard from t0 to t1; 0 when that is not what is `needed`."""
-        a, b = max(0, k - WORDS), min(n, k + WORDS)
-        lo = (end[a - 1] + start[a]) / 2 if a else 0.0
-        hi = (end[b - 1] + start[b]) / 2 if b < n else seconds
-        s0, s1 = int(max(min(lo, t0 - 0.02), 0.0) / STEP), int(np.ceil(max(hi, t1 + 0.02) / STEP))
-        part = heard.part(s0, s1)
-        if (a, b, s0, s1) not in alone:
-            flat = search.flat(word_sounds[a:b])
-            alone[a, b, s0, s1] = search.total(net.pairs(part, *flat), flat[1])
-        flat = search.flat([*word_sounds[a:k], sounds, *word_sounds[k:b]])
-        scores = net.pairs(part, *flat)
-        gain = search.total(scores, flat[1]) - alone[a, b, s0, s1]
-        if alone[a, b, s0, s1] < search.NEG / 2 or gain <= needed - PER_SECOND * LONGEST:
-            return 0.0
-        path = search.decode(scores, flat[1])
-        if path is None:
-            return 0.0
-        at = flat[1].index(k - a)
-        lasts = float(path.end[at + len(sounds) - 1] - path.start[at])
-        gain += PER_SECOND * min(lasts, LONGEST)
-        return gain if lasts >= SHORTEST and gain > needed else 0.0
-
-    good: list[tuple[float, int, list[str], float, float]] = []
-    beside = lambda k: any(put_in[max(k - 1, 0) : k + 1])
+    trials = []
     for k, i, j in sorted(_candidates(read, word_sounds, start, end)):
-        if beside(k):
-            continue
         t0, t1 = FRAME * read[i][1] + FIRST_FRAME, FRAME * read[j - 1][2] + FIRST_FRAME
-        sounds = [symbol(r[0]) for r in read[i:j]]
-        if w := worth(k, sounds, t0, t1, WORTH):
-            good.append((w - WORTH, k, sounds, t0, t1))
+        trials.append(_Trial(k, [symbol(r[0]) for r in read[i:j]], t0, t1, WORTH))
     for k in range(n + 1):
-        t0, t1 = end[k - 1] if k else 0.0, start[k] if k < n else seconds
-        if t1 - t0 < APART or beside(k):
+        t0, t1 = end[k - 1] if k else 0.0, start[k] if k < n else heard.steps * STEP
+        if t1 - t0 < APART:
             continue
         rows = silence[max(0, int((t0 - FIRST_FRAME) / FRAME)) : int((t1 - FIRST_FRAME) / FRAME) + 1]
-        if (rows >= np.log(SILENT)).all():
+        if not (rows >= np.log(SILENT)).all():
+            trials += [_Trial(k, list(sounds), t0, t1, HESITATION_WORTH) for sounds in HESITATIONS]
+    trials = [t for t in trials if not any(put_in[max(t.place - 1, 0) : t.place + 1])]
+    if not trials:
+        return []
+    good = [(w - t.needed, t) for t, w in zip(trials, _worth(score, heard, word_sounds, start, end, trials)) if w > t.needed]
+    taken: list[_Trial] = []
+    for _, t in sorted(good, key=lambda g: -g[0]):
+        if all(t.place != x.place and (t.end <= x.start or t.start >= x.end) for x in taken):
+            taken.append(t)
+    return sorted((Insertion(t.place, t.sounds) for t in taken), key=lambda x: x.place)
+
+
+def _worth(score: Score, heard: Heard, word_sounds, start, end, trials: list[_Trial]) -> list[float]:
+    """How much better the words around each place fit with these sounds between them; 0 when they get too little time.
+
+    A score depends on the sound itself, two before it and one after it. So with new sounds in the text only the
+    scores next to them are new, and all others are those of the whole text."""
+    n, (sounds, word) = len(word_sounds), search.flat(word_sounds)
+    whole = score(sounds, word, None)
+    begins = [0, *np.cumsum([len(w) for w in word_sounds]).tolist()]
+    first = set(begins)
+    windows: dict[tuple[int, int, int, int], list[int]] = {}
+    for i, t in enumerate(trials):
+        a, b = max(0, t.place - WORDS), min(n, t.place + WORDS)
+        lo = (end[a - 1] + start[a]) / 2 if a else 0.0
+        hi = (end[b - 1] + start[b]) / 2 if b < n else heard.steps * STEP
+        s0, s1 = int(max(min(lo, t.start - 0.02), 0.0) / STEP), int(np.ceil(max(hi, t.end + 0.02) / STEP))
+        windows.setdefault((a, b, s0, s1), []).append(i)
+    out = [0.0] * len(trials)
+    for (a, b, s0, s1), here in windows.items():
+        A, B = begins[a], begins[b]
+        alone = search.total(_rows(whole, A, B, s0, s1), word[A:B])
+        if alone < search.NEG / 2:
             continue
-        for sounds in HESITATIONS:
-            if w := worth(k, list(sounds), t0, t1, HESITATION_WORTH):
-                good.append((w - HESITATION_WORTH, k, list(sounds), t0, t1))
-    taken: list[tuple[float, int, list[str], float, float]] = []
-    for g in sorted(good, key=lambda g: -g[0]):
-        if all(g[1] != t[1] and (g[4] <= t[3] or g[3] >= t[4]) for t in taken):
-            taken.append(g)
-    return sorted((Insertion(k, sounds) for _, k, sounds, _, _ in taken), key=lambda x: x.place)
+        # the new sounds of every trial with three sounds of the text on either side, side by side
+        row: list[str | None] = []
+        starts: list[bool] = []
+        for i in here:
+            c = begins[trials[i].place]
+            for k in (c - 3, c - 2, c - 1):
+                row.append(sounds[k] if k >= 0 else None)
+                starts.append(k < 0 or k in first)
+            row += trials[i].sounds
+            starts += [True] + [False] * (len(trials[i].sounds) - 1)
+            for k in (c, c + 1, c + 2):
+                row.append(sounds[k] if k < len(sounds) else None)
+                starts.append(k >= len(sounds) or k in first)
+        beside = score(row, np.cumsum(starts).tolist(), slice(s0, s1))
+        at = 0
+        for i in here:
+            t = trials[i]
+            c, m = begins[t.place], len(t.sounds)
+            left, right = max(c - 1, A), min(c + 2, B)  # the scores of the text on either side of the new ones
+            new = _rows(beside, at + 3 + left - c, at + 3 + m + right - c, 0, s1 - s0)
+            before, after = _rows(whole, A, left, s0, s1), _rows(whole, right, B, s0, s1)
+            last = right < c + 2  # the pause after the last sound of the window is next to the new sounds too
+            joined = Scores(
+                np.concatenate([before.change, new.change, after.change]),
+                np.concatenate([before.to_pause[:-1], new.to_pause[: None if last else -1], after.to_pause[1 if last else 0 :]]),
+                np.concatenate([before.from_pause, new.from_pause, after.from_pause]),
+                before.pause,
+            )
+            at += m + 6
+            k = t.place - a
+            text = [w - a for w in word[A:c]] + [k] * m + [w - a + 1 for w in word[c:B]]
+            gain = search.total(joined, text) - alone
+            if gain <= t.needed - PER_SECOND * LONGEST or (path := search.decode(joined, text)) is None:
+                continue
+            lasts = float(path.end[c - A + m - 1] - path.start[c - A])
+            if lasts >= SHORTEST:
+                out[i] = gain + PER_SECOND * min(lasts, LONGEST)
+    return out
+
+
+def _rows(s: Scores, a: int, b: int, s0: int, s1: int) -> Scores:
+    """The scores of the sounds from a to b on the steps from s0 to s1."""
+    return Scores(s.change[a:b, s0:s1], s.to_pause[a : b + 1, s0:s1], s.from_pause[a:b, s0:s1], s.pause[s0:s1])

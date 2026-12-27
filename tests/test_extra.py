@@ -6,9 +6,10 @@ import numpy as np
 
 from ciada import Alignment, Word
 from ciada import extra as extras
-from ciada import search
+from ciada import network, search
 from ciada.__main__ import shown
-from ciada.aligner import Extra, Sound, _count_all
+from ciada.aligner import Extra, Sound, _count_all, _scorer
+from ciada.network import Scores
 from ciada.sounds import units
 
 
@@ -41,26 +42,54 @@ def test_find_takes_what_makes_the_text_fit_better(monkeypatch):
     read = _read(["k", "a", "t", "m", "i", "l", "s", "o", "n"])
     monkeypatch.setattr(extras, "quick_read", lambda lp: read)
 
-    class Net:
-        def pairs(self, part, sounds, word):
-            return sounds
-
     class Heard:
         steps = int(1.2 / extras.STEP)
 
-        def part(self, a, b):
-            return self
+    def score(sounds, word, part=None):
+        """Every row holds its own sound."""
+        steps = len(range(*(part or slice(None)).indices(Heard.steps)))
+        rows = np.repeat(np.array([[ord(x or " ")] for x in [*sounds, None]], float), steps, axis=1)
+        return Scores(rows[:-1], rows, rows[:-1], np.zeros(steps))
 
-    def decode(sounds, word):
-        t = np.arange(len(sounds)) * 0.08
+    text = lambda s: "".join(chr(int(x)) for x in s.change[:, 0])
+
+    def decode(s, word):
+        t = np.arange(len(text(s))) * 0.08
         return search.Path(t, t + 0.08, t, t, t, 0.0)
 
-    monkeypatch.setattr(extras.search, "total", lambda sounds, word: 100.0 if "katmilson" == "".join(sounds) else 0.0)
+    monkeypatch.setattr(extras.search, "total", lambda s, word: 100.0 if text(s) == "katmilson" and word == [0, 0, 0, 1, 1, 1, 2, 2, 2] else 0.0)
     monkeypatch.setattr(extras.search, "decode", decode)
     at = lambda i: extras.FRAME * read[i][1] + extras.FIRST_FRAME
     start, end = np.array([at(0), at(6)]), np.array([at(2) + 0.03, at(8) + 0.03])
-    assert extras.find(Net(), Heard(), np.zeros((40, 127)), words, start, end, [False, False]) == [extras.Insertion(1, ["m", "i", "l"])]
-    assert extras.find(Net(), Heard(), np.zeros((40, 127)), words, start, end, [True, True]) == []
+    assert extras.find(score, Heard(), np.zeros((40, 127)), words, start, end, [False, False]) == [extras.Insertion(1, ["m", "i", "l"])]
+    assert extras.find(score, Heard(), np.zeros((40, 127)), words, start, end, [True, True]) == []
+
+
+def test_scores_around_new_sounds_are_those_of_the_new_text(monkeypatch):
+    """Only the scores next to the new sounds are worked out, and they are what the whole new text would give."""
+    words = [["k", "a", "t"], ["i"], ["s", "o", "n"], ["a", "m"], ["e"]]
+    net = network.default()
+    rng = np.random.default_rng(0)
+    heard = net.listen(rng.normal(size=(400, 40)).astype(np.float32), rng.normal(size=(100, 704)).astype(np.float32), np.full((100, 127), -4.8, np.float32))
+    score = _scorer(net, heard)
+    seen = []
+    monkeypatch.setattr(extras.search, "total", lambda s, word: seen.append((s, word)) or 1000.0 * len(seen))
+    monkeypatch.setattr(extras.search, "decode", lambda s, word: None)
+    start, end = np.arange(5) * 0.4, np.arange(5) * 0.4 + 0.3
+    for place in range(6):
+        for new in (["ʌ"], ["ʌ", "m"], ["b", "e", "t", "a"]):
+            seen.clear()
+            extras._worth(score, heard, words, start, end, [extras._Trial(place, ["o"], 1.0, 1.1, 30.0), extras._Trial(place, new, 1.0, 1.1, 30.0)])
+            got, word = seen[-1]
+            a, b = max(0, place - extras.WORDS), min(5, place + extras.WORDS)
+            sounds, all_words = search.flat([*words[:place], new, *words[place:]])
+            first = len(search.flat(words[:a])[0])
+            full = net.pairs(heard, sounds, all_words)
+            s0 = int(((end[a - 1] + start[a]) / 2 if a else 0.0) / extras.STEP)
+            for name in ("change", "to_pause", "from_pause"):
+                x = getattr(got, name)
+                np.testing.assert_allclose(x, getattr(full, name)[first : first + len(x), s0 : s0 + x.shape[1]], atol=1e-4)
+            assert word == search.flat([*words[a:place], new, *words[place:b]])[1]
 
 
 def test_places_count_the_words_that_were_not_said_too():
