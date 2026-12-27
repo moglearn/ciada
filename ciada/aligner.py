@@ -73,6 +73,7 @@ class Extra:
 
 
 _GAP = 0.015  # seconds between two words that make a pause
+_STOPS = tuple("pbtdkɡg")  # sounds that begin with a silent closure
 
 
 @dataclass
@@ -96,20 +97,27 @@ class Alignment:
     def to_dict(self) -> dict:
         return asdict(self)
 
-    def tightened(self, file_edge: float = 0.1, pause: float = 0.01) -> "Alignment":
+    def tightened(self, file_edge: float = 0.1, pause: float = 0.01, start: float | None = None, closure: float = 0.0) -> "Alignment":
         """A copy for corpora that mark words tightly, or cut their files at the first and last word.
 
         file_edge: a first word that starts this close to the start of the recording starts there, and
             a last word that ends this close to its end ends there. Seconds.
         pause: how far a word's edge beside a pause moves into the word. Seconds, never more than a
-            third of the word."""
+            third of the word.
+        start: the same for a word's start alone, when it differs from its end. Seconds.
+        closure: how much earlier a word starts that begins with p, b, t, d, k or g after a pause. The
+            lips or the tongue close without a sound before such a word is heard; some corpora, Buckeye
+            among them, count that as part of the word and others, TIMIT among them, do not. Seconds."""
         new = copy.deepcopy(self)
         said = [w for w in new.words if w.said]
         old = [(w.start, w.end) for w in said]
         for i, (w, (a, b)) in enumerate(zip(said, old)):
-            most = min(pause, (b - a) / 3)
-            if i == 0 or a - old[i - 1][1] > _GAP:
-                w.start = 0.0 if i == 0 and a < file_edge else round(a + most, 4)
+            most, into = min(pause, (b - a) / 3), min(pause if start is None else start, (b - a) / 3)
+            before = old[i - 1][1] if i else 0.0
+            if i == 0 or a - before > _GAP:
+                if closure and w.sounds and w.sounds[0].ipa[:1] in _STOPS:
+                    into = -min(closure, a - before)
+                w.start = 0.0 if i == 0 and a < file_edge else round(a + into, 4)
             if i == len(said) - 1 or old[i + 1][0] - b > _GAP:
                 w.end = round(self.duration, 4) if i == len(said) - 1 and self.duration - b < file_edge else round(b - most, 4)
             for s in w.sounds:

@@ -84,6 +84,12 @@ Some corpora mark a word right where the sound stops, and cut their files at the
 result = ciada.align("clip.wav", text, "en").tightened()
 ```
 
+Corpora also differ on where a word starts that begins with p, b, t, d, k or g after a pause. The lips or the tongue close before anything is heard. Buckeye counts part of that silence as the word, TIMIT does not. `closure` moves such starts earlier, and `start=0` leaves the other starts where they are:
+
+```python
+result = ciada.align("clip.wav", text, "en").tightened(start=0, closure=0.025)
+```
+
 ## Your own pronunciations
 
 ```python

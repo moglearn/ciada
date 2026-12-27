@@ -688,3 +688,19 @@ def test_tightened_moves_edges_beside_pauses_and_at_the_ends_of_the_file():
     assert aligner.Alignment(words, [], 1.55).tightened().words[-1].end == 1.55
     same = before.tightened(file_edge=0, pause=0)
     assert [(w.start, w.end) for w in same.words] == [(w.start, w.end) for w in words]
+    closed = before.tightened(file_edge=0, start=0, closure=0.025)  # only a stop after a pause starts earlier
+    assert [w.start for w in closed.words] == [0.06, 0.30, None, 0.80, 0.975] and closed.words[4].sounds[0].start == 0.975
+    near = aligner.Alignment([W("a", 0.0, 0.5, sounds=[S("a", 0.0, 0.5)]), W("d", 0.52, 0.9, sounds=[S("d", 0.52, 0.9)])], [], 2.0)
+    assert near.tightened(start=0, pause=0, closure=0.1).words[1].start == 0.5  # never into the word before
+
+
+def test_an_edge_goes_where_most_weight_lies_within_40_ms_and_sure_counts_20():
+    from ciada import search
+
+    q = np.zeros(60)
+    q[10:13] = 0.15  # one narrow heap
+    q[30], q[37], q[44] = 0.2, 0.15, 0.2  # a wide one that holds more
+    x, sure, _, whole = search._place([[(100, q)]], np.zeros(1))
+    assert abs(x[0] - 137) < 1e-9 and abs(sure[0] - 0.15) < 1e-9 and abs(whole[0] - 1) < 1e-9
+    x, sure, _, whole = search._place([[(500, np.zeros(9))], [(100, q)]], np.array([7.0, 0.0]), least=1e-9)  # an edge nothing leads to, as in live use
+    assert x[0] == 7 and sure[0] == 1 and whole[0] == 0 and abs(x[1] - 137) < 1e-9

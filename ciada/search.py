@@ -3,7 +3,7 @@
 An alignment is the list of moments at which one sound changes into the next, with an optional
 pause between words. Every such list gets a score (the sum of the scores of its changes), and
 instead of taking the single best list the search weighs all of them: for each edge it finds
-the time that keeps most of the weight within 20 ms. The same pass tells how spread out the
+the time that keeps most of the weight within 40 ms. The same pass tells how spread out the
 weight of an edge is, which is what the give-or-take ranges are read from.
 
 Memory grows with (5 ms steps) x (sounds + words); `align` cuts long recordings into pieces
@@ -27,7 +27,8 @@ from .speech import STEP, side_by_side
 
 NEG = -1e9
 RANGE = 400.0  # how far apart (as logarithms) the plain numbers of one stretch may lie
-REACH = 4  # an edge collects the weight within +- 4 steps (20 ms); `_place` needs a power of two
+REACH = 8  # an edge goes where most of its weight lies within +- 8 steps (40 ms); `_place` needs a power of two
+NEAR = 4  # steps (20 ms): weight this close to the chosen time is what `sure` counts
 CUT = 1e-24  # a share of the whole weight that is too small to change any number that comes out
 UNSURE = 0.85  # below this mean sureness, sound lengths help place the edges
 HOLD = 0.8  # seconds: a sound that lasts longer has probably swallowed something
@@ -284,7 +285,7 @@ def total(s: Scores, word: Sequence[int]) -> float:
 
 def _place(pieces: list[list[tuple[int, np.ndarray]]], default: np.ndarray, least: float = 0.01):
     """The weight of every edge, as pieces (first step, weights) that add up -> its time in steps, the share of the weight
-    within REACH of it, the mean distance of the weight from it, and the whole weight. An edge with no more weight than `least` gets its default."""
+    within NEAR of it, the mean distance of the weight from it, and the whole weight. An edge with no more weight than `least` gets its default."""
     n, R = len(pieces), REACH
     x, sure, spread, whole = default.astype(float), np.ones(n), np.zeros(n), np.zeros(n)
     first = np.array([min((a for a, _ in p), default=0) for p in pieces])
@@ -298,7 +299,7 @@ def _place(pieces: list[list[tuple[int, np.ndarray]]], default: np.ndarray, leas
             for a, q in pieces[k]:
                 y[a - s : a - s + len(q)] += q
         near, size = pad, 1
-        while 2 * size <= 2 * R + 1:  # sums over 2, 4, 8 steps, then over all 2 REACH + 1
+        while 2 * size <= 2 * R + 1:  # sums over 2, 4, 8, 16 steps, then over all 2 REACH + 1
             near = near[:, :-size] + near[:, size:]
             size *= 2
         near = near[:, :-1] + pad[:, 2 * R :]
@@ -312,7 +313,8 @@ def _place(pieces: list[list[tuple[int, np.ndarray]]], default: np.ndarray, leas
         whole[rows] = w
         some = w > least
         rows = rows[some]
-        x[rows], sure[rows] = mean[some], np.take_along_axis(near, g, 1)[some, 0]
+        beside = np.rint((mean - start)[some]).astype(int)[:, None] + np.arange(-NEAR, NEAR + 1)  # an edge without weight has no mean
+        x[rows], sure[rows] = mean[some], np.take_along_axis(pad[some], beside, 1).sum(axis=1)
         spread[rows] = (away.sum(axis=1) / np.maximum(w, 1e-9))[some]
     return x, sure, spread, whole
 

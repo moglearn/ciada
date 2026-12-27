@@ -3,7 +3,9 @@
 ## Not released yet
 
 - `check=True` also finds speech that is not in the text: "um", a word said twice, a remark. It is listed in `result.extra` with its times, its sounds and its place among the words, and the words beside it are placed better: next to words taken out of the text, 54% of the edges in conversation were within 25 ms instead of 43%, and 73% instead of 64% in read speech. `check=True` takes a little under twice as long as without it. `ciada --check` prints it, and a TextGrid gets an "extra" tier.
-- Long recordings that say the same thing more than once are lined up correctly: a chapter read twice, a file that loops, drills. Before, an hour played three times had 63% of its words more than a second off, and 24 minutes read by two people one after the other were mostly marked as not said. Other recordings give the same result as in 0.1.2.
+- Long recordings that say the same thing more than once are lined up correctly: a chapter read twice, a file that loops, drills. Before, an hour played three times had 63% of its words more than a second off, and 24 minutes read by two people one after the other were mostly marked as not said. This by itself changes nothing for other recordings.
+- A word's start and end go where most of the likelihood lies within 40 ms, not 20. Far misses get rarer, at a small cost in the finest measure: over ten languages 93.8% of the edges are within 50 ms instead of 93.6%, 82.0% within 25 ms as before, and 76.7% within 20 ms instead of 76.9%.
+- `tightened()` takes `start` and `closure`, for corpora such as Buckeye that count the silent closure of a p, b, t, d, k or g after a pause as part of the word.
 
 ## 0.1.2
 
