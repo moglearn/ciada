@@ -59,8 +59,8 @@ def test_find_takes_what_makes_the_text_fit_better(monkeypatch):
     monkeypatch.setattr(extras.search, "decode", decode)
     at = lambda i: extras.FRAME * read[i][1] + extras.FIRST_FRAME
     start, end = np.array([at(0), at(6)]), np.array([at(2) + 0.03, at(8) + 0.03])
-    assert extras.find(Net(), Heard(), None, words, start, end, [False, False]) == [extras.Insertion(1, ["m", "i", "l"])]
-    assert extras.find(Net(), Heard(), None, words, start, end, [True, True]) == []
+    assert extras.find(Net(), Heard(), np.zeros((40, 127)), words, start, end, [False, False]) == [extras.Insertion(1, ["m", "i", "l"])]
+    assert extras.find(Net(), Heard(), np.zeros((40, 127)), words, start, end, [True, True]) == []
 
 
 def test_places_count_the_words_that_were_not_said_too():

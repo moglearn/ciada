@@ -31,6 +31,7 @@ WORTH = 37.0  # what putting it in must add to how well the text fits, with PER_
 HESITATION_WORTH = 30.0  # the same for the hesitations, which are few and so are seldom found by chance
 PER_SECOND, LONGEST = 40.0, 0.5
 SHORTEST = 0.1  # seconds it must last
+SILENT = 0.5  # a gap where the speech model gives silence at least this much in every row has no hesitation
 APART = 0.12  # seconds between two words where a hesitation is looked for
 HESITATIONS = (("ʌ",), ("ʌ", "m"), ("ə",), ("m",))
 WORDS = 3  # on either side, that are searched again with each candidate
@@ -109,6 +110,7 @@ def find(net: Network, heard: Heard, log_probs: np.ndarray, word_sounds: Sequenc
     put_in: which of the words were put in before; nothing is looked for right beside them."""
     n, seconds = len(word_sounds), heard.steps * STEP
     read = [r for r in quick_read(log_probs) if symbol(r[0]) is not None]
+    silence = log_probs[:, 0]
     alone: dict[tuple, float] = {}
 
     def worth(k: int, sounds: list[str], t0: float, t1: float, needed: float) -> float:
@@ -146,6 +148,9 @@ def find(net: Network, heard: Heard, log_probs: np.ndarray, word_sounds: Sequenc
     for k in range(n + 1):
         t0, t1 = end[k - 1] if k else 0.0, start[k] if k < n else seconds
         if t1 - t0 < APART or beside(k):
+            continue
+        rows = silence[max(0, int((t0 - FIRST_FRAME) / FRAME)) : int((t1 - FIRST_FRAME) / FRAME) + 1]
+        if (rows >= np.log(SILENT)).all():
             continue
         for sounds in HESITATIONS:
             if w := worth(k, list(sounds), t0, t1, HESITATION_WORTH):
