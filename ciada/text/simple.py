@@ -140,7 +140,10 @@ def _once(sounds) -> list[str]:
 
 def _table_read(word: str, code: str) -> list[str] | None:
     vowels, by_first = _table(code)
-    w = unicodedata.normalize("NFC", word.strip().lower())
+    w = unicodedata.normalize("NFC", word.strip())
+    if code in ("tr", "az"):  # the capital of ı is I, and the capital of i is İ
+        w = w.replace("I", "ı").replace("İ", "i")
+    w = w.lower()
     out: list[str] = []
     i, n, known = 0, len(w), False
 

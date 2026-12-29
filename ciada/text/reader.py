@@ -174,8 +174,14 @@ def _japanese(words: Sequence[str]) -> list[Sounds]:
     k = pos = 0
     glued: set[int] = set()
     for written, reading in japanese_morphemes(text):
-        found = text.find(same(written), pos)
-        if found < 0:  # rewritten on the way (digits come back as number words): it belongs where we are
+        ahead = re.compile(r"\w").search(text, pos)
+        number, rest = ahead and _NUMBER.match(text, ahead.start()), same(written).lstrip(_COUNTED)
+        if number and rest != same(written) and not text.startswith(same(written), number.start()):
+            # digits come back as number words, which must not be looked for further on (10時 ... 十分)
+            found = number.start()
+            if rest and text.startswith(rest, number.end()):  # 1日 comes back as 一日
+                pos = number.end() + len(rest)
+        elif (found := text.find(same(written), pos)) < 0:  # rewritten on the way (digits come back as number words): it belongs where we are
             found = pos
         else:
             pos = found + len(same(written))

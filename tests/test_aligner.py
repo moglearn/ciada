@@ -515,9 +515,41 @@ def test_no_piece_is_longer_than_the_cap_even_when_nothing_matches():
     ev = long.Evidence(_rows([u for w in said for u in w]), text)
     ev.said[:] = True  # whatever the line-up thought, ask for every word
     cut = long.pieces(ev)
-    assert max(b - a for a, b, _ in cut) <= long.MAX_ROWS
+    assert all(b - a <= long.MAX_ROWS or (b - a) * sum(len(text[w]) for w in ws) <= long.MAX_ROWS * long.MOST_AT_ONCE for a, b, ws in cut)
     assert [w for _, _, ws in cut for w in ws] == list(range(1500))
     assert cut[0][0] == 0 and all(x[1] == y[0] for x, y in zip(cut, cut[1:]))
+
+
+@pytest.mark.parametrize("sound", ["silence", "speech"])
+@pytest.mark.parametrize("seconds", [70, 200, 600])
+@pytest.mark.parametrize("where", ["front", "middle", "end"])
+def test_no_word_is_looked_for_in_a_long_gap(where, seconds, sound):
+    rng = np.random.default_rng(7)
+    text, other = _words(rng, 60), _words(np.random.default_rng(8), 3000)
+    k = {"front": 0, "middle": 30, "end": 60}[where]
+    a, b = (_rows([u for w in part for u in w]) if part else np.zeros((0, _rows([1]).shape[1])) for part in (text[:k], text[k:]))
+    gap = _rows([u for w in other for u in w])[: seconds * 50] if sound == "speech" else np.repeat(_rows([1])[-1:] * 0, seconds * 50, 0)
+    if sound == "silence":
+        gap[:, 0] = 1.0
+    assert len(gap) == seconds * 50
+    ev = long.Evidence(np.concatenate([a, gap, b]), text)
+    cut = long.pieces(ev)
+    assert [w for _, _, ws in cut for w in ws] == list(range(60))
+    for f0, f1, ws in cut:  # a word's piece reaches the place where it was said
+        for w in ws:
+            assert f0 <= (len(a) if w < k else len(a) + len(gap) + len(b)) and f1 >= (0 if w < k else len(a) + len(gap))
+            assert f1 - f0 <= long.MAX_ROWS or (f0 <= len(a) if w < k else f1 >= len(a) + len(gap))
+
+
+def test_punctuation_items_of_a_list_take_no_time():
+    from ciada.aligner import Alignment, Extra, Word, _only_marks, _with_marks
+
+    words = ["so", ",", "50", "%", "...", "you", "!"]
+    assert _only_marks(words, "en") == [1, 4, 6]
+    found = Alignment([Word(w, k, k + 1) for k, w in enumerate(["so", "50", "%", "you"])], [], 5.0, extra=[Extra(3.9, 4.0, 3, ["ʌ"]), Extra(4.5, 5.0, 4, ["m"])])
+    out = _with_marks(found, words, [1, 4, 6])
+    assert [w.text for w in out.words] == words and [w.said for w in out.words] == [True, False, True, True, False, True, False]
+    assert out.words[1].start is None and [x.before for x in out.extra] == [5, 7]
 
 
 def test_textgrid_covers_the_whole_recording():

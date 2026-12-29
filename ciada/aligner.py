@@ -181,6 +181,7 @@ _UNSEEN = re.compile("[\u00ad\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufe00-
 
 def plain(word: str) -> str:
     """The word in ordinary letters, without marks that are not seen."""
+    word = unicodedata.normalize("NFC", word)  # file names on a Mac hold letters taken apart: 한 as ㅎ, ㅏ, ㄴ
     return _DRESSED.sub(lambda m: unicodedata.normalize("NFKC", m[0]), _UNSEEN.sub("", word.replace("\u2011", "-")))
 
 
@@ -550,6 +551,10 @@ def align(
         raise ValueError(f"give language= (one of {', '.join(languages())}) or the sounds of each word as sounds=")
     if float(wav.min()) == float(wav.max()):
         raise ValueError("the recording is silent: every sample is the same")
+    marks = _only_marks(words, language) if language is not None and not isinstance(text, str) else []
+    if marks and len(marks) < len(words):
+        rest = [w for k, w in enumerate(words) if k not in set(marks)]
+        return _with_marks(align((wav, SAMPLE_RATE), rest, language, check=check), words, marks)
 
     gain = raise_by(wav)
     if gain != 1.0:
@@ -583,6 +588,22 @@ def align(
     else:
         found = _align_long(words, word_sounds, vowels, mel, layers, lp, check)
     return _finished(_build(words, found, seconds), found.uncovered, duration, a / SAMPLE_RATE, found.total, lp, found.extra)
+
+
+def _only_marks(words: Sequence[str], language: str) -> list[int]:
+    """The items of a list that are punctuation and nothing else, as other tools cut sentences: ["hello", ",", "world"]."""
+    marks = [k for k, w in enumerate(words) if not any(unicodedata.category(c)[0] in "LN" or c in "۽۾" for c in w)]
+    signs = numbers.readings(words, language) if marks else {}  # a sign that is said: ["50", "%"]
+    return [k for k in marks if k not in signs]
+
+
+def _with_marks(found: Alignment, words: Sequence[str], marks: Sequence[int]) -> Alignment:
+    """The result with those items put back: they take no time and are not said."""
+    left, off = iter(found.words), set(marks)
+    place = [k for k in range(len(words)) if k not in off] + [len(words)]
+    found.words = [Word(w, None, None, said=False) if k in off else next(left) for k, w in enumerate(words)]
+    found.extra = [replace(x, before=place[x.before]) for x in found.extra]
+    return found
 
 
 class _Found(NamedTuple):

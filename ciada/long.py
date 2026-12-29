@@ -46,6 +46,11 @@ KEEP_LINE = -2.8  # taking a passage out may cost the model at most this much pe
 DENSE_SPAN, DENSE = 31, 0.35  # a solid match has at least this share matched in the sounds around it
 WIDEN = 150  # rows (3 s): the furthest a piece reaches for the word next to it
 MAX_ROWS = 3000  # 60 s: the most audio one exact search is given, which bounds memory
+FEW_WORDS = 5  # a piece with a few words in a long stretch may be this many times as long, as its table stays small
+ROOM = 150  # rows (3 s) kept on either side of what matched, and SLOWLY more for each sound there that did not match
+SLOWLY = 15
+GAP = 250  # rows (5 s) without a sound of the text's own, between which a piece is cut in two
+MOST_AT_ONCE = 1000  # sounds that a search of MAX_ROWS holds at the most, about
 
 
 def heard(log_probs: np.ndarray) -> list[list[int]]:
@@ -381,6 +386,7 @@ class Evidence:
         self._of_word = [i for i, w in enumerate(word_units) for _ in w]
         self._begin = np.concatenate([[0], np.cumsum([len(w) for w in word_units])]).astype(int)
         m = _Matches([h[0] for h in self.heard], [u for w in word_units for u in w], table)
+        self._units = m.b
         self.matched = len(m.pairs) / max(len(m.b), 1)
         self.said = np.ones(len(word_units), bool)
         self.blocks = self._never_said(m)
@@ -393,8 +399,11 @@ class Evidence:
             in_extra[i:j] = True
         self.first: list[int | None] = [None] * len(word_units)
         self.last: list[int | None] = [None] * len(word_units)
+        self.likely: dict[int, tuple[int, int]] = {}  # word -> its rows, by any match at all outside the passages above
         for (i, j), ok in zip(m.pairs, m.solid):
             w = self._of_word[j]
+            if not in_extra[i] and self.said[w]:
+                self.likely[w] = (self.likely.get(w, self.heard[i][1:])[0], self.heard[i][2])
             if ok and not in_extra[i] and self.said[w]:
                 self.last[w] = self.heard[i][2]
                 if self.first[w] is None:
@@ -556,18 +565,48 @@ def widened(ev: Evidence, f0: int, f1: int, words: Sequence[int]) -> tuple[int, 
 
 
 def _halve(ev: Evidence, f0: int, f1: int, words: list[int]) -> list[tuple[int, int, list[int]]]:
-    """A piece too long for one search, cut near its middle at the longest pause the quick read shows.
+    """A piece too long for one search, made shorter: a long pause or a minute of other speech is in it.
 
-    Only happens where nothing matched for a minute, so there is nothing better to go by than
-    sharing the time out by the number of words.
+    The ends that hold none of its words go first. If that is not enough, few words are searched
+    for in all of it, and many are cut in two at the longest gap the quick read shows, or near the
+    middle where there is none.
     """
-    if f1 - f0 <= MAX_ROWS or len(words) < 2:
+    if f1 - f0 <= MAX_ROWS:
         return [(f0, f1, words)]
-    half = len(words) // 2
-    aim = f0 + (f1 - f0) * half // len(words)
-    H, best = ev.heard, (0, aim)
-    for a, b in zip(H, H[1:]):
-        if abs((a[2] + b[1]) // 2 - aim) <= 250 and b[1] - a[2] > best[0]:  # within 5 s of the aim
-            best = (b[1] - a[2], (a[2] + b[1] + 1) // 2)
-    cut = min(max(best[1], f0 + 1), f1 - 1)
-    return _halve(ev, f0, cut, words[:half]) + _halve(ev, cut, f1, words[half:])
+    sounds = np.cumsum([0] + [int(ev._begin[w + 1] - ev._begin[w]) for w in words])
+    skip = {i for a, b in ev.extra for i in range(a, b)}
+    heard = [h for i, h in enumerate(ev.heard) if i not in skip and f0 <= h[1] and h[2] < f1]
+    likely = [k for k, w in enumerate(words) if w in ev.likely]
+    if likely and heard:
+        a, b = likely[0], likely[-1]
+        f0 = max(f0, min(ev.likely[words[a]][0] - ROOM - SLOWLY * int(sounds[a]), heard[0][1] - ROOM))
+        f1 = min(f1, max(ev.likely[words[b]][1] + ROOM + SLOWLY * int(sounds[-1] - sounds[b + 1]), heard[-1][2] + ROOM))
+    if f1 - f0 <= MAX_ROWS or len(words) < 2 or f1 - f0 <= FEW_WORDS * MAX_ROWS and (f1 - f0) * sounds[-1] <= MAX_ROWS * MOST_AT_ONCE:
+        return [(f0, f1, words)]
+    found = [k for k, w in enumerate(words) if ev.first[w] is not None]
+    H = [(0, f0, f0), *heard, (0, f1, f1)]
+    k = max(range(len(H) - 1), key=lambda k: H[k + 1][1] - H[k][2])
+    last, first = H[k][2], H[k + 1][1]
+    if first - last < GAP:  # it was spoken all through and nothing matched: share the time out by the number of words
+        half = len(words) // 2
+        aim = f0 + (f1 - f0) * half // len(words)
+        near = [(b[1] - a[2], (a[2] + b[1] + 1) // 2) for a, b in zip(H, H[1:]) if abs((a[2] + b[1]) // 2 - aim) <= GAP]
+        cut = min(max(max(near, key=lambda x: x[0])[1] if near else aim, f0 + 1), f1 - 1)
+        return _halve(ev, f0, cut, words[:half]) + _halve(ev, cut, f1, words[half:])
+    cut = min(max(_between(last, first, ev.rows), f0 + 1), f1 - 1)
+    # words that matched stay on their side of the gap; the ones between go where they fit what was heard best
+    lo = max((n + 1 for n in found if ev.last[words[n]] <= last), default=0)
+    hi = min((n for n in found if n >= lo and ev.first[words[n]] >= first), default=len(words))
+    if lo < hi:
+        since = ev.last[words[lo - 1]] if lo else -1
+        until = ev.first[words[hi]] if hi < len(words) else ev.rows
+        before, behind = [h[0] for h in heard if since < h[1] and h[2] <= last], [h[0] for h in heard if first <= h[1] and h[2] < until]
+        text = [u for w in words[lo:hi] for u in ev._units[ev._begin[w] : ev._begin[w + 1]]]
+        if len(text) * (len(before) + len(behind)) <= FULL_TABLE:
+            # sounds next to the gap may belong to it, so leaving them out costs less than a wrong one
+            fits = lambda a, b: (_table(a, b) + 0.3 * np.arange(len(b), -1, -1)).min(axis=1)
+            front, back = fits(text, before), fits(text[::-1], behind[::-1])[::-1]
+            ends = sounds[lo : hi + 1] - sounds[lo]
+            lo += int((front + back)[ends].argmin())
+    parts = [(f0, cut, words[:lo]), (cut, f1, words[lo:])]
+    return [q for p in parts if p[2] for q in _halve(ev, *p)]

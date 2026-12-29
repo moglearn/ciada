@@ -12,9 +12,22 @@ export async function decode(source) {
   else if (source instanceof Blob) data = await source.arrayBuffer();
   const context = new OfflineAudioContext(1, 1, RATE);
   const audio = await context.decodeAudioData(data.slice(0));
-  const out = new Float32Array(audio.length);
-  for (let c = 0; c < audio.numberOfChannels; c++) audio.getChannelData(c).forEach((v, i) => { out[i] += v / audio.numberOfChannels; });
-  return { samples: out, rate: audio.sampleRate };
+  return { samples: mixed(Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c))), rate: audio.sampleRate };
+}
+
+/** The mean of the channels, or the loudest one where they cancel out (one side wired upside down), as the Python package does it. */
+function mixed(channels) {
+  const n = channels.length, size = channels[0].length;
+  if (n < 2) return new Float32Array(channels[0]);
+  const mean = new Float32Array(size);
+  for (const c of channels) for (let i = 0; i < size; i++) mean[i] += c[i] / n;
+  const power = (x) => {
+    let sum = 0, squares = 0;
+    for (const v of x) { sum += v; squares += v * v; }
+    return squares / size - (sum / size) ** 2;
+  };
+  const own = channels.map(power), most = Math.max(...own);
+  return power(mean) < (0.1 * most) / Math.max(1, n / 2) ** 2 ? new Float32Array(channels[own.indexOf(most)]) : mean;
 }
 
 /** options: wheel, the address of the Ciada package; progress, called with 0 to 1 while it loads. */

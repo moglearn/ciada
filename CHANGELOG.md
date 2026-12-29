@@ -1,5 +1,14 @@
 # Changelog
 
+## Not released yet
+
+- Recordings with more than about a minute of silence, noise or other speech that the text does not have: words are no longer placed inside that stretch. In our checks with 70 to 420 seconds of it, half of the words next to it could end up there.
+- Japanese: a number in digits followed later in the sentence by a number word (10時に東京駅で十分) no longer takes the readings of the words between them.
+- Letters taken apart into their marks, as in file names on a Mac, read like whole ones. Korean text in this form could not be read before.
+- Turkish and Azerbaijani: the capital I is read as ı.
+- Punctuation given as items of a word list ("hello", ",", "world") takes no time. Such an item comes back with `said` false.
+- Browser package: a stereo recording with one side upside down is no longer silent.
+
 ## 0.2.0
 
 - `check=True` also finds speech that is not in the text: "um", a word said twice, a remark. It is listed in `result.extra` with its times, its sounds and its place among the words, and the words beside it are placed better: next to words taken out of the text, 54% of the edges in conversation were within 25 ms instead of 43%, and 73% instead of 64% in read speech. `check=True` takes a little under twice as long as without it. `ciada --check` prints it, and a TextGrid gets an "extra" tier.

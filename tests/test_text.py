@@ -1,5 +1,6 @@
-import numpy as np
+import unicodedata
 
+import numpy as np
 import pytest
 
 from ciada.aligner import spell
@@ -480,3 +481,23 @@ def test_korean_phone_number_is_read_digit_by_digit():
     from ciada.text import numbers
 
     assert "일이삼사" in numbers.readings(["010-1234-5678"], "ko")[0][0][0]
+
+
+def test_a_number_in_digits_does_not_take_a_later_number_word():
+    pytest.importorskip("pyopenjtalk")
+    from ciada.aligner import split
+
+    words = split("10時に東京駅で十分待ちました。", "ja")
+    sounds = dict(zip(words, spell(words, "ja")))
+    assert all(sounds.values()) and sounds["時"][-1] == "i" and len(sounds["10"]) <= 3 < len(sounds["十分"])
+
+
+def test_letters_taken_apart_read_like_whole_ones():
+    for code, word in (("ko", "한국어"), ("fr", "été"), ("vi", "tiếng"), ("de", "schön")):
+        assert spell([unicodedata.normalize("NFD", word)], code) == spell([word], code) != [None]
+
+
+def test_the_two_turkish_letters_i_in_capitals():
+    for code in ("tr", "az"):
+        assert spell(["IRAK", "İZ"], code) == spell(["ırak", "iz"], code)
+    assert spell(["IRAK"], "tr") != spell(["İRAK"], "tr")
