@@ -43,8 +43,8 @@ Live alignment cannot wait for the recording, so there each number is read its l
 
 Pass its two- or three-letter code. The text is turned into Latin letters if it is in another script (this needs `pip install "ciada[any]"`), and each letter is read at its commonest value across the world's spellings. Text in Arabic or Hebrew script gets its unwritten vowels picked by the audio.
 
-Measured on field recordings of 7 languages that have no reader and were not in the training data, with word times corrected by hand (DoReCo, 222 recordings): 80.2% of word edges within 25 ms, against 81.0% with the linguists' own phonetic transcription of the same recordings. The letter values were chosen with these recordings in view.
+Measured on field recordings of 7 languages that have no reader and were not in the training data, with word times corrected by hand (DoReCo, 222 recordings): 80.7% of word edges within 25 ms, against 81.8% with the linguists' own phonetic transcription of the same recordings. Meta's MMS aligner put 40.0% within 25 ms on the same recordings; its marks tend to begin late and end early, and within 100 ms it reaches 90.7% against Ciada's 98.0%. The letter values were chosen with these recordings in view.
 
-It does badly where spelling is far from sound.
+Accuracy is lower where spelling is far from sound.
 
 If you have the sounds of each word, from a dictionary or your own reader, pass them as `sounds=` and none of the above applies.

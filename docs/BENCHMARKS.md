@@ -1,6 +1,6 @@
 # Benchmarks
 
-Ciada against the Montreal Forced Aligner (MFA), the usual tool for this job, on recordings whose word edges were not made with either of them. The numbers are the share of word starts and ends within 25 ms of the reference, in percent.
+Ciada and the Montreal Forced Aligner (MFA), on recordings whose word edges were made without either of them. The figures are the share of word starts and ends within 25 ms of the reference, in percent.
 
 | Language | Recordings | Ciada | MFA 3.4.5 | Difference |
 | --- | --- | ---: | ---: | ---: |
@@ -16,42 +16,75 @@ Ciada against the Montreal Forced Aligner (MFA), the usual tool for this job, on
 | Italian | LaMIT, 4 speakers | 69.9 | 59.9 | +10.0 |
 | **Average of 10** | | **82.4** | **72.1** | **+10.3** |
 
-## In noise
+## Noise
 
-570 recordings from the ten sets above, up to 60 per language, with noise mixed in 10 dB under the speaker. “People talking” is four other voices in other languages. “Hiss” is steady pink noise. MFA was run with the settings used above. The figures for clean recordings differ a little from the main table because this is a sample. Ciada was trained with noise of these two kinds added to its recordings. MFA’s released models were used as they are.
+The test uses 570 recordings from the ten sets above, up to 60 per language, with noise mixed in 10 dB below the speaker. “People talking” is four voices in other languages. “Hiss” is steady pink noise. The clean figures differ slightly from the main results because this is a sample. Ciada was trained with both kinds of noise. MFA’s released models were used unchanged.
 
-| Language | Clean, Ciada | MFA | People talking, Ciada | MFA | Hiss, Ciada | MFA |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| German | 86.1 | 74.0 | 84.2 | 70.2 | 85.0 | 69.3 |
-| Mandarin | 89.4 | 80.0 | 83.0 | 67.9 | 83.4 | 68.3 |
-| French | 85.8 | 81.9 | 80.2 | 57.2 | 82.5 | 43.6 |
-| Brazilian Portuguese | 78.4 | 70.8 | 80.1 | 66.5 | 78.9 | 68.1 |
-| Swedish | 83.8 | 69.1 | 79.4 | 51.4 | 81.4 | 59.5 |
-| Thai | 82.7 | 75.1 | 77.7 | 60.2 | 81.9 | 61.3 |
-| English | 77.0 | 68.0 | 75.4 | 54.9 | 75.3 | 51.1 |
-| Dutch | 81.0 | 65.1 | 76.0 | 49.6 | 78.1 | 41.2 |
-| Korean | 85.1 | 73.6 | 76.2 | 38.1 | 80.4 | 40.1 |
-| Italian | 71.1 | 60.4 | 68.3 | 58.0 | 69.1 | 51.7 |
-| **Average of 10** | **82.0** | **71.8** | **78.1** | **57.4** | **79.6** | **55.4** |
+Meta’s aligner is MMS_FA from torchaudio, a 1.26 GB model for over 1,100 languages, run as documented with uroman romanization. It was trained to recognize words, and its marks tend to begin late and end early. Half of its word starts are at least 33 ms late, so the gap narrows at looser limits.
+
+| Language | Clean, Ciada | MFA | Meta | People talking, Ciada | MFA | Meta | Hiss, Ciada | MFA | Meta |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| German | 85.9 | 74.0 | 47.1 | 84.5 | 70.2 | 46.1 | 84.9 | 69.3 | 47.0 |
+| Mandarin | 89.8 | 80.0 | 36.6 | 83.4 | 67.9 | 36.8 | 83.0 | 68.3 | 36.3 |
+| French | 86.1 | 81.9 | 43.1 | 80.2 | 57.2 | 41.1 | 82.4 | 43.6 | 41.2 |
+| Brazilian Portuguese | 78.8 | 70.8 | 45.5 | 80.0 | 66.5 | 47.1 | 79.1 | 68.1 | 45.8 |
+| Swedish | 83.4 | 69.1 | 30.5 | 77.7 | 51.4 | 28.0 | 80.3 | 59.5 | 29.1 |
+| Thai | 82.7 | 75.1 | 32.4 | 77.5 | 60.2 | 33.0 | 81.2 | 61.3 | 34.0 |
+| Dutch | 81.1 | 65.1 | 42.3 | 76.1 | 49.6 | 41.1 | 78.3 | 41.2 | 41.9 |
+| English | 77.4 | 68.0 | 50.8 | 75.4 | 54.9 | 49.5 | 75.5 | 51.1 | 50.5 |
+| Korean | 85.4 | 73.6 | 42.6 | 75.2 | 38.1 | 37.7 | 79.9 | 40.1 | 39.0 |
+| Italian | 71.3 | 60.4 | 40.0 | 68.6 | 58.0 | 40.1 | 69.4 | 51.7 | 39.0 |
+| **Average of 10** | **82.2** | **71.8** | **41.1** | **77.8** | **57.4** | **40.0** | **79.4** | **55.4** | **40.4** |
+
+The same averages at three limits:
+
+| | Within 25 ms | 50 ms | 100 ms |
+| --- | ---: | ---: | ---: |
+| Ciada, clean | 82.2 | 93.8 | 98.1 |
+| MFA, clean | 71.8 | 89.6 | 96.1 |
+| Meta MMS, clean | 41.1 | 71.3 | 92.0 |
+| Ciada, people talking | 77.8 | 90.8 | 96.6 |
+| MFA, people talking | 57.4 | 74.4 | 85.6 |
+| Meta MMS, people talking | 40.0 | 69.9 | 90.6 |
+| Ciada, hiss | 79.4 | 92.2 | 97.2 |
+| MFA, hiss | 55.4 | 72.5 | 83.6 |
+| Meta MMS, hiss | 40.4 | 70.4 | 91.5 |
+
+## Unseen languages
+
+The test uses 222 DoReCo field recordings in seven languages, with word times corrected by hand: Beja, Nafsan, Yali, Northern Alta, Yucatec Maya, Light Warlpiri and Nisvai. None was in the training data, and Ciada has no spelling rules for them. Some settings, such as the sound assigned to each letter, were chosen with these recordings in view, so results on a new language may be slightly lower.
+
+| | Within 25 ms | 50 ms | 100 ms |
+| --- | ---: | ---: | ---: |
+| Ciada, from spelling | 80.7 | 92.5 | 98.0 |
+| Ciada, from linguists’ transcriptions | 81.8 | 92.7 | 98.2 |
+| Meta MMS | 40.0 | 68.6 | 90.7 |
 
 ## Speed
 
-162 English recordings from FLEURS, 30 minutes in all, on an Apple M3 Pro laptop. Each command was timed from launch to its last file. MFA was fastest with six processes, shown here, and it aligned 160 of the 162. A run on half the recordings suggests that about 31 of its 41 seconds go to starting up, so on a large collection the gap narrows to roughly double.
+Measured on 162 English recordings from FLEURS, 30 minutes in total, on an Apple M3 Pro laptop. Each command was timed from launch to its last file. MFA was fastest with six processes, shown here, and aligned 160 of the 162. About 31 of its 41 seconds appear to be startup, so on a large collection the gap narrows to roughly double. WhisperX, Meta’s and Qwen’s aligners were timed later on another 162 FLEURS recordings, 26 minutes in total, where Ciada ran at 328×. Each was run as its makers document it, on the CPU, in the fastest of the settings tried. WhisperX used its default English model. All three were made with a GPU in mind. On this laptop’s, Meta’s aligner reached 50×. RTFx is the length of the audio divided by the processing time.
 
-| System | Time for 30 minutes of speech | Times real time | Peak memory of one process |
+| System | Time for 30 minutes of speech | RTFx | Peak memory of one process |
 | --- | ---: | ---: | ---: |
-| Ciada, align_many | 5.4 s | 334× | 0.6 GB |
+| Ciada, many recordings at once (align_many) | 5.4 s | 334× | 0.6 GB |
 | Ciada, one recording at a time | 9.2 s | 197× | 0.5 GB |
 | MFA 3.4.5, six processes | 40.6 s | 45× | 1.8 GB |
+| WhisperX 3.8.6, its alignment step | 39.9 s for 26 minutes | 39× | 2.1 GB |
+| Meta MMS aligner, all cores | 77.7 s for 26 minutes | 20× | 3.2 GB |
+| Qwen3-ForcedAligner-0.6B, eight recordings at once | 82.0 s for 26 minutes | 19× | 5.5 GB |
 
-## How it was measured
+## Method
 
-The average gives each language the same weight.
+The score is the share of word starts and ends within 25 ms of the reference. Each language has equal weight in the average.
 
-Both systems got the audio and the plain words. Ciada read the words with its own rules. MFA 3.4.5 used its released model and dictionary for the language, and its own letter-to-sound model for words the dictionary did not have. Dutch has no such model, so there the missing words got Ciada's sounds. MFA was run with two speaker settings and the better one counts. It got each word of the reference as one word. Its own way of cutting Korean words into smaller parts was not used.
+Both systems received the audio and the plain text. Ciada used its own reading rules. MFA 3.4.5 used its released model and dictionary for each language, and its letter-to-sound model for words missing from the dictionary. Dutch has no such model, so Ciada’s sounds were used for those words. MFA was run with two speaker settings, and the better result is reported. Each word of the reference was given to MFA as one word, without its own splitting of Korean words.
 
-We chose sets that do not name MFA as the source of their marks. Some were marked by hand from the start. Waxholm, IFA, C-COST and the Seoul Corpus began with a different automatic aligner and were corrected by hand. MARC-Fr was marked by sound, and its word edges are probably derived from those. The maker of Databaker does not say how its marks were made, but their positions fit manual placement.
+The sets were chosen because none names MFA as the source of its marks. Some were marked by hand from the start. Waxholm, IFA, C-COST and the Seoul Corpus began with a different automatic aligner and were corrected by hand. MARC-Fr was marked by sound, and its word edges are probably derived from those marks. Databaker does not document how its marks were made, but their positions are consistent with manual placement.
 
-Edges marked within 5 ms of the start or end of a file are left out for both systems, because many of those are the file's limit. Clips with a word MFA could not pronounce are left out for both.
+Edges within 5 ms of the start or end of a file were excluded for both systems, because many of them reflect the file’s limit. Clips containing a word MFA could not pronounce were also excluded for both.
 
-Mandarin is one speaker in a studio, and Dutch and Portuguese have two speakers each. The Dutch spelling rules were corrected on half of the IFA recordings. On the other half Ciada gets 82.0 and MFA 64.2. The marks of two of the four Italian speakers look unreliable, which lowers both systems. [Training data](TRAINING-DATA.md) says which of these sets played a part in choices.
+Some sets are small. Mandarin has one studio speaker, and Dutch and Portuguese have two speakers each. Two of the four Italian speakers have marks that look unreliable, which lowers both systems. Ciada’s Dutch spelling rules were corrected on half of the Dutch recordings. On the other half, Ciada scores 82.0 and MFA 64.2.
+
+WildPhonemes is reported separately because its marks started from MFA and another aligner. On its held-out half, across 11 languages, Ciada scores 81.1 and MFA 76.8. MFA is slightly ahead in Korean, Russian and Thai, within the uncertainty.
+
+[Training data](TRAINING-DATA.md) lists the sets that influenced any choices.

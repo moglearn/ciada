@@ -104,8 +104,8 @@ function show(clip, result, files, long, took) {
   addresses = [];
   audio.src = address(clip.blob);
   const words = result.words.map((w) => ({ text: w.text, start: w.start, end: w.end, sounds: w.sounds.map((s) => [s.ipa, s.start, s.end]) }));
-  draw($(".lane"), $(".play"), audio, { duration: result.duration, words, peaks: peaks(clip.samples, Math.max(420, Math.round(long * 70))) });
   $("#note").textContent = result.warning ? result.warning[0].toUpperCase() + result.warning.slice(1) + "." : `${long.toFixed(1)} s of audio aligned in ${took.toFixed(2)} s on this device. Click a word to hear it alone.`;
+  draw($(".lane"), $(".play"), audio, { duration: result.duration, words, peaks: peaks(clip.samples, Math.max(420, Math.round(long * 70))) }, { tell: $("#note") });
   const list = $(".files"), stem = clip.name.replace(/\.\w+$/, "").replace(/\s+/g, "-").toLowerCase();
   list.textContent = "";
   for (const kind in KINDS) {

@@ -1,4 +1,4 @@
-"""The names Ciada and Pronunciada as one drawing: Pronunciada ends in Ciada, and both have the same mark.
+"""The names Ciada and Pronunciada as one drawing: Pronunciada ends in Ciada, and each name keeps its own mark.
 
     python scripts/graphics/kin.py FOLDER
 
@@ -10,21 +10,23 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from logo import MARK, TRACKING, mark, outline
+from logo import BOX, MARK, TRACKING, mark, outline, pronunciada
 
 CSS = """
 .kin{display:block;color:#000;height:21px;width:auto;overflow:visible}
 .kin *{transition:transform .5s cubic-bezier(.3,.7,.2,1),opacity .3s}
 .kin .big,.kin .pro{opacity:var(--o)}
 .kin .big{--o:1}.kin .pro{--o:0}.kin .tl{transform:none}
+.kin.long .nm{transform:translateX(var(--in))}
 .kin.long .big{--o:0}.kin.long .pro{--o:1}.kin.long .tl{transform:translateX(var(--far))}
 @media (hover:hover){
 footer:has([data-kin]:hover) .kin:not(.long) .big{--o:0}
 footer:has([data-kin]:hover) .kin:not(.long) .pro{--o:1}
 footer:has([data-kin]:hover) .kin:not(.long) .tl{transform:translateX(var(--far))}
+footer:has([data-kin]:hover) .kin:not(.long) .nm{transform:translateX(var(--in))}
 footer:has([data-kin]:hover) .kin.long .big{--o:1}
 footer:has([data-kin]:hover) .kin.long .pro{--o:0}
-footer:has([data-kin]:hover) .kin.long .tl{transform:none}
+footer:has([data-kin]:hover) .kin.long :is(.tl,.nm){transform:none}
 }
 @media (prefers-reduced-motion:reduce){.kin *{transition:none}}
 """
@@ -36,28 +38,33 @@ def parts():
     pro, pro_w, _ = outline("Pronunc")
     end, end_w, _ = outline("iada")
     step = TRACKING * upem
-    sign, sign_w = mark(MARK * upem, "currentColor")
+    own, sign_w = mark(MARK * upem, "currentColor")
+    other, _ = pronunciada(BOX * upem, "currentColor")
+    sign = f'<g class="big">{own}</g><g class="pro">{other}</g>'
     return upem, sign, sign_w + 0.27 * upem, big, big_w + step, pro, pro_w + step, end, end_w
 
 
 def frame(upem: int, width: float, tail: float) -> str:
     cap = 0.72 * upem
-    top = cap / 2 + (MARK / 2 + 0.015) * upem
+    top = cap / 2 + (BOX / 2 + 0.015) * upem
     return f"0 {-top:.0f} {width:.0f} {top + max(top - cap, tail * upem):.0f}"
 
 
 def kin(first: str) -> str:
     upem, sign, at, big, big_w, pro, pro_w, end, end_w = parts()
     long = first == "pronunciada"
-    width = at + (pro_w if long else big_w) + end_w
+    cell = mark(MARK * upem, "")[1] - pronunciada(BOX * upem, "")[1]
+    width = at + (pro_w - cell if long else big_w) + end_w
     return (f'<svg class="kin{" long" if long else ""}" viewBox="{frame(upem, width, 0)}" role="img" aria-label="{first.title()}" fill="currentColor">'
-            f'<g transform="translate(0 {-0.36 * upem:.0f})">{sign}</g><g transform="translate({at:.0f} 0)"><g class="big">{big}</g><g class="pro">{pro}</g>'
-            f'<g transform="translate({big_w:.0f} 0)"><g class="tl" style="--far:{pro_w - big_w:.0f}px">{end}</g></g></g></svg>')
+            f'<g transform="translate(0 {-0.36 * upem:.0f})">{sign}</g><g transform="translate({at:.0f} 0)"><g class="nm" style="--in:{-cell:.0f}px"><g class="big">{big}</g><g class="pro">{pro}</g>'
+            f'<g transform="translate({big_w:.0f} 0)"><g class="tl" style="--far:{pro_w - big_w:.0f}px">{end}</g></g></g></g></svg>')
 
 
 def name(quiet: str, color: str) -> str:
     """"Pronunciada" with the mark and its last five letters in color and the first six in quiet"""
-    upem, sign, at, *_ = parts()
+    upem = parts()[0]
+    sign, sign_w = pronunciada(BOX * upem, "currentColor")
+    at = sign_w + 0.27 * upem
     a, a_w, _ = outline("Pronun")
     b, b_w, _ = outline("ciada")
     a_w += TRACKING * upem

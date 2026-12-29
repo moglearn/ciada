@@ -13,9 +13,10 @@ import sys
 
 import ciada
 from ciada import formats
-from cards import SCRIPT, cards
+from cards import SCRIPT, cards, scripts, files, slope, speed
 from common import ROOT
 from kin import kin
+from logo import pronunciada, wordmark
 
 SITE, URL, GITHUB = ROOT / "site", "https://ciada.dev/", "https://github.com/moglearn/ciada"
 B = json.loads((ROOT / "docs/benchmarks.json").read_text(encoding="utf-8"))
@@ -30,7 +31,7 @@ COPY = """<script>document.querySelectorAll(".copy").forEach(b=>b.onclick=()=>na
 KIN = kin("ciada")
 
 
-def page(path: str, title: str, desc: str, body: str, head: str = "") -> None:
+def page(path: str, title: str, desc: str, body: str, head: str = "", cls: str = "") -> None:
     up = "../" * path.count("/")
     links = "".join(f'<a href="{up}{k}/"{" aria-current=page" if path == k + "/" else ""}>{n}</a>' for k, n in PAGES)
     out = f"""<!doctype html>
@@ -44,7 +45,7 @@ def page(path: str, title: str, desc: str, body: str, head: str = "") -> None:
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{URL}{path}">
-<meta property="og:image" content="{URL}assets/social.jpg">
+<meta property="og:image" content="{URL}assets/card.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="{URL}{path}">
 <link rel="icon" href="{up}assets/favicon.svg" type="image/svg+xml">
@@ -55,7 +56,7 @@ def page(path: str, title: str, desc: str, body: str, head: str = "") -> None:
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&family=Geist+Mono:wght@400..500&family=Inter:opsz,wght@14..32,400..600&display=swap" rel="stylesheet" crossorigin>
 <link rel="stylesheet" href="{up}assets/site.css">
 {head}</head>
-<body>
+<body{f' class="{cls}"' if cls else ""}>
 <header class="top"><div class="in">
   <a class="name" href="{up or "./"}" aria-label="Ciada, home"><img src="{up}assets/logo-light.svg" alt="Ciada"></a>
   <nav class="nav" aria-label="Site">{links}</nav>
@@ -63,12 +64,12 @@ def page(path: str, title: str, desc: str, body: str, head: str = "") -> None:
 </div></header>
 <main>
 {body.strip()}
+</main>
 <footer>
   <div class="f-top">{KIN}
   <nav aria-label="Footer">{links.replace(" aria-current=page", "")}<a href="{GITHUB}">GitHub</a><a href="https://pypi.org/project/ciada/">PyPI</a><a href="https://pronunciada.dev/" data-kin>Pronunciada</a></nav></div>
-  <p>Apache-2.0. The speech model is cut down from ZIPA small (CC BY 4.0). The sample recordings are from FLEURS (CC BY 4.0). The English reader was taught from the CMU Pronouncing Dictionary, copyright Carnegie Mellon University.</p>
+  <p>Apache-2.0. The speech model is derived from ZIPA small (CC BY 4.0). The sample recordings are from FLEURS (CC BY 4.0). The English reader was trained on the CMU Pronouncing Dictionary, copyright Carnegie Mellon University.</p>
 </footer>
-</main>
 {COPY}
 </body>
 </html>
@@ -85,21 +86,22 @@ def install(cls: str = "light") -> str:
 LOW, HIGH = 50, 100
 
 
-def dots() -> str:
-    at = lambda v: 100 * (v - LOW) / (HIGH - LOW)
+def dots(sets=None, avg=None, other=("mfa", "MFA", f"Montreal Forced Aligner {B['mfa_version']}"), low=None, high=None, sources=True) -> str:
+    sets, avg, low, high = sets or SETS, avg or AVG, low or LOW, high or HIGH
+    at = lambda v: 100 * (v - low) / (high - low)
 
-    def row(r, cls=""):
-        a, b = r["mfa"], r["ciada"]
-        who = esc(r["language"]) + (f"<small>{esc(r['set'])}, {esc(r['what'])}</small>" if "set" in r else "")
-        return (f'<div class="dr{cls}"><div class="who">{who}</div><div class="line" role="img" aria-label="MFA {a}%, Ciada {b}%">'
+    def row(r):
+        a, b = r[other[0]], r["ciada"]
+        who = esc(r["language"]) + (f"<small>{esc(', '.join(filter(None, (r['set'], r['what']))))}</small>" if sources else "")
+        return (f'<div class="dr"><div class="who">{who}</div><div class="line" role="img" aria-label="{other[1]} {a}%, Ciada {b}%">'
                 f'<i class="gap" style="left:{at(a):.2f}%;width:{at(b) - at(a):.2f}%"></i><i class="dot" style="left:{at(a):.2f}%"></i><i class="dot own" style="left:{at(b):.2f}%"></i>'
                 f'<span class="v" style="right:calc({100 - at(a):.2f}% + 15px)">{a}</span><span class="v own" style="left:calc({at(b):.2f}% + 15px)">{b}</span></div></div>')
 
     return f"""<div class="dots">
-<div class="key"><span><i class="own"></i>Ciada</span><span><i></i>Montreal Forced Aligner {B["mfa_version"]}</span><span class="what">Word edges within {B["within_ms"]} ms of the reference, %</span></div>
-{"".join(row(r) for r in SETS)}
-{row({"language": "Average of 10", **AVG}, " avg")}
-<p class="note">The axis starts at {LOW}%.</p>
+<div class="duo"><p><b>{avg["ciada"]}%</b><span><i class="own"></i>Ciada</span></p><p><b>{avg[other[0]]}%</b><span><i></i>{other[2]}</span></p></div>
+<p class="what">Word edges within {B["within_ms"]} ms of the reference, average and by language</p>
+{"".join(row(r) for r in sets)}
+<p class="note">The axis starts at {low}%.</p>
 </div>"""
 
 
@@ -108,7 +110,69 @@ def run(code: str):
     return ciada.align(str(SITE / f"samples/{code}.mp3"), d["text"], code), d["text"]
 
 
+def waves() -> str:
+    """The upper half of a panel, ending in the mark, for the three shapes the panel has (site.css)"""
+    def clip(name: str, ratio: float) -> str:
+        x, y = 1 / 6, ratio / 6
+        return (f'<clipPath id="{name}" clipPathUnits="objectBoundingBox"><path d="M0 0H1V.5A{x:.5f} {y:.5f} 0 0 0 {4 * x:.5f} .5A{x:.5f} {y:.5f} 0 0 1 {2 * x:.5f} .5A{x:.5f} {y:.5f} 0 0 0 0 .5z"/></clipPath>')
+    return f'<svg class="clips" aria-hidden="true">{clip("wave", 2.4)}{clip("wave-m", 1.5)}{clip("wave-s", .8)}</svg>'
+
+
+BRIDGE = ("Pronunciada is built on Ciada", "Pronunciada scores pronunciation for language learners. It uses Ciada to find every sound in the recording, and then scores each one.")
+A = json.loads((ROOT / "docs/abilities.json").read_text(encoding="utf-8"))
+SIZE_MB = 21
+BEST = "The most accurate open-source forced aligner"
 CARD = ("en", "es", "zh", "ru", "de", "ko", "sw", "vi")
+TITLE = "Ridiculously good forced alignment"
+LISTED = ROOT / ("build" if "--draft" in sys.argv else "docs") / "leaderboards.json"  # tables kept by other people; `site.py --draft` reads a local draft
+BOARDS = json.loads(LISTED.read_text(encoding="utf-8")) if LISTED.exists() else None
+
+
+def fewer_in_noise() -> int:
+    """How many percent fewer word edges Ciada misplaces than MFA, over both kinds of noise"""
+    off = lambda who: sum(100 - r[who] for r in B["noise"]["rows"] if r["key"] != "clean")
+    return round(100 * (1 - off("ciada") / off("mfa")))
+
+
+def figures() -> str:
+    """The row under the title"""
+    cells = [(f"{fewer_in_noise()}%", "fewer errors than MFA on noisy audio"), ("1,000+", f"languages, {len(NAMES)} built in"), ("0", "pronunciation dictionaries needed"), (f"{SIZE_MB} MB", "one model for every language"), (f"{SPEED['ciada']}×", "real time on a laptop CPU")]
+    slot = [(*BOARDS["figure"], " class=slot" if BOARDS["sample"] else "")] if BOARDS else []
+    return '<ul class="figs">' + "".join(f"<li{c}><b>{a}</b><span>{b}</span></li>" for a, b, c in slot + [(*x, "") for x in cells]) + "</ul>"
+
+
+def boards() -> str:
+    """The section with other people's leaderboards, as they stood on the day they were read"""
+    if not BOARDS:
+        return ""
+    row = lambda n, who, score: f'<li{" class=own" if who == "Ciada" else ""}><i>{n}</i><b>{esc(who)}</b><span>{esc(score)}</span></li>'
+    one = lambda b: (f'<div class="board{" sample" if BOARDS["sample"] else ""}"><h3><a href="{b["url"]}">{esc(b["name"])}</a></h3><p>{esc(b["what"])}</p>'
+                     f'<div class="cap"><span>Aligner</span><span>{esc(b["score"])}</span></div><ol>{"".join(row(*r) for r in b["rows"])}</ol></div>')
+    return f"""<section class="band"><div class="in">
+<h2>On public leaderboards</h2>
+<div class="split"><p class="big">{esc(BOARDS["lead"])}</p>
+<p>{esc(BOARDS["note"])}</p></div>
+<div class="boards">{"".join(one(b) for b in BOARDS["boards"])}</div>
+<p class="note">{esc(BOARDS["read"])}</p>
+</div></section>
+
+"""
+
+
+def noise_twice() -> bool:
+    r = B["noise"]["rows"][0]
+    return r["ciada"] >= 2 * r["mms"]
+
+
+def versus() -> str:
+    """What changes from MFA to Ciada, in figures that are measured or can be looked up"""
+    c, m = (next(r for r in SPEED["rows"] if r["key"] == k) for k in ("many", "mfa"))
+    talk = next(r for r in B["noise"]["rows"] if r["key"] == "chatter")
+    rows = (("Word edges within 25 ms, ten languages", f"{AVG['mfa']}%", f"{AVG['ciada']}%"), ("The same with people talking", f"{talk['mfa']}%", f"{talk['ciada']}%"),
+            (f"{SPEED['minutes']} minutes of speech on a laptop", f"{m['seconds']} s", f"{c['seconds']} s"), ("Memory of one process", m["memory"], c["memory"]),
+            ("Speech models", "One per language", "One for all"), ("Pronouncing dictionaries", "One per language", "None"), ("Install", "conda", "pip"))
+    return ('<div class="scroll"><table class="vs"><thead><tr><th></th><th>Montreal Forced Aligner</th><th>Ciada</th></tr></thead><tbody>'
+            + "".join(f"<tr><th scope=row>{a}</th><td>{b}</td><td>{c}</td></tr>" for a, b, c in rows) + "</tbody></table></div>")
 
 
 def home() -> None:
@@ -120,67 +184,82 @@ def home() -> None:
     picks = "".join(f'<button type="button" aria-pressed="{str(i == 0).lower()}">{n}<small>{esc(s)}</small></button>' for i, (n, s, _) in enumerate(outs))
     pres = "".join(f'<pre{"" if i == 0 else " hidden"} tabindex="0">{esc(t.rstrip())}</pre>' for i, (_, _, t) in enumerate(outs))
     tabs = "".join(f'<button type="button" data-code="{c}" aria-pressed="false">{json.loads((SITE / f"samples/{c}.json").read_text(encoding="utf-8"))["name"]}</button>' for c in CARD)
-    fast = f"<div><b>{SPEED['ciada']}×</b><span>real time on an Apple M3 Pro laptop’s CPU, many recordings at a time</span></div>"
-    ends = {k: v[1] for k, v in NAMES.items()}
-    row = "es ar hi zh en bn pt ru ja ur vi tr ko fr de ta te mr th fa sw am ka hy el he my km lo uk pl ha yo zu".split()
+    fewer = round(100 * (AVG["ciada"] - AVG["mfa"]) / (100 - AVG["mfa"]))
+    assert noise_twice()
+    noise = {r["key"]: r for r in B["noise"]["rows"]}
+    h = A["hour"]
+    assert (h["found"], h["wrong"]) == (h["unread"], 0)
+    names = "".join(f'<li lang="{c}">{esc(n[1])}</li>' for c, n in sorted(NAMES.items(), key=lambda kv: kv[1][0]))
     body = f"""
-<section class="hero">
-<h1>Next-gen forced alignment</h1>
-<p class="lead">Ciada is a new forced aligner for general use. Give it a recording and the words that were said, and it tells you when each word and each sound starts and ends. It is one 21 MB package for 102 languages, and it runs offline on an ordinary CPU.</p>
-<div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a>{install()}</div>
-<div class="clip" style="margin-top:60px">
+<section class="band sun hero"><div class="in">
+<h1>{TITLE}</h1>
+<div class="open">{figures()}
+<div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a>{install()}</div></div>
+<div class="clip">
 <div class="tabs" role="group" aria-label="Language of the recording">{tabs}</div>
-<div class="lane"></div>
-<div class="foot"><button class="play" type="button" aria-label="Play"></button><p>Click a word to hear it alone.</p></div>
+<div class="lane say"></div>
+<div class="foot"><button class="play" type="button" aria-label="Play"></button><p>Click a word to hear it.</p></div>
 <audio preload="none"></audio>
 </div>
-<div class="figures">
-<div><b>10 of 10</b><span>languages where it is more accurate than the Montreal Forced Aligner</span></div>
-<div><b>102</b><span>languages read from plain text, no pronunciation dictionary to install</span></div>
-<div><b>21<small>MB</small></b><span>for every model file, inside the package</span></div>
-{fast}
-</div>
-</section>
+</div></section>
 
-<section>
-<div class="intro"><h2>A forced aligner for recordings as they are</h2>
-<p>The Montreal Forced Aligner, the usual tool, needs a model and a dictionary for each language, and a script that matches the audio. We built Ciada for the rest: plain text, hour-long recordings, noisy rooms, and scripts that do not quite match.</p></div>
+<section class="band"><div class="in">
+<h2>{BEST}</h2>
+<div class="split"><p class="big">It misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
+<p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. <a href="benchmarks/">How it was measured</a></p></div>
+{dots(sources=False)}
+</div></section>
+
+{boards()}<section class="band"><div class="in">
+<h2>Resilient to noise</h2>
+<div class="split"><p class="big">With people talking in the background, MFA loses {noise["clean"]["mfa"] - noise["chatter"]["mfa"]:.0f} points. Ciada loses {noise["clean"]["ciada"] - noise["chatter"]["ciada"]:.0f}.</p>
+<p>{B["noise"]["clips"]} recordings in ten languages, with noise 10 dB under the speaker. The figures are the share of word edges within 25 milliseconds. Ciada was trained with these kinds of noise added, and the other two were used as released. <a href="benchmarks/">Every language</a></p></div>
+{slope()}{slope(True)}
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Fast, without a GPU</h2>
+<div class="split"><p class="big">Half an hour of speech takes {SPEED["rows"][0]["seconds"]} seconds on a laptop.</p>
+<p>The figures are times real time on the processor of an Apple M3 Pro laptop. Ciada ran several recordings at once here. One at a time, it reaches {SPEED["rows"][1]["times"]}×. MFA spends most of this short test starting up, so on a large collection the gap to it is about double. <a href="benchmarks/">How it was timed</a></p></div>
+{speed()}</div></section>
+
+<section class="band"><div class="in">
+<h2>Any language, without a dictionary</h2>
+<div class="split"><p class="big">Traditional aligners need a dictionary that spells out how every word sounds. Most of the world’s languages don’t have one.</p>
+<p>Ciada works without one. It reads the spelling, and where the spelling leaves a doubt, the recording decides. It has spelling rules for 102 languages and reads any other written language letter by letter, which brings the total past 1,000. On seven languages without rules, all outside its training data, it placed {B["unseen"]["ciada"]}% of word edges within 25 milliseconds, against {B["unseen"]["sounds"]}% when linguists supplied the sounds. Some settings were chosen with those recordings in view. Chinese, Cantonese, Japanese and Thai need one more small package to read their script. <a href="languages/">All languages, and how each was checked</a></p></div>
+<ul class="names">{names}<li class="more">and any other that is written down</li></ul>
+{scripts()}
+</div></section>
+
+<section class="band sun"><div class="in">
+<h2>One {SIZE_MB} MB package, 102 languages</h2>
+<div class="split"><p class="big">Every model is inside the package. It runs offline on an ordinary CPU.</p>
+<p>Size of the models. MFA and WhisperX need another one for each language.</p></div>
+{files()}
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Compared with MFA</h2>
+{versus()}
+<p class="note">The first four rows were measured, speed and memory on an Apple M3 Pro. <a href="benchmarks/">Details</a></p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Made for real recordings</h2>
 {cards()}
-</section>
+</div></section>
 
-<section>
-<div class="intro"><h2>Closer to the reference than MFA in all 10 languages</h2>
-<p>For these ten languages there is an MFA model, and we could get recordings whose word edges were not made with MFA. Both systems got the audio and plain words. Ciada put {AVG["ciada"]}% of word edges within 25 milliseconds of the reference, and MFA {AVG["mfa"]}%. <a href="benchmarks/">See how it was measured</a>.</p></div>
-{dots()}
-</section>
-
-<section>
-<div class="intro"><h2>One command, and the file you need</h2>
-<p>Subtitles for a video editor, a TextGrid for Praat, JSON for code. The kind of file is read from its name. Below is what Ciada writes for the German recording above.</p></div>
+<section class="band"><div class="in">
+<h2>One command</h2>
 <div class="outs"><div class="pick" role="group" aria-label="Kind of file">{picks}</div><div>{pres}</div></div>
-</section>
+</div></section>
 
-<section>
-<div class="names"><ul>{"".join(f'<li lang="{c}">{esc(ends[c])}</li>' for c in row)}</ul>
-<p>And {len(NAMES) - len(row)} more. A language that is not on the list is read letter by letter. <a href="languages/">All languages, and how far each one has been checked</a>.</p></div>
-</section>
+<section class="band"><div class="in">
+<h2>{BRIDGE[0]}</h2><p class="lead">{BRIDGE[1]} <a href="https://pronunciada.dev/">See Pronunciada</a></p>
+{waves()}<a class="join" href="https://pronunciada.dev/"><div class="up">{wordmark("#fff", "Pronunciada", pronunciada)}<p>scores how well each sound was said</p></div><div class="lo">{wordmark("#000")}<p>finds when each sound was said</p></div></a>
+</div></section>
 
-<section>
-<div class="intro"><h2>What it does not do</h2></div>
-<div class="rows">
-<div><h3>It does not transcribe</h3><p>Ciada needs the words that were said. If you do not have them, run a speech recognizer first and align what it wrote.</p></div>
-<div><h3>Most languages are untested on marks from people</h3><p>Nineteen of the 102 have been compared with word edges that people placed or corrected. For the others we know that the reading fits the audio, not how close the times are.</p></div>
-<div><h3>Some scripts need one more package</h3><p>Chinese characters, kanji and Thai word splitting come from optional packages, for example <code>pip install "ciada[zh]"</code>.</p></div>
-</div>
-</section>
-
-<section>
-<a class="built" href="https://pronunciada.dev/"><img src="assets/pronunciada.svg" alt="Pronunciada">
-<p>Pronunciada scores pronunciation. It is being rebuilt as an extension of Ciada, so it finds each sound first and then judges it.</p>
-<code>"pronunciada"[6:]</code></a>
-</section>
-
-<section style="margin-bottom:80px"><div class="end"><h2>Align your first recording</h2><div class="pills">{install()}<a class="pill light" href="docs/">Read the docs</a></div></div></section>
+<section class="band sun last"><div class="in"><h2>Align your first recording</h2><div class="pills">{install()}<a class="pill dark" href="docs/">Read the docs</a></div></div></section>
 <script type="module">
 import {{ gallery }} from "./assets/clip.js";
 gallery(document.querySelector(".clip"), "samples/");
@@ -190,7 +269,7 @@ p.forEach((b, i) => b.onclick = () => p.forEach((c, k) => {{ c.setAttribute("ari
 </script>"""
     ld = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ciada", "url": URL, "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": ciada.__version__,
           "description": "Open-source forced aligner for 102 languages.", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/ciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": [GITHUB]}
-    page("", "Ciada: next-gen forced alignment", "Open-source forced aligner. Give it a recording and its text, and it returns when each word and each sound starts and ends. 102 languages, 21 MB, runs on a CPU.", body, f'<script type="application/ld+json">{json.dumps(ld)}</script>\n')
+    page("", f"Ciada: {TITLE[0].lower()}{TITLE[1:]}", "The most accurate open-source forced aligner across languages. It finds when every word and every sound was said, needs no dictionary, and is 21 MB.", body, f'<script type="application/ld+json">{json.dumps(ld)}</script>\n', "home")
 
 
 def shown(a) -> str:
@@ -204,14 +283,14 @@ def demo() -> None:
     body = f"""
 <section style="margin-bottom:96px">
 <h1>Try it in your browser</h1>
-<p class="lead">This page runs the full Ciada package. The first run downloads about 32 MB. Your recording never leaves this tab.</p>
-<div class="samples"><span>Start from an example:</span>{samples}</div>
+<p class="lead">Align a recording with its transcript. Ciada runs entirely in this tab, and nothing is uploaded.</p>
+<div class="samples"><span>Examples</span>{samples}</div>
 <div class="panel">
 <div class="try">
 <div><span class="label">Recording</span><div class="drop"><div><div class="pills"><button class="pill small light" id="pick" type="button">Choose a file</button><button class="pill small light" id="mic" type="button">Record</button></div><div id="what">or drop one here</div></div></div><input id="file" type="file" accept="audio/*,video/mp4" hidden></div>
-<div><label for="text">What was said</label><textarea id="text" spellcheck="false" placeholder="The words, as they were spoken"></textarea><label for="lang">Language</label><select id="lang">{"".join(f'<option value="{c}"{" selected" if c == "en" else ""}>{esc(n[0])}</option>' for c, n in sorted(NAMES.items(), key=lambda kv: kv[1][0]) if c not in ("ja", "th", "yue"))}</select></div>
+<div><label for="text">Transcript</label><textarea id="text" spellcheck="false" placeholder="The words as spoken"></textarea><label for="lang">Language</label><select id="lang">{"".join(f'<option value="{c}"{" selected" if c == "en" else ""}>{esc(n[0])}</option>' for c, n in sorted(NAMES.items(), key=lambda kv: kv[1][0]) if c not in ("ja", "th", "yue"))}<option value="und">Another language (Latin letters)</option></select></div>
 </div>
-<div class="go"><button class="pill dark" id="go" type="button" disabled>Align</button><p id="say" role="status">Choose a recording and type what it says.</p></div>
+<div class="go"><button class="pill dark" id="go" type="button" disabled>Align</button><p id="say" role="status">Add a recording and its transcript.</p></div>
 <div class="meter" hidden><i></i></div>
 </div>
 <div class="result" hidden>
@@ -219,40 +298,39 @@ def demo() -> None:
 <div class="pills files"></div>
 <div class="scroll"><table><thead><tr><th>Word</th><th class="n">Start</th><th class="n">End</th><th class="n">Margin</th><th>Sounds</th></tr></thead><tbody></tbody></table></div>
 </div>
-<p class="note" style="margin-top:28px">Japanese, Thai and Cantonese need packages that do not run in a browser. They work in the Python version.</p>
+<p class="note" style="margin-top:28px">For a language that is not listed, choose “Another language”. Japanese, Thai and Cantonese require the Python package. The first run downloads about 32 MB.</p>
 </section>
 <script type="module" src="demo.js"></script>"""
-    page("demo/", "Ciada demo: align a recording in your browser", "Align your own recording with its text in the browser. 99 languages, nothing is uploaded.", body)
+    page("demo/", "Ciada demo: align a recording in your browser", "Align a recording with its transcript in the browser. Runs locally, with nothing uploaded.", body)
 
 
 def benchmarks() -> None:
-    rows = "".join(f'<tr><td>{esc(r["language"])}</td><td>{esc(r["set"])}, {esc(r["what"])}</td><td class="n">{r["ciada"]}</td><td class="n">{r["mfa"]}</td><td class="n">+{r["ciada"] - r["mfa"]:.1f}</td></tr>' for r in SETS)
     fast = f"""<section><div class="intro"><h2>Speed</h2><p>{esc(SPEED["how"])}</p></div>
-<div class="scroll"><table><thead><tr><th>System</th><th class="n">Time for {SPEED["minutes"]} minutes of speech</th><th class="n">Times real time</th><th class="n">Peak memory of one process</th></tr></thead><tbody>
-{"".join(f'<tr><td>{esc(r["name"])}</td><td class="n">{r["seconds"]} s</td><td class="n">{r["times"]}×</td><td class="n">{r["memory"]}</td></tr>' for r in SPEED["rows"])}</tbody></table></div></section>"""
-    q = B["noise"]
-    loud = f"""<section><div class="intro"><h2>In noise</h2><p>{esc(q["how"])}</p></div>
-<div class="scroll"><table><thead><tr><th>Language</th>{"".join(f'<th class="n">{esc(r["name"])}, Ciada</th><th class="n">MFA</th>' for r in q["rows"])}</tr></thead><tbody>
+<div class="scroll"><table><thead><tr><th>System</th><th class="n">Time for {SPEED["minutes"]} minutes of speech</th><th class="n">RTFx</th><th class="n">Peak memory of one process</th></tr></thead><tbody>
+{"".join(f'<tr><td>{esc(r["name"])}</td><td class="n">{r["seconds"]} s{r.get("of", "")}</td><td class="n">{r["times"]}×</td><td class="n">{r["memory"]}</td></tr>' for r in SPEED["rows"])}</tbody></table></div></section>"""
+    u, by = B["unseen"], {r["key"]: r for r in B["noise"]["rows"]}
+    lost = lambda k, c: round(by["clean"][k] - by[c][k])
+    q, own = B["noise"], (("ciada", "Ciada"), ("mfa", "MFA"), ("mms", "Meta"))
+    heads = "".join(f'<th class="n">{esc(r["name"]) + ", " if k == "ciada" else ""}{n}</th>' for r in q["rows"] for k, n in own)
+    limits = "".join(f'<tr><td>{n}, {r["name"][0].lower() + r["name"][1:]}</td>{"".join(f'<td class="n">{v}</td>' for v in r["within"][k])}</tr>' for r in q["rows"] for k, n in own)
+    loud = f"""<section><div class="intro"><h2>Resilient to noise</h2><p>In noise, Ciada loses {lost("ciada", "hiss")} to {lost("ciada", "chatter")} points and MFA loses {lost("mfa", "chatter")} to {lost("mfa", "hiss")}. Meta’s aligner is stable, from a clean score of {by["clean"]["mms"]}%. Over both kinds of noise, Ciada misplaces {fewer_in_noise()}% fewer word edges than MFA.</p><p>{esc(q["how"])}</p><p>{esc(q["mms"])}</p></div>
+<div class="scroll"><table><thead><tr><th>Language</th>{heads}</tr></thead><tbody>
 {"".join(f'<tr><td>{esc(k)}</td>{"".join(f'<td class="n">{v}</td>' for v in vs)}</tr>' for k, vs in q["sets"])}
-<tr><td><b>Average of {q["languages"]}</b></td>{"".join(f'<td class="n"><b>{r["ciada"]}</b></td><td class="n"><b>{r["mfa"]}</b></td>' for r in q["rows"])}</tr></tbody></table></div></section>"""
+<tr><td><b>Average of {q["languages"]}</b></td>{"".join(f'<td class="n"><b>{r[k]}</b></td>' for r in q["rows"] for k, _ in own)}</tr></tbody></table></div>
+<div class="scroll" style="margin-top:56px"><table><thead><tr><th>Average of {q["languages"]}</th><th class="n">Within 25 ms</th><th class="n">50 ms</th><th class="n">100 ms</th></tr></thead><tbody>{limits}</tbody></table></div></section>"""
+    new = f"""<section><div class="intro"><h2>Unseen languages</h2><p>{esc(u["how"])}</p><p>MFA is not included because it needs a model and a dictionary for each language. <a href="../languages/">Results by language</a></p></div>
+<div class="scroll"><table><thead><tr><th></th><th class="n">Within 25 ms</th><th class="n">50 ms</th><th class="n">100 ms</th></tr></thead><tbody>
+{"".join(f'<tr><td>{n}</td>{"".join(f'<td class="n">{v}</td>' for v in u["within"][k])}</tr>' for k, n in (("ciada", "Ciada, from spelling"), ("sounds", "Ciada, from linguists’ transcriptions"), ("mms", "Meta MMS")))}</tbody></table></div></section>"""
     body = f"""
 <section><h1>Benchmarks</h1>
-<p class="lead">Ciada against the Montreal Forced Aligner, the usual tool for this job, on recordings whose word edges were marked without either of them.</p>
+<p class="lead">Ciada places {AVG["ciada"]}% of word edges within 25 milliseconds of the reference, averaged over ten languages. The Montreal Forced Aligner (MFA) places {AVG["mfa"]}%.</p>
 {dots()}</section>
 {loud}
+{new}
 {fast}
-<section><div class="intro"><h2>How it was measured</h2></div>
-<div class="rows">
-<div><h3>The score</h3><p>The share of word starts and ends that land within 25 milliseconds of the reference. The average gives each language the same weight.</p></div>
-<div><h3>What each system got</h3><p>The audio and the plain words. Ciada read the words with its own rules. MFA {B["mfa_version"]} used its released model and dictionary for the language, and its own letter-to-sound model for words the dictionary did not have. Dutch has no such model, so there the missing words got Ciada's sounds. MFA was run with two speaker settings and the better one counts.</p></div>
-<div><h3>The reference</h3><p>We chose sets that do not name MFA as the source of their marks. Some were marked by hand from the start. Others began with a different automatic aligner and were corrected by hand (Waxholm, IFA, C-COST, Seoul). MARC-Fr was marked by sound, and its word edges are probably derived from those. The maker of Databaker does not say how its marks were made. Their positions fit manual placement. The Dutch spelling rules were corrected on half of the Dutch recordings. On the other half Ciada gets 82.0 and MFA 64.2.</p></div>
-<div><h3>What was left out</h3><p>Edges marked within 5 ms of the start or end of a file, for both systems, because many of those are the file's limit rather than a judgment. Clips with a word MFA could not pronounce are left out for both.</p></div>
-<div><h3>Weak spots in the sets</h3><p>Mandarin is one speaker in a studio, and Dutch and Portuguese have two speakers each. The marks of two of the four Italian speakers look unreliable, which lowers both systems.</p></div>
-<div><h3>A set we do not lead with</h3><p>WildPhonemes has marks that started from MFA and another aligner, so it is not a neutral test of MFA. On its held-out half Ciada scores {B["wildphonemes"]["ciada"]} and MFA {B["wildphonemes"]["mfa"]} over 11 languages. MFA is slightly ahead there in Korean, Russian and Thai, by less than the uncertainty.</p></div>
-</div></section>
-<section style="margin-bottom:96px"><div class="intro"><h2>All figures</h2></div>
-<div class="scroll"><table><thead><tr><th>Language</th><th>Set</th><th class="n">Ciada</th><th class="n">MFA</th><th class="n">Difference</th></tr></thead><tbody>{rows}
-<tr><td><b>Average of 10</b></td><td></td><td class="n"><b>{AVG["ciada"]}</b></td><td class="n"><b>{AVG["mfa"]}</b></td><td class="n"><b>+{AVG["ciada"] - AVG["mfa"]:.1f}</b></td></tr></tbody></table></div></section>"""
+<section style="margin-bottom:96px"><div class="intro"><h2>Method</h2>
+{"".join(f"<p>{esc(t)}</p>" for t in B["method"])}
+<p><a href="{GITHUB}/blob/main/docs/TRAINING-DATA.md">Training data</a> lists the sets that influenced any choices.</p></div></section>"""
     page("benchmarks/", "Ciada benchmarks", f"Ciada places {AVG['ciada']}% of word edges within 25 ms of the reference on ten independently marked sets. The Montreal Forced Aligner places {AVG['mfa']}%.", body)
 
 
@@ -261,82 +339,48 @@ HEARD, MARKED = "fa ps sd he".split(), "pt sv de nl it".split()
 
 
 def languages() -> None:
-    def way(c):
-        if c == "en":
-            return "Small network that learned English spelling", "Yes"
-        if c in HAND:
-            return "Reader written and tuned by hand", "Yes"
-        if c in HEARD:
-            return "Letters, with the unwritten vowels picked by the audio", "No"
-        return "Table of spelling rules", "Yes" if c in MARKED else "No"
-
+    u = B["unseen"]
     more = {"zh": "ciada[zh]", "yue": "ciada[yue]", "ja": "ciada[ja]", "th": "ciada[th]"}
-    rows = "".join(f'<tr><td>{esc(n[0])}</td><td lang="{c}">{esc(n[1])}</td><td><code>{c}</code></td><td>{way(c)[0]}{f"; needs <code>{more[c]}</code>" if c in more else ""}</td><td>{way(c)[1]}</td></tr>' for c, n in sorted(NAMES.items(), key=lambda kv: kv[1][0]))
+    seen = {"en", *HAND, *MARKED}
+    items = "".join(f'<li{" class=ok" if c in seen else ""}><b>{esc(n[0])}</b><span lang="{c}">{esc(n[1]) if n[1] != n[0] else ""}</span><code>{c}</code></li>' for c, n in sorted(NAMES.items(), key=lambda kv: kv[1][0]))
     body = f"""
-<section><h1>Languages</h1>
-<p class="lead">The listening part of Ciada is one model for every language. What differs is how the text is turned into sounds.</p>
-<div class="rows">
-<div><h3>Checked on edges from people</h3><p>{1 + len(HAND) + len(MARKED)} languages have been compared with word edges that people placed or corrected. The others were read from their spelling rules and compared only with how well the reading fits real recordings.</p></div>
-<div><h3>A language that is not here</h3><p>Pass its two- or three-letter code. Each letter is then read the way it is read most often across languages. On field recordings of 7 languages that have no reader and were not in the training data, this put 80.2% of word edges within 25 ms, against 81.0% with the linguists' own phonetic transcription. The letter values were chosen with these recordings in view. It does badly where spelling is far from sound. Scripts other than Latin need <code>pip install "ciada[any]"</code>.</p></div>
-<div><h3>Your own sounds</h3><p>If you have the pronunciation of each word in IPA, pass it as <code>sounds=</code> and no reader is used.</p></div>
-</div></section>
-<section style="margin-bottom:96px"><div class="scroll"><table><thead><tr><th>Language</th><th>Own name</th><th>Code</th><th>How it is read</th><th>Checked on edges from people</th></tr></thead><tbody>{rows}</tbody></table></div></section>"""
-    page("languages/", "Languages Ciada can align", "All 102 languages Ciada reads, how each one is read, and which were checked on word edges from people.", body)
+<section><h1>One model, every language</h1>
+<p class="lead">Traditional aligners need a separate model and dictionary for each language. Ciada uses one {SIZE_MB} MB model for all of them.</p>
+<div class="intro"><p>That covers more than 1,000 languages: {len(NAMES)} have their own spelling rules, and the rest are read letter by letter. A new language needs no training. This command aligns Yucatec Maya:</p>
+<pre>ciada recording.mp3 script.txt yua</pre></div></section>
+
+<section><div class="intro"><h2>Unseen languages</h2>
+<p>On seven languages outside its training data, Ciada places {u["ciada"]}% of word edges within 25 milliseconds. Meta’s aligner, a 1.26 GB model for over 1,100 languages, places {u["mms"]:.1f}%.</p></div>
+{dots([{**r, "set": r["where"], "what": ""} for r in u["rows"]], {"ciada": u["ciada"], "mms": u["mms"]}, ("mms", "Meta MMS", "Meta MMS aligner"), 20, 95)}
+<p class="note" style="margin-top:22px">{u["clips"]} field recordings from <a href="https://doreco.huma-num.fr/">DoReCo</a>, with word times corrected by hand. Some settings, such as the sound assigned to each letter, were chosen with these recordings in view, so results on a new language may be slightly lower. Meta’s marks tend to begin late and end early. Within 100 ms, it reaches {u["within"]["mms"][2]}% and Ciada {u["within"]["ciada"][2]:.1f}%.</p></section>
+
+<section style="margin-bottom:96px"><div class="intro"><h2>{len(NAMES)} supported languages</h2>
+<p>Ciada includes spelling rules for these languages. A black dot marks the {len(seen)} tested against word edges that people placed or corrected. For the others, only the fit between the reading and real recordings has been checked. <a href="{GITHUB}/blob/main/docs/LANGUAGES.md">Details by language</a></p></div>
+<ul class="all">{items}</ul>
+<div class="intro" style="margin:56px 0 0"><p>{", ".join(f"{esc(NAMES[c][0])} (<code>{more[c]}</code>)" for c in list(more)[:3])} and {esc(NAMES["th"][0])} (<code>{more["th"]}</code>) need an additional package. So do unlisted languages in other scripts (<code>ciada[any]</code>).</p>
+<p>Arabic, Urdu, Persian, Pashto, Sindhi and Hebrew are written without short vowels, so Ciada infers them from the recording. Accuracy is lower where spelling is far from sound, as in Danish, Irish, Welsh and Norwegian.</p></div></section>"""
+    page("languages/", "One model for every language", f"Ciada aligns any written language with one {SIZE_MB} MB model and no dictionary: {u['ciada']}% of word edges within 25 ms on seven languages outside its training data, and {len(NAMES)} supported languages.", body)
 
 
-def docs() -> None:  # the same text as docs/GUIDE.md: change both
-    P = lambda s: f"<pre>{esc(s.strip())}</pre>"
+def docs() -> None:
+    """docs/GUIDE.md as a page: one row for each of its headings"""
+    def text(t: str) -> str:
+        t = re.sub(r"`([^`]+)`", r"<code>\1</code>", esc(t))
+        return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', t)
+
+    def blocks(md: str) -> str:
+        parts = re.split(r"```\w*\n(.*?)```", md, flags=re.S)
+        return "".join(f"<pre>{esc(p.rstrip())}</pre>" if i % 2 else "".join(f"<p>{text(q)}</p>" for q in p.strip().split("\n\n") if q) for i, p in enumerate(parts))
+
+    first, *rest = (ROOT / "docs/GUIDE.md").read_text(encoding="utf-8").split("\n## ")
+    _, lead, install = first.split("\n\n", 2)
+    rows = "".join(f"<div><h3>{text(h)}</h3><div>{blocks(b)}</div></div>\n" for h, b in [("Install", install)] + [r.split("\n", 1) for r in rest])
     body = f"""
 <section style="margin-bottom:96px"><h1>Docs</h1>
-<p class="lead">Python 3.10 or later on macOS, Linux or Windows. The models are inside the package, so nothing is downloaded after the install.</p>
+<p class="lead">{text(lead)}</p>
 <div class="rows">
-<div><h3>Install</h3><div>{P("pip install ciada")}<p>Or run it once without installing, with <a href="https://docs.astral.sh/uv/">uv</a>:</p>{P('uvx ciada clip.wav "what was said" en')}</div></div>
-<div><h3>From a terminal</h3><div>{P('''ciada clip.wav "¿Dónde está la biblioteca?" es
-ciada talk.mp3 script.txt en -o talk.srt -o talk.TextGrid''')}<p>The text can be written in the command or kept in a file. Without <code>-o</code> a table is printed. File kinds: <code>.srt</code>, <code>.vtt</code>, <code>.TextGrid</code>, <code>.json</code>, <code>.csv</code>, and <code>.txt</code> for Audacity labels. WAV, FLAC, Ogg and MP3 are read directly.</p></div></div>
-<div><h3>From Python</h3><div>{P('''import ciada
-
-result = ciada.align("clip.wav", "¿Dónde está la biblioteca?", "es")
-
-for word in result.words:
-    print(word.text, word.start, word.end, word.end_margin)
-    for sound in word.sounds:
-        print("   ", sound.ipa, sound.start, sound.end)
-
-result.save("clip.srt")''')}<p>Times are in seconds. The audio can also be an array of samples with its rate, <code>(samples, 44100)</code>.</p></div></div>
-<div><h3>Is the text right?</h3><div>{P('''result = ciada.align("clip.wav", text, "en", check=True)
-
-result.warning                                # set when text and audio do not belong together
-[w.text for w in result.words if not w.said]  # words that were never said
-result.uncovered                              # speech the text does not have, in long recordings''')}</div></div>
-<div><h3>Many recordings</h3><div>{P('''if __name__ == "__main__":
-    pairs = ((path, text) for path, text in corpus)          # any number of them
-    for result in ciada.align_each(pairs, "en", workers=8):  # an Alignment, or the error of that file
-        ...''')}<p>Several run at once, each in a process of its own, and come back in order. <code>align_each</code> hands over each result as soon as it is ready and takes the recordings a few at a time. A file that cannot be read, or that takes its process down, comes back as an error, and the rest carry on. <code>align_many</code> does the same and returns a list at the end.</p></div></div>
-<div><h3>While the audio arrives</h3><div>{P('''live = ciada.Live("el gato duerme en la cama", "es")
-
-for chunk in microphone:            # 16 kHz samples, any size
-    for word in live.feed(chunk):   # words that are now final
-        print(word.text, word.start, word.end)
-
-rest = live.finish()''')}<p>A word is final about 0.6 seconds after it was said. This part is experimental.</p></div></div>
-<div><h3>Matching a corpus with tight marks</h3><div>{P('result = ciada.align("clip.wav", text, "en").tightened()')}<p>Some corpora mark a word right where the sound stops, and cut their files at the first and last word. <code>tightened()</code> moves edges beside a pause 10 ms into the word, and takes a first or last word within 0.1 seconds of the file's end to that end.</p></div></div>
-<div><h3>Your own pronunciations</h3><div>{P('''ciada.align("clip.wav", "guten Morgen", sounds=[
-    ["ɡ", "uː", "t", "ə", "n"],
-    ["m", "ɔ", "ɐ", "ɡ", "ə", "n"],
-])''')}<p>One list of IPA sounds per word. No reader is used, so any language works.</p></div></div>
-<div><h3>Chinese, Japanese, Thai and other scripts</h3><div>{P('''pip install "ciada[zh]"     # Mandarin
-pip install "ciada[yue]"    # Cantonese
-pip install "ciada[ja]"     # Japanese
-pip install "ciada[th]"     # Thai
-pip install "ciada[any]"    # languages without a reader, in other scripts
-pip install "ciada[all]"    # all of these''')}</div></div>
-<div><h3>In a web page</h3><div>{P('''import { load } from "@moglearn/ciada";
-
-const ciada = await load();
-const { result, files } = await ciada.align(file, "what was said", "en");''')}<p>This is what the <a href="../demo/">demo</a> runs. The page must be served with the headers <code>Cross-Origin-Opener-Policy: same-origin</code> and <code>Cross-Origin-Embedder-Policy: require-corp</code>.</p></div></div>
-<div><h3>Docker</h3><div>{P('docker run --rm -v "$PWD:/work" ghcr.io/moglearn/ciada clip.wav script.txt en -o clip.srt')}</div></div>
-</div></section>"""
-    page("docs/", "Ciada docs", "Install Ciada and align a recording from a terminal, from Python or in a web page.", body)
+{rows}</div></section>"""
+    page("docs/", "Ciada docs", "Install Ciada and align a recording in any language from a terminal, from Python or in a web page.", body)
 
 
 def missing() -> None:

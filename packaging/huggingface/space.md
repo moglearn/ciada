@@ -1,7 +1,7 @@
 ---
 title: Ciada
 emoji: 🎙️
-colorFrom: green
+colorFrom: yellow
 colorTo: gray
 sdk: static
 app_file: demo/index.html
