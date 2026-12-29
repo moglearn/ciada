@@ -1,6 +1,7 @@
 ---
 license: apache-2.0
 library_name: ciada
+pipeline_tag: automatic-speech-recognition
 tags: [forced-alignment, speech, phonetics, word-timestamps, onnx]
 language: @CODES@
 ---
