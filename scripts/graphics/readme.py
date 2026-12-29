@@ -38,29 +38,49 @@ def poster(w: int, h: int, body: str, label: str, round_: int = 28) -> str:
             f'<g clip-path="url(#c)"><rect width="{w}" height="{h}" fill="{SUN}"/>{body}</g></svg>\n')
 
 
-def hero(name: str, slim: bool = False, card: bool = False) -> None:
-    """The name, the title and the four figures; card: the picture other sites show with a link"""
+def figures() -> list[tuple[str, str, str]]:
     fewer = round(100 * (AVG["ciada"] - AVG["mfa"]) / (100 - AVG["mfa"]))
-    cells = [(f"{fewer}%", "fewer misplaced", "word edges than MFA"), (f'{SPEED["ciada"]}×', "real time on", "a laptop CPU"),
-             ("1,000+", "languages,", "102 built in"), (f"{cards.FILES[0][1]} MB", "one model for", "every language")]
+    return [(f"{fewer}%", "fewer misplaced", "word edges than MFA"), (f'{SPEED["ciada"]}×', "real time on", "a laptop CPU"),
+            ("1,000+", "languages,", "102 built in"), (f"{cards.FILES[0][1]} MB", "one model for", "every language")]
+
+
+def label() -> str:
+    return f"Ciada. {TITLE}. " + " ".join(f"{a} {b} {c}." for a, b, c in figures())
+
+
+def sign(x: float, y: float, tall: float) -> str:
+    art = logo.wordmark("#000")
+    _, _, vw, vh = map(float, art.split('viewBox="')[1].split('"')[0].split())
+    return art.replace("<svg ", f'<svg x="{x}" y="{y}" width="{tall * vw / vh:.1f}" height="{tall}" ')
+
+
+def hero(name: str, slim: bool = False) -> None:
+    """The name, the title from edge to edge, and the four figures on an even grid"""
     if slim:
-        w, h, pad, tall, size, top = 620, 690, 38, 36, 78, 190
-        spots, big, small = [(pad, 414), (334, 414), (pad, 582), (334, 582)], 60, 24
+        w, h, pad, gap, tall, across, big, small, tops = 620, 676, 40, 28, 32, 2, 50, 22, (312, 494)
+        size, rows = 66, (("Ridiculously good", 182), ("forced alignment", 246))
     else:
-        w, h, pad, tall, size, top = 1200, 654, 60, 42, 124, 262
-        spots, big, small = [(pad, 530), (384, 530), (672, 530), (972, 530)], 66, 24
-    if card:
-        h, pad, top, spots = 630, 56, 250, [(x, 512) for x, _ in spots]
-    sign = logo.wordmark("#000")
-    _, _, vw, vh = map(float, sign.split('viewBox="')[1].split('"')[0].split())
-    body = sign.replace("<svg ", f'<svg x="{pad}" y="{pad}" width="{tall * vw / vh:.1f}" height="{tall}" ')
-    body += line(TITLE.split(" forced")[0], pad - size * .05, top, size, 400, -.055) + line("forced alignment", pad - size * .02, top + size * .95, size, 400, -.055)
-    for (x, at), (a, b, c) in zip(spots, cells):
+        w, h, pad, gap, tall, across, big, small, tops = 1200, 536, 64, 32, 32, 4, 50, 20, (338,)
+        _, wide, upem = logo.outline(TITLE, 400, -.05)
+        size = (w - 2 * pad + 7) * upem / wide  # the letters' own margins take the 10
+        rows = ((TITLE, 258),)
+    cell = (w - 2 * pad - (across - 1) * gap) / across
+    body = sign(pad, pad - 2, tall) + "".join(line(t, pad - size * (.05 if t[0] == "f" else .075), y, size, 400, -.05) for t, y in rows)
+    for i, (a, b, c) in enumerate(figures()):
+        x, y = pad + i % across * (cell + gap), tops[i // across]
+        body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="1.25"/>'
+        body += line(a, x - big * .04, y + big * 1.3, big, 400, -.045) + line(b, x, y + big * 1.3 + small * 1.85, small) + line(c, x, y + big * 1.3 + small * 3.2, small)
+    (OUT / name).write_text(poster(w, h, body, label()), encoding="utf-8")
+
+
+def card(name: str) -> None:
+    """The picture other sites show with a link"""
+    w, h, pad, size, big, small, at = 1200, 630, 56, 124, 66, 24, 512
+    body = sign(pad, pad, 42)
+    body += line(TITLE.split(" forced")[0], pad - size * .05, 250, size, 400, -.055) + line("forced alignment", pad - size * .02, 250 + size * .95, size, 400, -.055)
+    for x, (a, b, c) in zip((60, 384, 672, 972), figures()):
         body += line(a, x - big * .04, at, big, 500, -.05) + line(b, x, at + small * 1.7, small, 400) + line(c, x, at + small * 3, small, 400)
-    art = poster(w, h, body, f"Ciada. {TITLE}. " + " ".join(f"{a} {b} {c}." for a, b, c in cells), 0 if card else 28)
-    if card:
-        return render(html(art, ""), ROOT / name, w, h, 1)
-    (OUT / name).write_text(art, encoding="utf-8")
+    render(html(poster(w, h, body, label(), 0), ""), ROOT / name, w, h, 1)
 
 
 LOW, HIGH = 50, 100
@@ -171,8 +191,8 @@ def icon(size: int, file: str) -> None:
 
 if __name__ == "__main__":
     jobs = [
-        (hero, "hero.svg", False), (hero, "hero-compact.svg", True),
-        (hero, "site/assets/card.jpg", False, True),
+        (hero, "title.svg", False), (hero, "title-compact.svg", True),
+        (card, "site/assets/card.jpg"),
         (chart, "edges.png", 1000, False), (chart, "edges-compact.png", 620, True),
         (noise, "noise.png", 1000), (noise, "noise-compact.png", 620),
         (wall, "languages.png", 1000, 23, 112, 44), (wall, "languages-compact.png", 620, 23, 70, 36),
