@@ -142,7 +142,7 @@ It also removes room echo, [runs in a web page](docs/GUIDE.md#in-a-web-page) and
 | **Numbers** | "$3.50", "1996" and "km/h" can stay as written, in 29 languages. Japanese numbers are read one way. |
 | **Echo** | Room echo is detected and removed. Echoey recordings take about a third longer. |
 | **Many files** | `ciada.align_each(pairs, "es")` runs several at once. A broken file comes back as an error, and the rest continue. |
-| **Live audio** | `ciada.Live` aligns while the audio arrives. A word is final about 0.6 seconds after it was said. This part is experimental. |
+| **Live audio** | `ciada.Live` aligns while the audio arrives. A word is usually final about 0.7 seconds after it was said. This part is experimental. |
 
 In the hour-long test, 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip. Memory and time grow evenly with the length: 9.8 hours in one file took 5 minutes and 7.2 GB.
 

@@ -10,18 +10,23 @@ import os
 LINE = 42  # letters on one line of a subtitle, which has two at most
 LONGEST = 6.0  # seconds one subtitle stays
 PAUSE = 0.7  # seconds of silence that end one
-_ENDS = tuple(".!?…。！？؟۔।")
+_ENDS = tuple(".!?…。！？؟۔।։።፧។။")
+_QUOTES = "\"'“”‘’…"
 
 
 def _unspaced(char: str) -> bool:
-    """Written without spaces: Chinese, Japanese, Thai, Lao, Burmese, Khmer, and the punctuation of the first two."""
+    """Written without spaces: Chinese, Japanese, Thai, Lao, Burmese, Khmer, and the wide punctuation of the first two."""
     c = ord(char)
-    return 0x0E00 <= c < 0x0F00 or 0x1000 <= c < 0x10A0 or 0x1780 <= c < 0x1800 or 0x3000 <= c < 0x3100 or 0xFF00 <= c < 0xFFF0 or char in "“”‘’…" or 0x3400 <= c < 0xA000 or 0x20000 <= c < 0x32000
+    return 0x0E00 <= c < 0x0F00 or 0x1000 <= c < 0x10A0 or 0x1780 <= c < 0x1800 or 0x3000 <= c < 0x3100 or 0xFF00 <= c < 0xFFF0 or 0x3400 <= c < 0xA000 or 0x20000 <= c < 0x32000
 
 
 def _gap(before: str, after: str) -> str:
     """What stands between two words: a space, but not within writing that has none, nor beside its wide punctuation."""
     a, b = before[-1], after[0]
+    if a in _QUOTES or b in _QUOTES:  # English and Chinese share these: what they stand beside tells
+        a, b = before.rstrip(_QUOTES)[-1:] or b, after.lstrip(_QUOTES)[:1] or a
+        if a in _QUOTES or b in _QUOTES:
+            a = b = next((c for c in (a, b) if c not in _QUOTES), " ")
     wide = lambda c: 0x3000 <= ord(c) < 0x3040 or 0xFF00 <= ord(c) < 0xFF66
     return "" if _unspaced(a) and _unspaced(b) or wide(a) or wide(b) else " "
 
@@ -48,6 +53,11 @@ def _fits(text: str) -> bool:
     return all(sum(2 if _unspaced(c) else 1 for c in line) <= LINE for line in _wrap(text).split("\n"))
 
 
+def _ends_sentence(word: str) -> bool:
+    word = word.rstrip("\"'“”’»)]」』）")
+    return word.endswith(_ENDS) or word.endswith((";", "\u037e")) and any("Ͱ" <= c <= "Ͽ" or "ἀ" <= c <= "῾" for c in word[:-1])  # a Greek question
+
+
 def captions(words) -> list[list]:
     """The words that were said, cut into subtitles: at the end of a sentence, at a pause, or when one is full."""
     out: list[list] = []
@@ -60,7 +70,7 @@ def captions(words) -> list[list]:
             or w.start - last[-1].end > PAUSE
             or w.end - last[0].start > LONGEST
             or not _fits(join([x.text for x in last] + [w.text]))
-            or last[-1].text.rstrip("\"'”’»)").endswith(_ENDS)
+            or _ends_sentence(last[-1].text)
         ):
             out.append([w])
         else:

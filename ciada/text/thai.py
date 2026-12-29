@@ -7,6 +7,8 @@ time. Tones and vowel length are dropped: they do not move word edges.
 
 from __future__ import annotations
 
+import re
+
 # consonant -> (sound opening a syllable, sound closing one)
 _C: dict[str, tuple[str, str]] = {}
 for _letters, _open, _close in (
@@ -71,7 +73,7 @@ def _clean(word: str) -> str | None:
 
 def read_thai(word: str) -> list[str] | None:
     """Sounds of one Thai word, or None if it holds anything but Thai letters."""
-    word = str(word).strip()
+    word = re.sub("\u0e4d([\u0e48-\u0e4b]?)\u0e32", "\\1\u0e33", re.sub("([\u0e48-\u0e4b])\u0e4d\u0e32", "\\1\u0e33", str(word).strip()))  # ำ typed as two characters
     if word in _RESPELLED:
         word = _RESPELLED[word]
     else:

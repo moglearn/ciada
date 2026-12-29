@@ -368,7 +368,7 @@ def test_an_exception_that_cannot_be_copied_is_put_into_words():
 # ---------------------------------------------------------------- live
 def test_live_keeps_no_audio_once_the_text_is_done():
     live = ciada.Live("hola", "es")
-    live.words = [Word("hola", 0.1, 0.4)]
+    live._final([Word("hola", 0.1, 0.4)])
     for _ in range(200):
         assert live.feed(np.zeros(16000, np.float32)) == []
     assert len(live._audio) == 0 and live.duration == 200.0

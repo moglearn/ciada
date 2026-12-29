@@ -189,10 +189,10 @@ SAY = {
               "h": "hours|hour|h", "hr": "hours|hour", "hrs": "hours", "min": "minutes|minute", "s": "seconds|second|s", "sec": "seconds", "ms": "milliseconds", "mph": "miles per hour|m p h|miles an hour", "kph": "kilometers per hour|k p h",
               "km2": "square kilometers|kilometers squared", "m2": "square meters|meters squared", "mm2": "square millimeters|millimeters squared|millimeter squared", "cm2": "square centimeters", "m3": "cubic meters",
               "ha": "hectares|hectare", "gb": "gigabytes|gigabyte|gigs|g b", "mb": "megabytes|megabyte|m b", "tb": "terabytes|t b", "kb": "kilobytes|k b", "hz": "hertz", "khz": "kilohertz", "mhz": "megahertz", "ghz": "gigahertz", "kw": "kilowatts", "mw": "megawatts", "w": "watts|w", "v": "volts|v",
-              "k": "thousand|k", "bn": "billion", "x": "by|times|x", "pm": "p m", "am": "a m", "p.m": "p m", "a.m": "a m"},
+              "k": "thousand|k", "bn": "billion", "x": "by|times|x", "pm": "p m", "am": "/eɪ/ /ɛ.m/", "p.m": "p m", "a.m": "/eɪ/ /ɛ.m/"},
         short={"mr": "mister", "mrs": "missus", "ms": "miz", "dr": "doctor|drive", "st": "saint|street", "prof": "professor", "vs": "versus", "etc": "et cetera", "jr": "junior", "sr": "senior", "no": "no|number", "nos": "numbers", "e.g": "e g|for example", "i.e": "i e|that is",
                "ft": "feet|featuring|fort", "mt": "mount", "gen": "general", "sen": "senator", "rep": "representative", "gov": "governor", "lt": "lieutenant", "col": "colonel", "sgt": "sergeant", "capt": "captain", "rev": "reverend", "ave": "avenue", "blvd": "boulevard", "rd": "road",
-               "dept": "department", "inc": "incorporated|inc", "corp": "corporation|corp", "ltd": "limited", "co": "company|co", "approx": "approximately", "wwi": "world war one", "wwii": "world war two", "est": "established|est", "fig": "figure", "vol": "volume", "a.m": "a m", "p.m": "p m", "&": "and", "#": "number|hash"},
+               "dept": "department", "inc": "incorporated|inc", "corp": "corporation|corp", "ltd": "limited", "co": "company|co", "approx": "approximately", "wwi": "world war one", "wwii": "world war two", "est": "established|est", "fig": "figure", "vol": "volume", "a.m": "/eɪ/ /ɛ.m/", "p.m": "p m", "&": "and", "#": "number|hash"},
         month="january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec",
         letters={"a": "/e.ɪ/", "b": "/b.i/", "c": "/s.i/", "d": "/d.i/", "e": "/i/", "f": "/ɛ.f/", "g": "/dʒ.i/", "h": "/e.ɪ.tʃ/", "i": "/a.ɪ/", "j": "/dʒ.e.ɪ/", "k": "/k.e.ɪ/", "l": "/ɛ.l/", "m": "/ɛ.m/", "n": "/ɛ.n/", "o": "/o.ʊ/", "p": "/p.i/", "q": "/k.j.u/",
                  "r": "/ɑ.ɹ/", "s": "/ɛ.s/", "t": "/t.i/", "u": "/j.u/", "v": "/v.i/", "w": "/d.ʌ.b.ə.l.j.u/", "x": "/ɛ.k.s/", "y": "/w.a.ɪ/", "z": "/z.i/|zed"},
@@ -336,15 +336,17 @@ _PAIRS = {  # short forms written as two tokens
     "fr": {("av", "j.-c"): ("avant", "jésus christ"), ("apr", "j.-c"): ("après", "jésus christ")},
     "de": {("v", "chr"): ("vor", "christus"), ("n", "chr"): ("nach", "christus"), ("z", "b"): ("zum", "beispiel"), ("d", "h"): ("das", "heißt"), ("u", "a"): ("unter", "anderem")},
 }  # fmt: skip
+NOTE = re.compile(r"(?<=[^\W\d_].)(?:\[\d{1,3}\])+(?=\W*$)|(?<=[^\W\d_])(?:\[\d{1,3}\])+(?=\W*$)|(?<=[^\W\d_]{3})[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?=\W*$)|(?<=[^\W\d_][^\w\s])[⁰¹²³⁴⁵⁶⁷⁸⁹]+$")  # city.[1], city¹: the number of a footnote
 _POWERS = str.maketrans("²³№", "23#")
 _MILLION = {"en": "million", "de": "millionen", "nl": "miljoen", "fr": "millions|million", "es": "millones|millón", "pt": "milhões|milhão", "it": "milioni|milione", "ko": "백만", "ru": "миллионов|миллиона|миллион"}
 _TO_THE = {"en": ("squared", "cubed"), "de": ("hoch zwei", "hoch drei"), "fr": ("au carré", "au cube"), "es": ("al cuadrado", "al cubo"), "it": ("al quadrato", "al cubo"), "pt": ("ao quadrado", "ao cubo")}
 _OF = {"es": "de ", "pt": "de ", "fr": "de ", "it": "di "}  # tres millones de dólares
 _UNDOTTED = {"fr": "mme mlle dr st ste", "es": "dr dra", "pt": "dr dra", "de": "dr"}  # short forms often written without their dot: Mme Dupont
-_SPOKEN = "%‰$€£¥￥₹₩₽₺°º℃℉&+=#"
-_PIECE = re.compile(r"(?P<num>\d+(?:[.,:'’]\d+)*)|(?P<word>[^\W\d_]+(?:[.'’][^\W\d_]+)*)|(?P<sign>[%s])|(?P<dash>[-–—−~～〜])|(?P<slash>/)" % re.escape(_SPOKEN))
+SPOKEN = "%‰$€£¥￥₹₩₽₺°º℃℉&+=#"
+_PIECE = re.compile(r"(?P<num>\d+(?:[.,:'’]\d+)*)|(?P<word>[^\W\d_]+(?:[.'’][^\W\d_]+)*)|(?P<sign>[%s])|(?P<dash>[-–—−~～〜])|(?P<slash>/)" % re.escape(SPOKEN))
 _SCALE = re.compile(r"^(mi|bi|tri)l(l?[ijy][oóõauü]|l[oó]n|h[ãõ])|^mil$|^мил|^міль|^млн|^млрд|^mrd|^mio|^mln|^bn$|^thousand|^tausend|^triệu|^tỷ|^juta|^miliar|^tisíc")
 _WORDLIKE = re.compile(r"^(?!.*[^AEIOUYАЕЁИОУЫЭЮЯ]{3})(?=.*[AEIOUYАЕЁИОУЫЭЮЯ])(.{4,}|[^AEIOUYАЕЁИОУЫЭЮЯ]?[AEIOUYАЕЁИОУЫЭЮЯ][^AEIOUYАЕЁИОУЫЭЮЯ][AEIOUYАЕЁИОУЫЭЮЯ]?)$")  # initials that may be said as a word: NATO, UNO, not NBA
+_VOWELS = re.compile("[AEIOUYÄÖÜÅÆØАЕЁИОУЫЭЮЯІЇЄΑΕΗΙΟΥΩ]")
 _ROMAN = re.compile(r"^(?=[IVXLCDM])M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$")
 LANGUAGES = tuple(sorted(SAY))
 
@@ -600,6 +602,35 @@ def _in_capitals(words: Sequence[str]) -> set[int]:
     return out
 
 
+DOTTED_DATES = ("de", "nb", "da", "sv", "fi", "cs", "pl", "ru", "uk", "bg", "tr", "ro", "hu")  # 24.12. is a day in these
+_RATHER = 5  # a way written this many times stands that many places ahead of the next one
+
+
+def _shouted(core: str, language: str, after: str) -> list[list[str]] | None:
+    """A short word of a passage in capitals: read as a word, or it was in capitals before (SPD, XXI). The recording tells."""
+    if language in JOINED or not core.isalpha() or not (1 < len(core) < 6 or core in "VX" and language in ("es", "fr", "it", "pt")):
+        return None
+    word = [core.lower()] if len(core) > 1 else []
+    spelled = [] if len(core) > 3 and _WORDLIKE.search(core) else _spelled(core, language)
+    ways = word * _RATHER + spelled if _VOWELS.search(core) or not spelled else spelled
+    if core.isascii() and _ROMAN.fullmatch(core) and _roman(core) < 100:
+        n = _roman(core)
+        ways = ways + list(count(n, language, 3)) + _ordinal(n, language, after.strip(".,"))
+    return [ways] if set(ways) != set(word) else None
+
+
+def _address(core: str, language: str) -> list[list[str]] | None:
+    """www.example.org, example.com: with the dots said or left out."""
+    if not re.fullmatch(r"(?:www\.)?\w[\w-]*(?:\.\w[\w-]*)*\.[a-z]{2,}", core) or not re.search(r"^www\.|\.(?:com|org|net|edu|gov|info)$", core):
+        return None
+    out: list[list[str]] = []
+    for part in core.split("."):
+        if out:
+            out.append((["dot"] if language == "en" else _ways(SAY[language]["point"])) + [""])
+        out.append(_spelled(part, language) + [part] if part == "www" or len(part) == 2 else [part])
+    return out
+
+
 def _token(token: str, language: str, before: str, after: str, loud: bool = False) -> list[list[str]] | None:
     """The parts of one token, or None when the language's reader should read it as it stands."""
     say = SAY[language]
@@ -633,14 +664,21 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
             return [months]
     pieces = [(m.lastgroup, m.group()) for m in _PIECE.finditer(text)]
     after_number = bool(re.search(r"\d\W*$", before.translate(_POWERS)))
-    if loud and not any(c.isdigit() or c in _SPOKEN for c in text):
-        return None
-    core = re.sub(r"^[^\w%s]+|[^\w%s]+$" % ((re.escape(_SPOKEN),) * 2), "", text)
+    dotted = re.fullmatch(r"(?:[^\W\d_]\.){2,}[^\W\d_]?", text.strip("()[],;:'\"’"))  # U.S., J.K.
+    core = re.sub(r"^[^\w%s]+|[^\w%s]+$" % ((re.escape(SPOKEN),) * 2), "", text)
     after_number = after_number or bool(_SCALE.match(before.lower()))
     if after_number and core.isalpha() and core in say["money"]:  # 500 Kč
         return [_ways(say["money"][core])]
     if (after_number or re.search(r".[23]$", core)) and core.lower() in say["unit"]:
         return [_ways(say["unit"][core.lower()])]
+    a, slash, b = core.partition("/")
+    if slash and b.lower() in say["unit"]:
+        if a.lower() in say["unit"] and (after_number or len(core) > 3):  # km/h
+            return [_ways(say["unit"][a.lower()]), _ways(say["per"]), _ways(say["unit"][b.lower()])]
+        if len(b) < 3 < len(a) and a.isalpha():  # miles/h
+            return [[a], _ways(say["per"]), _ways(say["unit"][b.lower()])]
+    if loud and not dotted and not any(c.isdigit() or c in SPOKEN for c in text):
+        return _shouted(re.sub(r"^\W+|\W+$", "", text), language, after)
     if not any(k == "num" for k, _ in pieces):
         if after_number and re.fullmatch(r"°?[CF]", core) and "°" + core[-1] in say["sign"]:
             return [_ways(say["sign"]["°" + core[-1]])]
@@ -661,24 +699,24 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
         m = re.fullmatch(r"([IVX]+)(er|re|e|è?me)", core) if language == "fr" else None
         if m and _ROMAN.fullmatch(m[1]):
             return [_ordinal(_roman(m[1]), "fr")]
-        dotted = re.fullmatch(r"(?:[^\W\d_]\.){2,}[^\W\d_]?", text.strip("()[],;:'\"’"))  # U.S., J.K.
         if language in ("zh", "yue") and core.isascii() and core.isupper() and len(core) < 6:
             return [_spelled(re.sub(r"[\W_]", "", core), language)]
         if (dotted or core.isupper() and 2 <= len(core) <= 5 and core.isalpha()) and language not in JOINED:
             letters = core.replace(".", "")
             spelled = _spelled(letters, language)
-            if spelled and not loud:
+            if spelled:
                 if dotted or not _WORDLIKE.search(letters):
                     return [spelled]
                 return [[letters.lower()] + spelled if len(letters) > 3 else spelled + [letters.lower()]]
+        address = _address(core, language)
+        if address:
+            return address
         parts = [w for k, w in pieces if k == "word"]
-        if not loud and len(parts) > 1 and language not in JOINED and any(w.isupper() and len(w) < 6 for w in parts) and all(k in ("word", "dash") for k, _ in pieces):  # US-Dollar
+        if not loud and len(parts) > 1 and language not in JOINED and any(w.isupper() and len(w) < 6 for w in parts) and all(k in ("word", "dash", "slash") for k, _ in pieces):  # US-Dollar, CDU/CSU
             return [((_spelled(w, language) if len(w) == 1 else (_token(w, language, "", "") or [[]])[0]) or [w.lower()]) if w.isupper() else [w.lower()] for w in parts]
         if len(parts) > 1 and language not in JOINED and [k for k, _ in pieces] == ["word", "sign", "word"] and pieces[1][1] == "&":  # Q&A, AT&T
             one = lambda w: (_spelled(w, language) if w.isupper() and len(w) < 4 else []) + [w.lower()]
             return [one(parts[0]), _ways(say["and_"]), one(parts[1])]
-        if after_number and len(parts) == 2 and [k for k, _ in pieces] == ["word", "slash", "word"] and all(w.lower() in say["unit"] for w in parts):
-            return [_ways(say["unit"][parts[0].lower()]), _ways(say["per"]), _ways(say["unit"][parts[1].lower()])]
         return None
 
     out: list[list[str]] = []
@@ -718,6 +756,11 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
                         forms += _mix([[months[month - 1]], d], most=3) if language == "en" else _mix([d, ["de"] if language in ("es", "pt") else [""], [months[month - 1]]], most=3)
                 forms += _mix([list(count(a, language, 1)), list(count(b, language, 1))])
                 return [forms, _whole(year, language)]
+            date = re.fullmatch(r"\W*(\d{1,2})\.(\d{1,2})\.\W*", text)
+            if date and say["month"] and language in DOTTED_DATES and 0 < int(date[1]) < 32 and 0 < int(date[2]) < 13:  # am 24.12.
+                a, b = int(date[1]), int(date[2])
+                day, month = _ordinal(a, language)[:2] + list(count(a, language, 2)), [say["month"].split()[b - 1], *_ordinal(b, language)[:2], *count(b, language, 2)]
+                return [_mix([day, month], most=8) + _number(f"{a}.{b}", language)[:4]]  # or figure 1.1 at the end of a sentence
             if nxt[0] == "dash" and i + 1 < len(pieces) and pieces[i + 1][0] == "word" and _suffix(pieces[i + 1][1], language):
                 i += 1
                 nxt = pieces[i]  # 3-й, 1970-talet
@@ -950,9 +993,24 @@ def readings(words: Sequence[str], language: str) -> dict[int, list[list[str]]]:
             out[k + 2] = [[of + w for w in money] + [""] + (money if of else [])]
             k += 3
             continue
-        if sign and not re.search(r"\d", words[k]) and re.match(r"\W*\d", at(k + 1)):  # US$ 30: thirty | dollars
+        behind = sign and re.search(r"\d\W*$", at(k - 1)) and (sign[-1] in "€₽₺" and code != "en" or sign.isalpha() and sign not in ("RM", "Rp", "Rs"))  # 100 kr 3 dagar
+        cents = re.fullmatch(r"\W*(\d+)[.,](\d\d)\W*", at(k + 1)) if sign and not re.search(r"\d", words[k]) and not behind and code not in JOINED else None
+        if cents and int(cents[2]):  # R$ 3,50: três | reais e cinquenta
+            small = list(count(int(cents[2]), code, 2))
+            out[k] = [list(count(int(cents[1]), code, 3)) + _number(f"{cents[1]}{'.' if code in POINT else ','}{cents[2]}", code)[:4]]
+            out[k + 1] = [_ways(say["money"][sign])[:2], small + _mix([[w for w in _ways(say["and_"]) if w][:1] or [""], small]) + _mix([small, _ways(say["cent"])[:1]] if say.get("cent") else [small]) + [""]]
+            k += 2
+            continue
+        if sign and not behind and not re.search(r"\d", words[k]) and re.match(r"\W*\d", at(k + 1)):  # US$ 30: thirty | dollars
             out[k], out[k + 1] = _token(at(k + 1), code, "", at(k + 2)) or [[""]], [_ways(say["money"][sign])]
             k += 2
+            continue
+        note = NOTE.search(words[k])
+        if note and (note[0][0] == "[" or words[k][: note.start()].strip("([\"'“„«").rstrip(".,;:!?)\"'”“»").lower() not in say["unit"]):
+            word = words[k][: note.start()]
+            number = [w for d in re.findall(r"\d+", unicodedata.normalize("NFKC", note[0])) for w in count(int(d), code, 1)]
+            out[k] = (_token(word, code, at(k - 1), at(k + 1), k in loud) or [[re.sub(r"^\W+|\W+$", "", word)]]) + [["", " ".join(number)]]
+            k += 1
             continue
         parts = _token(words[k], code, at(k - 1), at(k + 1), k in loud)
         if parts:

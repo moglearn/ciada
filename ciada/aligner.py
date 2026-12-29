@@ -111,13 +111,14 @@ class Alignment:
         new = copy.deepcopy(self)
         said = [w for w in new.words if w.said]
         old = [(w.start, w.end) for w in said]
+        others = [(x.start, x.end) for x in self.extra] + list(self.uncovered)
         for i, (w, (a, b)) in enumerate(zip(said, old)):
             most, into = min(pause, (b - a) / 3), min(pause if start is None else start, (b - a) / 3)
-            before = old[i - 1][1] if i else 0.0
+            before = max([old[i - 1][1] if i else 0.0] + [x for _, x in others if x <= a + _GAP])  # the end of what was said before it, in the text or not
             if i == 0 or a - before > _GAP:
                 if closure and w.sounds and w.sounds[0].ipa[:1] in _STOPS:
                     into = -min(closure, a - before)
-                w.start = 0.0 if i == 0 and a < file_edge else round(a + into, 4)
+                w.start = 0.0 if i == 0 and a < file_edge and not before else round(a + into, 4)
             if i == len(said) - 1 or old[i + 1][0] - b > _GAP:
                 w.end = round(self.duration, 4) if i == len(said) - 1 and self.duration - b < file_edge else round(b - most, 4)
             for s in w.sounds:
@@ -205,7 +206,7 @@ def split(text: str, language: str | None = None) -> list[str]:
         text = re.sub(r"(?<=[、。！？])(?=\S)", " ", text)
     tokens = text.split()
     digit = lambda i: 0 <= i < len(tokens) and any(c.isdigit() for c in tokens[i])
-    said = lambda i, t: code in numbers.LANGUAGES and (t == "&" or (t.strip("(),.;:\"”“»«") in tuple("%°$€£¥₹₩₽₺№") and (digit(i - 1) or digit(i + 1)) or t == "+" and digit(i - 1) and digit(i + 1)))
+    said = lambda i, t: bool(code) and (t == "&" or (t.strip("(),.;:\"”“»«") in tuple("%°$€£¥₹₩₽₺№") and (digit(i - 1) or digit(i + 1)) or t == "+" and digit(i - 1) and digit(i + 1)))
     tokens = [t for i, t in enumerate(tokens) if lettered(t) or said(i, t)]
     if code in ("zh", "yue"):
         phone, pair = r"(?<!\d)0\d{1,3}-\d{3,4}(?:-\d{4})?(?!\d)", r"(?<![/~\d-])\d+(?:[.,]\d+)?[/~-]\d+(?:[.,]\d+)?(?![/~-]?\d)"  # 3-5天, 1/2; a date stays three numbers
@@ -345,6 +346,8 @@ def _foreign_name(word: str, own) -> list[str] | None:
     Short all-consonant runs are left alone: they are usually spelled out letter by letter, which the audio fills in better."""
     w = str(word).lower()
     lettered = lambda c: unicodedata.name(c, "").startswith(("LATIN", "GREEK", "CYRILLIC"))  # in other scripts the marks are no accents: バ is not ハ
+    if len(w) == 1 and w.isascii() and w.isalpha():
+        return _letter_name(w)  # the G of G7
     unaccented = "".join({"ł": "l", "ø": "o", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe"}.get(c, unicodedata.normalize("NFD", c)[0] if lettered(c) else c) for c in w)
     if unaccented != w and own(unaccented):
         return own(unaccented)  # a foreign accent on letters the reader knows
@@ -397,8 +400,8 @@ def ways_to_say(words: Sequence[str], language: str) -> dict[int, list[list[list
     for k, p in parts.items():
         found = []
         for ways in p:
-            readable = [s for s in (_in_sounds(w, sounds) for w in ways) if s is not None]
-            unique = list({tuple(s): s for s in readable}.values())
+            readable = {}  # by its sounds: the words first written that way. The same words again are there to keep the others behind
+            unique = [s for w in ways if (s := _in_sounds(w, sounds)) is not None and readable.setdefault(tuple(s), w) == w]
             if unique:
                 found.append(unique)
         if any(s for ways in found for s in ways) or not any(w for ways in p for w in ways):
@@ -439,14 +442,17 @@ def _open(words: Sequence[str], language: str) -> tuple[list, dict]:
     return share_silent(sounds, ways), ways
 
 
-_INNER = re.compile(r"(?<=[\w'’])[\"“”„«»()\[\]<>《》〈〉「」『』·,]+(?=\w)|(?<=[^\W\d_a-zA-Z])[‘’]+(?=[가-힣])")  # marks inside a word: “영향”을, 서울·부산
+_INNER = re.compile(r"(?<=[\w'’])[\"“”„«»()\[\]<>《》〈〉「」『』·,]+(?=\w)|(?<=[^\W\d_a-zA-Z])['‘’]+(?=[가-힣])")  # marks inside a word: “영향”을, 서울·부산
 _GLOSS = re.compile(r"(\w+)[(（]([^()（）]+)[)）](\w*)")  # 깁슨(Gibson)은: the part in brackets may be left unsaid
-_PARTS = re.compile(r"(?:[/\\+&]|(?<=\w)[-\u2010-\u2015_.\u2026](?=\w))+")
+_PARTS = re.compile(r"(?:[/\\+&]|(?<=\w)[-\u2010-\u2015_\u2026](?=\w)|(?<=\w)\.(?=[^\W\d])|(?<=[^\W\d])\.(?=\w))+")  # 2.5 stays whole
+
+
+_TONED = re.compile(r"(?:[^\W\d]+\d{1,2})+[^\W\d]*")
 
 
 def _spell(words: Sequence[str], language: str) -> list:
     """`_spell_whole`, with a compound written with a slash or a dash ("and/or", "x-ray") read part by part."""
-    words = [bare(w) for w in words]
+    words = [bare(numbers.NOTE.sub("", w)) for w in words]
     if language in RULE_LANGUAGES:
         words = [_INNER.sub("", w) for w in words]
     at = re.compile(r"[/\\]") if language in ("fr", "ru") else _PARTS  # these two readers know their dashes
@@ -457,7 +463,7 @@ def _spell(words: Sequence[str], language: str) -> list:
     for k, p in enumerate(parts):
         if len(p) > 1:
             pieces = _spell_whole(p, language)
-            if all(pieces):
+            if all(pieces) and not (language == "ja" and whole[k]):  # the dictionary knows Wi-Fi
                 whole[k] = [s for w in pieces for s in w]
     return whole
 
@@ -472,6 +478,9 @@ def _spell_whole(words: Sequence[str], language: str) -> list:
         return [simple.read(w, language) or _foreign_name(w, lambda t: simple.read(t, language)) for w in words]
     if language in letters.languages():
         return [s or simple.read_any(w) for w, s in zip(words, letters.default().read(words, language))]
+    lettered = [w for w in words if any(c.isalpha() for c in w)]
+    if 2 * sum(bool(_TONED.fullmatch(w)) for w in lettered) > len(lettered) > 1:  # spellings with a number for the tone: nda3 yo2o
+        words = [re.sub(r"\d", "", w) if _TONED.fullmatch(w) else w for w in words]
     return [simple.read_any(w) for w in words]
 
 
@@ -481,7 +490,7 @@ def read(words: Sequence[str], language: str, log_probs: np.ndarray, spelled: tu
     heard in its place, and a word is read another way (`OTHER_WAYS`) where the recording clearly has it."""
     sounds, ways = _open(words, language) if spelled is None else spelled
     sounds = settle(sounds, ways, log_probs, units)
-    if all(s is None for s in sounds) and any(c.isalpha() for w in words for c in w):
+    if all(s is None for s in sounds) and any(c.isalpha() for w in words if not simple.counts(w) for c in w):
         raise ValueError(f"none of the words could be read as {language!r}: check the language code, or pass sounds=")
     sounds = fill_unreadable(sounds, log_probs, units, symbol, weights=[max(len(bare(w)), 1) for w in words])
     find = OTHER_WAYS.get(known(language))
@@ -594,6 +603,8 @@ def _only_marks(words: Sequence[str], language: str) -> list[int]:
     """The items of a list that are punctuation and nothing else, as other tools cut sentences: ["hello", ",", "world"]."""
     marks = [k for k, w in enumerate(words) if not any(unicodedata.category(c)[0] in "LN" or c in "۽۾" for c in w)]
     signs = numbers.readings(words, language) if marks else {}  # a sign that is said: ["50", "%"]
+    if marks and language not in numbers.LANGUAGES:
+        signs = [k for k in marks if any(c in numbers.SPOKEN for c in words[k])]
     return [k for k in marks if k not in signs]
 
 

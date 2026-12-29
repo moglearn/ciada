@@ -29,7 +29,8 @@ _IBERIAN = "ch=tʃ ll=ʎ ñ=ɲ c/eiéí=s qu/eiéí=k qu=k.w gu/eiéí=g gü=g.w
 
 # code: (vowel letters, tables in the order they apply, later ones override)
 _TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
-    "de": ("aeiouyäöü", (_LATIN, "tsch=tʃ sch=ʃ chs=k.s ch=x ck=k ph=f qu=k.v ^sp=ʃ.p ^st=ʃ.t ie=iː ei=aɪ ai=aɪ eu=ɔʏ äu=ɔʏ au=aʊ ä=ɛ ö=ø ü=y ß=s z=ts tz=ts v=f w=v s/V=z ss=s th=t dt=t ng=ŋ nk=ŋ.k "
+    "de": ("aeiouyäöü", (_LATIN, "tsch=tʃ sch=ʃ chs=k.s chst=x.s.t sechst=z.ɛ.k.s.t wachst=v.a.k.s.t wächst=v.ɛ.k.s.t wechst=v.ɛ.k.s.t ^geh/aouäöü=g.ə.h ^beh/V=b.ə.h ^unge=ʊ.n.g.ə "
+                         "^angeb=a.n.g.ə.b ^angef=a.n.g.ə.f ^angeg=a.n.g.ə.g ^angeh=a.n.g.ə.h ^angek=a.n.g.ə.k ^angem=a.n.g.ə.m ^angeno=a.n.g.ə.n.o ^angene=a.n.g.ə.n.e ^anges=a.n.g.ə.z ^angew=a.n.g.ə.v ^einge=aɪ.n.g.ə ch=x ck=k ph=f qu=k.v ^sp=ʃ.p ^st=ʃ.t ie=iː ei=aɪ ai=aɪ eu=ɔʏ äu=ɔʏ au=aʊ ä=ɛ ö=ø ü=y ß=s z=ts tz=ts v=f w=v s/V=z ss=s th=t dt=t ng=ŋ nk=ŋ.k "
                          "ah=aː eh=eː ih=iː oh=oː uh=uː äh=ɛː öh=øː üh=yː aa=aː ee=eː oo=oː b/$=p d/$=t g/$=k ig/$=ɪ.ç er/$=ɐ e/$=ə en/$=ə.n el/$=ə.l y=y pf=pf c=k tion=ts.i.o.n ien/$=i.ə.n ^familie/$=f.a.m.iː.l.i.ə ^linie/$=l.iː.n.i.ə ^serie/$=z.eː.r.i.ə ^studie/$=ʃ.t.uː.d.i.ə")),
     "nl": ("aeiouyĳ", (_LATIN, "ij=ɛi ĳ=ɛi ei=ɛi ui=œy ou=ʌu au=ʌu oe=u eu=ø ie=i aa=aː ee=eː oo=oː uu=y u=ʏ sch=s.x ch=x g=ɣ sj=ʃ tj=tʃ nj=ɲ ng=ŋ nk=ŋ.k w=ʋ c/eiy=s d/$=t b/$=p e/$=ə en/$=ə.n h=ɦ y=i x=k.s ^en/$=ɛ.n ^een/$=ə.n ^het/$=ə.t ^uh/$=ə ^uhm/$=ə.m ^t/$=ə.t ^n/$=ə.n ^k/$=k ^s/$=s ^m/$=m "
                          "tie/$=ts.i ties/$=ts.i.s stie/$=s.t.i lijk/$=l.ə.k lijke/$=l.ə.k.ə lijks/$=l.ə.k.s lijkse/$=l.ə.k.s.ə ^lijk/$=l.ɛi.k ^lijken/$=l.ɛi.k.ə.n ^gelijk=ɣ.ə.l.ɛi.k tegelijk=t.ə.ɣ.ə.l.ɛi.k ongelijk=ɔ.n.ɣ.ə.l.ɛi.k vergelijk=v.ə.r.ɣ.ə.l.ɛi.k th=t")),
@@ -76,7 +77,7 @@ _TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "wo": ("aeiouàéëó", (_LATIN, "c=c j=ɟ ñ=ɲ ŋ=ŋ x=x q=q é=e ë=ə ó=o y=j")),
     "om": ("aeiou", (_LATIN, "ch=tʃ sh=ʃ ny=ɲ dh=ɗ ph=p c=tʃ q=k x=t j=dʒ y=j '=ʔ ’=ʔ")),
     "so": ("aeiou", (_LATIN, "c=ʕ x=ħ q=q dh=ɖ sh=ʃ kh=χ j=dʒ y=j '=ʔ ’=ʔ")),
-    "ha": ("aeiou", (_LATIN, "c=tʃ j=dʒ sh=ʃ ts=ts ƙ=k ɗ=ɗ ɓ=ɓ y=j '=ʔ ’=ʔ")),
+    "ha": ("aeiou", (_LATIN, "c=tʃ j=dʒ sh=ʃ ts=ts ƙ=k ɗ=ɗ ɓ=ɓ y=j ƴ=j 'y=j ’y=j ʼy=j '=ʔ ’=ʔ ʼ=ʔ")),
     "yo": ("aeẹioọu", (_LATIN, "ẹ=ɛ ọ=ɔ ṣ=ʃ gb=gb p=kp j=dʒ y=j")),
     "ig": ("aeiịoọuụ", (_LATIN, "ị=ɪ ọ=ɔ ụ=ʊ ṅ=ŋ ch=tʃ gb=gb kp=kp gh=ɣ gw=g.w kw=k.w nw=ŋ.w ny=ɲ sh=ʃ j=dʒ y=j")),
     "mt": ("aeiouàèìòù", (_LATIN, "ċ=tʃ ġ=dʒ għ= h= ħ=ħ q=ʔ x=ʃ ż=z z=ts ie=iː w=w")),
@@ -110,7 +111,8 @@ _TABLES.update({
     "umb": ("aeiou", (_LATIN, "ch=tʃ c=tʃ ny=ɲ nh=ɲ ñ=ŋ ng=ŋ.g j=dʒ y=j x=ʃ")),
 })  # fmt: skip
 # any other language: the commonest values of Latin letters across the world's spellings
-_TABLES["*"] = ("aeiouɛɔəɨʉɪʊæøœɑ", (_LATIN, "ch=tʃ sh=ʃ zh=ʒ ng=ŋ ny=ɲ kh=x gh=ɣ th=t ph=p dh=d bh=b c=k j=dʒ y=j q=k '=ʔ ’=ʔ ʼ=ʔ ꞌ=ʔ š=ʃ ž=ʒ č=tʃ ǯ=dʒ ǰ=dʒ ñ=ɲ ʤ=dʒ ʧ=tʃ ʦ=ts ʣ=dz ɡ=g"))
+_TABLES["*"] = ("aeiouɛɔəɨʉɪʊæøœɑ", (_LATIN, "ch=tʃ sh=ʃ zh=ʒ ng=ŋ ny=ɲ kh=x gh=ɣ th=t ph=p dh=d bh=b c=k j=dʒ y=j q=k '=ʔ ’=ʔ ʼ=ʔ ꞌ=ʔ š=ʃ ž=ʒ č=tʃ ǯ=dʒ ǰ=dʒ ñ=ɲ ʤ=dʒ ʧ=tʃ ʦ=ts ʣ=dz ɡ=g "
+                         "ł=l đ=d ð=ð þ=θ ß=s ƙ=k ƥ=p ƭ=t ƈ=tʃ ƴ=j ƀ=b ŧ=θ ı=i ǝ=ə ɩ=ɪ ƒ=f ƣ=ɣ ĳ=i.j ʻ=ʔ"))
 
 _IPA = set("æçðøħŋœǀǁǂǃɐɑɒɓɔɕɖɗɘəɛɜɞɟɠɢɣɤɥɦɧɨɪɬɭɮɯɰɱɲɳɴɵɶɸɹɺɻɽɾʀʁʂʃʄʈʉʊʋʌʍʎʏʐʑʒʔʕʘʙʛʜʝʟʡʢβθχ")
 
@@ -525,13 +527,23 @@ def romanize(word: str) -> str:
     return "".join(c for c in _ROMANIZER[0].romanize_string(word).lower() if unicodedata.category(c)[0] in "LM") or word
 
 
+def counts(word: str) -> bool:
+    """Is there a digit or another numeral in it? One written small (a note, a tone, a power) is none."""
+    return any(unicodedata.category(c)[0] == "N" and not unicodedata.decomposition(c).startswith(("<super>", "<sub>")) for c in word)
+
+
 def read_any(word: str) -> list[str] | None:
-    """Sounds of a word in a language without a table: its letters at their commonest values, other scripts turned into Latin letters first."""
+    """Sounds of a word in a language without a table: its letters at their commonest values, other scripts turned into Latin letters first.
+    None for one with a number in it: half a word would be worse than none, the recording fills it in."""
+    if counts(word):
+        return None
     return _table_read(romanize(word), "*")
 
 
 def read(word: str, language: str) -> list[str] | None:
-    """Sounds of one written word, or None when it holds letters the language's table does not know."""
+    """Sounds of one written word, or None when it holds a number, or letters the language's table does not know."""
+    if counts(word):
+        return None
     if language == "lo":
         return _lao_read(word)
     if language == "my":

@@ -113,7 +113,8 @@ def test_ordinary_words_are_left_alone():
     assert 2 not in ways_of("in $100 bills today", "en") and 2 in ways_of("in $100 million today", "en")
     for language, text in {"en": "He said no, but I am in it with us. A mix of civil things.", "es": "No sé si él lo vio y se fue a la isla", "fr": "Il y a un chat dans la rue", "de": "Er ist im Haus, und sie kam mit", "ru": "Он в доме и с ней"}.items():
         assert numbers.readings(text.split(), language) == {}, language
-    assert numbers.readings("THIS WHOLE LINE IS IN CAPITALS FOR US".split(), "en") == {}
+    line = "THIS WHOLE LINE IS IN CAPITALS FOR US".split()
+    assert all(ways[0][0] == line[k].lower() for k, ways in numbers.readings(line, "en").items())
     assert numbers.readings(["2026"], "xx") == {}
 
 
@@ -232,3 +233,51 @@ def test_sounds_of_the_readings_are_known_to_the_model():
         for w in aligner.spell(text.split(), language):
             assert w and all(sound_units(s) for s in w)
     assert ctc_log_prob(frames(["b"]), [ID["b"]]) < 0
+
+
+def first(text, language):
+    """Each token with the likeliest way to say it."""
+    words = text.split()
+    ways = numbers.readings(words, language)
+    return [ways[k][0][0] if k in ways else w for k, w in enumerate(words)]
+
+
+def test_initials_in_a_passage_of_capitals_can_be_spelled():
+    for language, text, name in (("de", "DIE SPD UND DIE CDU SAGEN", "SPD"), ("fr", "LA SNCF ET LE TGV SONT EN GRÈVE", "TGV"), ("en", "THE FBI AND THE US SAID SO", "FBI")):
+        words = text.split()
+        ways = numbers.readings(words, language)
+        spelled = ways[words.index(name)][0]
+        assert any(len(w.split()) == len(name) for w in spelled), (name, spelled)
+        for k, w in enumerate(words):  # an ordinary word stays one in the first place, with its spelling well behind it
+            if k in ways and w.lower() in ("die", "la", "et", "le", "en", "and", "the", "so", "said"):
+                assert ways[k][0][:5] == [w.lower()] * 5, w
+    ways = numbers.readings("EL SIGLO XXI ES NUEVO".split(), "es")
+    assert "veintiuno" in ways[2][0]
+
+
+def test_footnotes_are_not_said():
+    for text, k in (("in the city.[1] Then", 2), ("in the city¹ then", 2), ("the end.[12][13]", 1)):
+        assert "" == numbers.readings(text.split(), "en")[k][-1][0], text
+    assert "" not in numbers.readings("ten m² of".split(), "en").get(1, [["m"]])[-1][:1]
+
+
+def test_a_unit_of_money_belongs_to_the_number_before_it_when_it_has_one():
+    ways = numbers.readings("kostar 100 kr 3 dagar".split(), "sv")
+    assert ways[1][0][0] == "hundra" and ways[2][0][0].startswith("kr") and ways[3][0][0] == "tre"
+    ways = numbers.readings("custa R$ 3,50 hoje".split(), "pt")
+    assert ways[1][0][0] == "três" and ways[2][0][0] == "reais" and any("cinquenta" in w for w in ways[2][1])
+
+
+def test_dates_addresses_and_names_with_a_slash():
+    ways = numbers.readings("am 24.12. kommt".split(), "de")[1][0]
+    assert ways[0].startswith("vier und zwanzigste") and "dezember" in ways[0].lower() and any("komma" in w.lower() or "punkt" in w.lower() for w in ways)
+    assert not any("janvier" in w for w in numbers.readings("illustration 1.1.".split(), "fr")[1][0])
+    assert numbers.readings("cento miglia/h".split(), "it")[1][0] == ["miglia"] and len(numbers.readings(["km/h"], "ca")[0]) == 3
+    assert len(numbers.readings(["CDU/CSU"], "de")[0]) == 2
+    assert [w[0] for w in numbers.readings(["www.google.com"], "en")[0]][1:] == ["dot", "google", "dot", "com"]
+    assert numbers.readings(["e.g."], "en").get(0, [[""]])[0][0] != "e"
+    assert first("80 km/h", "en")[1].startswith("k")
+
+
+def test_a_sign_is_no_punctuation():
+    assert aligner._only_marks(["50", "%", "です", "。"], "ja") == [3] and aligner._only_marks(["50", "%", ","], "hr") == [2] and aligner._only_marks(["50", "%", ","], "en") == [2]

@@ -95,7 +95,12 @@ class LetterModel:
             own.append((len(before) + 1, len(before) + 1 + len(spelled[k])))
         for k, lp in zip(real, self._log_probs(rows, own, self._language[code])):
             sounds: list[str] = []
-            for q in lp:
+            written = letters(words[k], "'" in self._letter)
+            taught = code != "en" or "é" not in written or len(written) != len(spelled[k])
+            for j, q in enumerate(lp):
+                if not taught and "é" in (written[j], written[j - 1] if j == len(lp) - 1 and written[j] == "e" else ""):
+                    sounds += ["e", "ɪ"] if written[j] == "é" else []  # résumé, fiancée: the accent is there to say it
+                    continue
                 o = int(q.argmax())
                 if o == self._silent and np.exp(q[o]) < self._keep:  # a letter is silent only when the model is fairly sure
                     q = q.copy()
@@ -103,6 +108,8 @@ class LetterModel:
                     o = int(q.argmax())
                 sounds += self._outputs[o]
             known = _misread().get("".join(spelled[k])) if code == "en" else None
+            if known and not (taught or known.endswith("e ɪ")):  # exposé is not expose, café is cafe
+                known = None
             out[k] = known.split() if known else sounds or ["ə"]
         return out
 

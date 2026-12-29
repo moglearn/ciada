@@ -429,7 +429,7 @@ def test_common_words(language, word, sounds):
 
 
 def test_english_reads_accented_letters_as_plain_ones():
-    assert spell(["café", "résumé", "jalapeño"], "en") == spell(["cafe", "resume", "jalapeno"], "en")
+    assert spell(["café", "jalapeño", "naïve"], "en") == spell(["cafe", "jalapeno", "naive"], "en")
     assert spell(["日"], "en")[0] != ["i"]
 
 
@@ -501,3 +501,59 @@ def test_the_two_turkish_letters_i_in_capitals():
     for code in ("tr", "az"):
         assert spell(["IRAK", "İZ"], code) == spell(["ırak", "iz"], code)
     assert spell(["IRAK"], "tr") != spell(["İRAK"], "tr")
+
+
+def joined(words, language):
+    return ["".join(s) if s else None for s in spell(words, language)]
+
+
+def test_an_accented_e_is_said_in_english():
+    for word in ("résumé", "fiancé", "cliché", "Beyoncé", "exposé", "fiancée"):
+        assert joined([word], "en")[0].endswith("eɪ"), word
+    assert "keɪm" in joined(["Pokémon"], "en")[0]
+    assert joined(["resume"], "en") != joined(["résumé"], "en")
+
+
+def test_am_is_a_word_and_after_a_number_two_letters():
+    assert joined(["I", "am", "here"], "en")[1] == "æm"
+    assert joined(["7", "am"], "en")[1] == joined(["7", "a.m."], "en")[1] == "eɪɛm"
+
+
+def test_a_number_without_number_words_is_left_to_the_recording():
+    from ciada.text import simple
+
+    for language, word in (("bg", "16-ти"), ("hr", "1930-ih"), ("be", "1980-х"), ("fil", "ika-18"), ("hr", "COVID-19"), ("sq", "२०")):
+        assert spell([word], language) == [None], word
+    assert simple.read_any("nda³") and not simple.counts("nda³") and simple.counts("3")
+    toned = spell(["nda3", "yo2o", "ku1"], "mix")  # numbers for the tones
+    assert all(toned) and toned == spell(["nda", "yoo", "ku"], "mix")
+    assert spell(["win32", "nda", "yoo"], "mix")[0] is None
+
+
+def test_japanese_loses_no_letters():
+    for text, parts in {
+        "無料Wi-Fiがあります": ["Wi-Fi"], "髙橋さん": ["髙橋"], "CD-ROMを買う": ["CD", "ROM"], "200万人がいる": ["200万"], "1億2000万円": ["1億2000万"], "約2.5倍": ["2.5"], "ノート": ["ノート"],
+    }.items():  # fmt: skip
+        from ciada.aligner import split
+
+        words = split(text, "ja")
+        assert "".join(words).replace("-", "") == text.replace("-", "") and all(any(p in w for w in words) for p in parts), (text, words)
+        assert all(spell(words, "ja")), (text, words)
+
+
+def test_korean_quotes_of_every_kind_are_read_through():
+    want = joined(["남동생은"], "ko")
+    for word in ("'남동생'은", "‘남동생’은", "“남동생”은", '"남동생"은'):
+        assert joined([word], "ko") == want, word
+
+
+def test_letters_typed_as_two_characters_or_seldom_seen():
+    assert joined(["ท\u0e4d\u0e32"], "th") == joined(["ท\u0e33"], "th")
+    assert joined(["น\u0e49\u0e4d\u0e32"], "th") == joined(["น\u0e4d\u0e49\u0e32"], "th") == joined(["น\u0e49\u0e33"], "th")
+    assert joined(["ƴan", "ʼyanci"], "ha") == ["jan", "jantʃi"]
+    assert joined(["ł", "đ", "þ"], "sq") == ["l", "d", "θ"]
+    assert joined(["G7", "F-16"], "el")[0].startswith("dʒi") and joined(["F-16"], "el")[0].startswith("ɛf")
+
+
+def test_german_prefixes_and_ch():
+    assert joined(["gehört", "Behörden", "Angebot", "nächste", "wächst", "sechste", "gehen"], "de") == ["gəhørt", "bəhørdən", "angəbot", "nɛxstə", "vɛkst", "zɛkstə", "geːən"]

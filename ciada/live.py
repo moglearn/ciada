@@ -10,7 +10,8 @@ Each pass looks at the audio since the last final word and asks how far into the
 the speaker has got, with the end left open (`search.decode_open`). A word becomes final once the
 model places its end at least `delay` seconds before the newest audio: the last few hundred
 milliseconds have no right-hand context yet, and edges there still move. When the end could lie in
-more than one place the word waits up to WAIT seconds longer.
+more than one place the word waits up to WAIT seconds longer. Speech that is not in the text (a false
+start, a remark, talk after the last word) is passed over, see `follow`.
 
 The text is read up front, so every word must be readable from its spelling (or pass `sounds=`).
 Arabic, Urdu, Persian, Pashto, Sindhi and Hebrew are aligned without the short vowels their script
@@ -19,16 +20,18 @@ leaves out, which `align` adds by ear; expect them to be less exact here.
 
 from __future__ import annotations
 
+import bisect
 from typing import Sequence
 
 import numpy as np
 
 from . import network, search, speech
-from .aligner import Sound, Word, given, spell, words_of
+from .aligner import Sound, Word, _only_marks, given, spell, words_of
 from .audio import SAMPLE_RATE, Stream, raise_by
 from .codes import known
+from .follow import FOUND, Followed, follow
 from .long import heard as heard_sounds
-from .sounds import units
+from .sounds import unit_table, units
 from .text.choose import ctc_log_prob
 
 CONTEXT = 2.0  # seconds of audio before the open stretch that the speech model also hears
@@ -41,6 +44,11 @@ SURE = 0.5  # a word whose end is less sure than this ...
 WAIT = 0.5  # ... is held back up to this many seconds longer
 HEARD_SHARE, MARGIN = 0.34, 0.04  # share of a word's sounds that must have been heard in its span, give or take 40 ms
 FIT = -7.0  # worst fit, per sound, of a word's sounds to the quick read of its stretch
+SHARE = 0.4  # ... or this share of what a few sounds are worth when each of them is heard as written
+DOUBT = 1.2  # a word waits while the sounds after it fit the text worse than this
+SILENT = 1.0  # seconds without a sound after which a word waits no longer
+LONG = 60  # sounds without a final word after which none does: this voice is just hard to make out
+LEAD_IN = 1.0  # seconds before the first sound of the text that are searched too
 _STEP = int(speech.STEP * SAMPLE_RATE)  # samples per mel step
 _LEVEL_STEPS = int(30.0 / speech.STEP)  # loudness is judged over the last 30 s
 
@@ -70,7 +78,17 @@ class _QuickRead:
         lp = np.asarray(log_probs, np.float64)
         self.lp = lp - np.logaddexp.reduce(lp, axis=1, keepdims=True)
         self.top = self.lp.max(axis=1)
-        self.voiced = np.array([h[1] for h in heard_sounds(self.lp)], float) * speech.FRAME + speech.FIRST_FRAME  # when each sound was heard
+        self.heard = heard_sounds(self.lp)
+        self.voiced = np.array([h[1] for h in self.heard], float) * speech.FRAME + speech.FIRST_FRAME  # when each sound was heard
+
+    def follow(self, words: Sequence[Sequence[str]], whole: bool) -> Followed:
+        return follow([h[0] for h in self.heard], [[u for s in w for u in units(s)] for w in words], unit_table(), whole)
+
+    def between(self, i: int) -> int:
+        """A row between sound i - 1 and sound i of those heard."""
+        if not 0 < i < len(self.heard):
+            return 0 if i <= 0 else len(self.lp)
+        return min(int((self.heard[i - 1][2] + self.heard[i][1]) / 2 + speech.FIRST_FRAME / speech.FRAME + 0.5), len(self.lp) - 1)
 
     def backs(self, sounds: Sequence[str], start: float, end: float) -> bool:
         """Whether sounds were heard in the word's span (one for a short word, a third of them otherwise) that do not rule its own sounds out."""
@@ -98,6 +116,7 @@ class Live:
     def __init__(self, text=None, language: str | None = None, *, sounds=None, delay: float = 0.5, every: float = 0.25):
         language = known(language) if language is not None else None
         words = words_of(text, language)
+        self._marks: dict[int, list[str]] = {}  # which word they stand before -> the marks
         if sounds is not None:
             words, self._sounds = given(sounds, words)
         elif not words:
@@ -105,8 +124,14 @@ class Live:
         elif language is None:
             raise ValueError("give language= or the sounds of each word as sounds=")
         else:
+            marks = _only_marks(words, language)  # items of a list that are punctuation alone
+            if len(marks) < len(words):
+                for k in marks:
+                    self._marks.setdefault(k - bisect.bisect_left(marks, k), []).append(words[k])
+                words = [w for k, w in enumerate(words) if k not in set(marks)]
             self._sounds = _read(words, language)
-        self._text = words
+        self._text = words  # without those marks
+        self._at = 0  # which of them is next
         self.delay, self.every = float(delay), float(every)
         self.words: list[Word] = []
         self._stream = Stream()
@@ -120,6 +145,7 @@ class Live:
         self._done = False
         self._mel = np.zeros((0, speech.MEL_BANDS), np.float32)  # unleveled mel of recent audio, from step self._mel_at on
         self._mel_at = 0
+        self._again = False  # whether another search of the same audio may find more
         self._speech = self._net = None  # loaded by the first pass
 
     @property
@@ -145,7 +171,7 @@ class Live:
         for a in range(0, len(wav), AT_MOST):  # a long chunk is gone through bit by bit
             part = wav[a : a + AT_MOST]
             self._total += len(part)
-            if self.position >= len(self._text):  # nothing left to find: keep no audio
+            if self._at >= len(self._text):  # nothing left to find: keep no audio
                 self._audio, self._first = self._audio[:0], self._total
                 continue
             self._audio = np.concatenate([self._audio, part])
@@ -161,10 +187,18 @@ class Live:
             return []
         out = self._take(self._stream.finish())
         self._done = True
-        out += self._pass(0.0, last=True) if self.position < len(self._text) else []
-        rest = [Word(t, None, None, said=False) for t in self._text[self.position :]]
-        self.words += rest
-        return out + rest
+        out += self._pass(0.0, last=True) if self._at < len(self._text) else []
+        return out + self._final([Word(t, None, None, said=False) for t in self._text[self._at :]])
+
+    def _final(self, words: list[Word]) -> list[Word]:
+        """Adds the next words of the text to those that are final, with the marks that stand between them."""
+        out: list[Word] = []
+        for w in words:
+            before = self._marks.pop(self._at, []) if not self._at else []
+            self._at += 1
+            out += [Word(m, None, None, said=False) for m in before] + [w] + [Word(m, None, None, said=False) for m in self._marks.pop(self._at, [])]
+        self.words += out
+        return out
 
     def _hear(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
         """The speech model's output, its layers and the leveled mel bands of the audio kept, or None while there is too little."""
@@ -192,7 +226,22 @@ class Live:
         return lp, layers, speech.level(mel, self._mel)
 
     def _pass(self, delay: float, last: bool = False) -> list[Word]:
-        """Search the open stretch once more; returns the words that became final. last: the audio is over."""
+        """Search the open stretch; returns the words that became final. last: the audio is over."""
+        out = []
+        self._again = True
+        while self._again and self._at < len(self._text):  # beyond speech that is not in the text there may be more words
+            self._again = False
+            out += self._search(delay, last)
+        return out
+
+    def _go_on_from(self, row: int) -> None:
+        """What was heard before this row of the audio kept is not in the text: the next search begins there."""
+        begin = self._first / SAMPLE_RATE + row * speech.FRAME
+        self._again = begin > self._open + speech.FRAME
+        if self._again:
+            self._open, self._lead = begin, False
+
+    def _search(self, delay: float, last: bool) -> list[Word]:
         self._last_pass = self._total
         got = self._hear()
         if got is None:
@@ -204,42 +253,77 @@ class Live:
         # the last final word is given again as a lead-in, so the edge after it is seen from both sides
         lead = 1 if self._lead else 0
         part, n = [], 0
-        for w in self._sounds[self.position - lead :]:
+        for w in self._sounds[self._at - lead :]:
             if part and n + len(w) > room:
                 break
             part.append(w)
             n += len(w)
+        quick = _QuickRead(lp[skip:])
+        said = quick.follow(part, self._at - lead + len(part) == len(self._sounds))
+        if last and not lead and max(said.word, default=-1) < 0:  # nothing that was heard is in the text
+            return []
+        enough = lambda words: min(FOUND, SHARE * sum(map(len, words)))  # what words must be worth to be taken for the text
+        if not lead:  # in a long silence or noise before the first word the search finds places for it
+            begins = next((v for v, w in zip(quick.voiced, said.word) if w >= 0), 0.0)
+            if begins > 2 * LEAD_IN:
+                self._go_on_from(skip + int((float(begins) - LEAD_IN) / speech.FRAME))
+                return []
+        stop, over = len(lp), False  # over: other speech follows, so what comes before it is complete
+        if said.asides:
+            first, end, w = said.asides[0]
+            if w <= lead:  # speech that is not in the text, before the next word of it
+                if sum(said.worth[w:]) >= enough(self._sounds[self._at :]):
+                    self._go_on_from(skip + quick.between(end))
+                return []  # and nothing of the text after it yet, or not surely
+            before, after = sum(said.worth[lead:w]), sum(said.worth[w:]) >= enough(self._sounds[self._at :])
+            if after and before < 0:  # the words before that speech were not said there: they stand at its end, with what follows
+                self._go_on_from(skip + quick.between(max(end - 2 * sum(map(len, part[lead:w])), first)))
+                return []
+            # The reader was reading and these were all that was left: then they were said, however they were heard.
+            rest = lead and self._at - lead + w == len(self._sounds)
+            if not (after or rest) and before < enough(part[lead:w] if lead or last else self._sounds[self._at :]):
+                return []  # a few sounds of other speech always resemble a word
+            part, stop, over = part[:w], max(skip + quick.between(first), skip + 2), True
         flat, word = search.flat(part)
-        heard = self._net.listen(mel[speech.ROW_STEPS * skip :], layers[skip:], lp[skip:])
-        got = search.decode_open(self._net.pairs(heard, flat, word), word)
+        heard = self._net.listen(mel[speech.ROW_STEPS * skip : speech.ROW_STEPS * stop], layers[skip:stop], lp[skip:stop])
+        scores = self._net.pairs(heard, flat, word)
+        whole = search.decode(scores, word) if over else None
+        got = search.Partial(whole.start, whole.end, np.ones(n), np.ones(n), np.ones(n)) if whole else search.decode_open(scores, word)
         if got is None:
             return []
         zero = self._first / SAMPLE_RATE + skip * speech.FRAME  # time of the stretch's first step
-        newest = heard.steps * speech.STEP
+        newest = (len(mel) - speech.ROW_STEPS * skip) * speech.STEP
         out, k, floor = [], len(part[0]) if lead else 0, self._floor
         if lead and not (got.ended[k - 1] > 0.5):
             return []
-        quick = _QuickRead(lp[skip:])
-        # Words the search has finished, and whether the speech model's own quick read backs each one.
+        # Words the search has finished, and whether the quick read backs each one.
         # A word without that backing waits for a later word that has it.
+        silent = newest - quick.voiced[-1] > SILENT if len(quick.voiced) else True
+        unsure = not (last or over or len(quick.heard) > LONG)  # there may be other speech that is still too short to tell
         ripe, backed, at = [], 0, k
-        for sounds in part[lead:]:
+        for i, sounds in enumerate(part[lead:], lead):
             j = at + len(sounds) - 1
             if not (got.ended[j] > 0.5 and got.started[at] > 0.5 and got.end[j] <= newest - delay):
                 break
             if not last and got.sure[j] < SURE and got.end[j] > newest - delay - WAIT:
                 break
             ripe.append((at, j, sounds))
-            if last or quick.backs(sounds, got.start[at], got.end[j]):  # once the audio is over nothing more will be learned
+            fits = last or over or quick.backs(sounds, got.start[at], got.end[j])  # once the audio is over nothing more will be learned
+            if fits and unsure:
+                so_far, rest = sum(said.worth[lead + backed : i + 1]), sum(said.worth[i + 1 :])
+                begun = lead or so_far + rest >= enough(self._sounds[self._at :]) or silent and so_far >= enough(part[: i + 1])
+                fits = so_far > 0 and rest > -DOUBT and begun
+            if fits:
                 backed = len(ripe)
             at = j + 1
+        self._again = over and backed > 0
         for k, j, sounds in ripe[:backed]:
             start = np.maximum.accumulate(np.maximum(got.start[k : j + 1] + zero, floor))
             end = np.maximum(np.maximum.accumulate(np.maximum(got.end[k : j + 1] + zero, floor)), start)
             start[1:] = np.maximum(start[1:], end[:-1])
             out.append(
                 Word(
-                    self._text[self.position + len(out)],
+                    self._text[self._at + len(out)],
                     round(float(start[0]), 4),
                     round(float(end[-1]), 4),
                     sounds=[Sound(s, round(float(a), 4), round(float(b), 4)) for s, a, b in zip(sounds, start, end)],
@@ -247,7 +331,6 @@ class Live:
             )
             floor = float(end[-1])
         if out:
-            self.words += out
             self._floor = floor
             self._open, self._lead = out[-1].start, True
-        return out
+        return self._final(out)

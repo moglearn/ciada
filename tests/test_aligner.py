@@ -726,6 +726,24 @@ def test_tightened_moves_edges_beside_pauses_and_at_the_ends_of_the_file():
     assert near.tightened(start=0, pause=0, closure=0.1).words[1].start == 0.5  # never into the word before
 
 
+def test_tightened_stays_out_of_speech_that_the_text_does_not_have():
+    from ciada import aligner
+
+    W, S = aligner.Word, aligner.Sound
+    words = [W("a", 0.05, 0.3, sounds=[S("a", 0.05, 0.3)]), W("d", 1.0, 1.5, sounds=[S("d", 1.0, 1.5)])]
+    closed = aligner.Alignment(words, [], 2.0, extra=[aligner.Extra(0.4, 0.98, 1, ["m"])]).tightened(start=0, pause=0, closure=0.025)
+    assert closed.words[1].start == 0.98
+    assert aligner.Alignment(words, [(0.4, 0.98)], 2.0).tightened(start=0, pause=0, closure=0.1).words[1].start == 0.98
+
+
+def test_an_edge_of_hardly_any_weight_still_has_a_place():
+    from ciada import search
+
+    q = np.full(9, 2e-10)  # as before a long pause: over `least`, but no 21 steps of it are
+    x, *_ = search._place([[(1000, np.concatenate([q, np.zeros(200), q]))]], np.zeros(1), least=1e-9)
+    assert 1000 <= x[0] <= 1220
+
+
 def test_an_edge_goes_where_most_weight_lies_within_40_ms_and_sure_counts_20():
     from ciada import search
 

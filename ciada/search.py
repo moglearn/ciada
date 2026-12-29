@@ -306,7 +306,7 @@ def _place(pieces: list[list[tuple[int, np.ndarray]]], default: np.ndarray, leas
         g = near.argmax(axis=1)[:, None]
         at = g + np.arange(2 * R + 1)
         inside = np.take_along_axis(pad, at, 1)
-        mean = (inside * (at + start[:, None])).sum(axis=1) / np.maximum(inside.sum(axis=1), 1e-9)
+        mean = (inside * (at + start[:, None])).sum(axis=1) / np.maximum(inside.sum(axis=1), 1e-300)  # `least` may be tiny too
         w = pad.sum(axis=1)
         away = np.abs(np.arange(pad.shape[1]) - (mean - start)[:, None])
         away *= pad
@@ -315,7 +315,7 @@ def _place(pieces: list[list[tuple[int, np.ndarray]]], default: np.ndarray, leas
         rows = rows[some]
         beside = np.rint((mean - start)[some]).astype(int)[:, None] + np.arange(-NEAR, NEAR + 1)  # an edge without weight has no mean
         x[rows], sure[rows] = mean[some], np.take_along_axis(pad[some], beside, 1).sum(axis=1)
-        spread[rows] = (away.sum(axis=1) / np.maximum(w, 1e-9))[some]
+        spread[rows] = (away.sum(axis=1) / np.maximum(w, 1e-300))[some]
     return x, sure, spread, whole
 
 

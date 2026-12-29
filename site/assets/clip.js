@@ -22,7 +22,7 @@ export function peaks(samples, n) {
     for (let k = a; k < b; k++) s += samples[k] * samples[k];
     out.push(Math.sqrt(s / (b - a)));
   }
-  const top = Math.max(...out, 1e-9);
+  const top = out.reduce((a, v) => Math.max(a, v), 1e-9); // not Math.max(...out): too many arguments for half an hour of them
   return out.map((v) => (v / top) ** 0.8);
 }
 

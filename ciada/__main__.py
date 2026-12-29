@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 
 from . import __version__, align, languages
@@ -29,8 +30,11 @@ def text_of(given: str) -> str:
     folder, name = os.path.split(given)
     if name.lower().endswith(".txt") and (folder or len(given.split()) == 1):  # also when there is no such file: better an error than its name read as speech
         return read_text(given)
-    if os.path.isfile(given) and (folder or os.path.splitext(name)[1]):
+    ending = os.path.splitext(name)[1]
+    if os.path.exists(given) and not os.path.isdir(given) and (folder or ending):  # a pipe is a file too: <(cat script.txt)
         return read_text(given)
+    if len(given.split()) == 1 and (folder and re.fullmatch(r"\.[A-Za-z]\w{1,9}", ending) and "://" not in given or ending.lower() in (".lab", ".md", ".srt", ".vtt", ".textgrid")):
+        raise ValueError(f"there is no file {given} (to align these very words, end them with a space)")
     return given
 
 
@@ -39,6 +43,8 @@ def writable(path: str, inputs: list[str]) -> None:
     folder = os.path.dirname(path) or "."
     if not os.path.isdir(folder):
         raise ValueError(f"cannot write {path}: there is no folder {folder}")
+    if os.path.isdir(path):
+        raise ValueError(f"cannot write {path}: it is a folder")
     if not os.access(path if os.path.exists(path) else folder, os.W_OK):
         raise ValueError(f"cannot write {path}: permission denied")
     if os.path.exists(path) and any(os.path.exists(i) and os.path.samefile(path, i) for i in inputs):
@@ -77,7 +83,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         for o in args.output:
             writer(o)  # the same for a kind of file it cannot write
-        for o in [*args.output, *filter(None, [args.textgrid])]:
+        outputs = [*args.output, *filter(None, [args.textgrid])]
+        twice = [o for i, o in enumerate(outputs) if os.path.realpath(o) in map(os.path.realpath, outputs[:i])]
+        if twice:
+            raise ValueError(f"{twice[0]} is given twice as a file to write")
+        for o in outputs:
             writable(o, [args.audio, args.text.removeprefix("@")])
         result = align(args.audio, text_of(args.text), args.language, check=args.check)
         for o in args.output:
@@ -90,10 +100,15 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if result.warning:
         print(f"ciada: warning: {result.warning}", file=sys.stderr)
-    if args.json:
-        sys.stdout.write(plain_data(result))
-    elif not args.output and not args.textgrid:
-        sys.stdout.write(shown(result))
+    try:
+        if args.json:
+            sys.stdout.write(plain_data(result))
+        elif not args.output and not args.textgrid:
+            sys.stdout.write(shown(result))
+        sys.stdout.flush()
+    except BrokenPipeError:  # the program that was reading, such as head, has seen enough
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 1
     return 0
 
 

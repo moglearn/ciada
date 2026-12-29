@@ -8,6 +8,16 @@
 - Turkish and Azerbaijani: the capital I is read as ı.
 - Punctuation given as items of a word list ("hello", ",", "world") takes no time. Such an item comes back with `said` false.
 - Browser package: a stereo recording with one side upside down is no longer silent.
+- `Live`: a pause of 15 seconds or more no longer stops the session with an error. A false start, a few words before the text, noise before the first word and talking on after the last one no longer pull words away from where they were said. The usual wait until a word is final went from 0.64 to 0.67 seconds.
+- Japanese: numbers with 万, dates, times and percent signs in a passage are read as one piece, English words are read the way Japanese says them, and no word of a list is lost next to a sign.
+- Passages in capitals: words are read as words and initials as letters, whichever fits the recording.
+- Footnote marks such as [1] right after a word take no time.
+- Numbers with an ending (15th in other languages: 15-та, 15वीं), letters mixed with digits (H5N1, 802.11n), dates such as 24.12., web addresses, "miles/h" and amounts next to another number are no longer read only in part.
+- English "am" is the word, except after a number. German words with ge-, be- and -chst are read right. Thai text with ํ and า typed apart can be read. Korean words in straight quotes can be read.
+- Single Latin letters inside text in another script are read as their names.
+- `tightened()` keeps out of speech that the text does not have.
+- Command line: audio can be piped in, a missing file or a folder given as output is refused before any work is done, and the same output cannot be given twice.
+- Subtitles break sentences at the marks of Armenian, Ethiopic, Khmer, Burmese and Greek too.
 
 ## 0.2.0
 

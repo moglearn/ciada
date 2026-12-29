@@ -72,3 +72,48 @@ def test_command_refuses_an_unknown_kind_before_working(capsys):
 
     assert main(["none.wav", "hola", "es", "-o", "x.docx"]) == 1
     assert "x.docx" in capsys.readouterr().err
+
+
+def test_a_quote_between_two_words_keeps_the_spaces_of_their_language():
+    for text in ("She said “yes” “no” then", "the dogs’ “house”", "Wait… “what”", "rock ’n’ ‘roll’", "저는 “영향” “힘” 말"):
+        assert formats.join(text.split()) == text
+    assert formats.join(["他", "说", "“你", "好”", "“再", "见”", "了"]) == "他说“你好”“再见”了"
+    assert formats.join(["他", "说", "“", "你", "好", "”"]) == "他说“你好”"
+
+
+def test_sentences_end_in_every_script():
+    for a, b in (("տուն։", "Դու"), ("ነው።", "እንዴት"), ("ទៅ។", "អ្នក"), ("κάνεις;", "Είμαι"), ("بخير؟", "نعم")):
+        assert len(formats.captions([said(a, 0, 0.5), said(b, 0.5, 1)])) == 2, a
+    assert len(formats.captions([said("one;", 0, 0.5), said("two", 0.5, 1)])) == 1
+
+
+def test_the_command_tells_a_file_from_words_that_were_said(tmp_path):
+    from ciada.__main__ import text_of
+
+    script = tmp_path / "script.lab"
+    script.write_text("hello there", encoding="utf-8")
+    assert text_of(str(script)) == "hello there"
+    for missing in (str(tmp_path / "scirpt.lab"), "texts/missing.lab", "missing.lab", "missing.txt"):
+        with pytest.raises((OSError, ValueError)):
+            text_of(missing)
+    for said_so in ("hello there", "and/or", "9.5", "e.g.", "example.com", "yes.", "either/or.", "https://example.org/a.html"):
+        assert text_of(said_so) == said_so
+
+
+@pytest.mark.skipif(not __import__("os").path.exists("/dev/fd"), reason="no pipes with a name")
+def test_the_command_reads_a_script_from_a_pipe():
+    import os
+
+    from ciada.__main__ import text_of
+
+    r, w = os.pipe()
+    os.write(w, b"hello there")
+    os.close(w)
+    assert text_of(f"/dev/fd/{r}") == "hello there"
+
+
+def test_the_same_file_cannot_be_written_twice(tmp_path, capsys):
+    from ciada.__main__ import main
+
+    x = str(tmp_path / "x.srt")
+    assert main(["none.wav", "hola", "es", "-o", x, "--textgrid", str(tmp_path / "." / "x.srt")]) == 1 and "twice" in capsys.readouterr().err

@@ -97,7 +97,7 @@ def _is_kana(word: str) -> bool:
 
 
 def japanese_morphemes(text: str) -> list[tuple[str, str]]:
-    """A Japanese sentence as (written form, reading in katakana) per word, punctuation dropped.
+    """A Japanese sentence as (written form, reading in katakana) per word. A mark that is not said has no reading.
 
     Kanji have several readings and the right one depends on the sentence, so this needs a
     dictionary: Open JTalk, through the optional package pyopenjtalk-plus.
@@ -110,49 +110,85 @@ def japanese_morphemes(text: str) -> list[tuple[str, str]]:
     for m in pyopenjtalk.run_frontend(text):
         reading = m["pron"].replace("’", "")
         spoken = m["pos"] != "記号" or m["pos_group1"] == "アルファベット"  # the C of ビタミンC is filed under signs
-        if spoken and reading and _is_kana(reading):
-            out.append((m["string"], reading))
+        out.append((m["string"], reading if spoken and _is_kana(reading) else ""))
     return out
 
 
 _NUMBER = re.compile(r"\d+(?:[.,:]\d+)*")
-_COUNTED = "〇一二三四五六七八九十百千万億兆．点"
+_COUNTED = "〇一二三四五六七八九十百千万億兆．点.0123456789"  # what the words of a number are written with
+_WITH_SCALE = re.compile(r"\d+(?:[.,]\d+)*(?:[百千万億兆]+(?:\d+(?:[.,]\d+)*)?)+")  # 200万, 1億2000万
+_WRITTEN = re.compile(r"[^\W_]")
+_DASHES = str.maketrans("\u2010\u2011\u2012\u2013\u2014\u2212", "------")
+_FAR = 12  # characters: a word of the dictionary found further on than this is another one that looks the same
+
+
+def _japanese_places(text: str) -> list[tuple[int, int, str]]:
+    """Where each word of the dictionary stands in `text`: (from, to, reading), in order and with no overlap.
+
+    Open JTalk rewrites on the way: digits come back as number words (247: 二, 百, 四, 十, 七), 髙 as 高, a dash as
+    another dash. A word that is not there as it came back gets what is left before the next one that is, and
+    what no word accounts for is listed with no reading: every letter and digit of the text is in one place."""
+    same = lambda t: unicodedata.normalize("NFKC", t).translate(_DASHES)
+    seen = text.translate(_DASHES)
+    out: list[tuple[int, int, str]] = []
+    pos, waiting, in_number = 0, "", False
+
+    def leave(end: int) -> None:
+        """What is written before `end` and has no word of its own: numbers, and runs of letters."""
+        nonlocal pos, waiting
+        runs = [m.span() for m in re.finditer(r"\d+(?:[.,:]\d+)*|[^\W\d_]+(?:[-'’.][^\W\d_]+)*", seen[pos:end])]
+        if waiting and runs:
+            out.append((pos + runs[0][0], pos + runs[-1][1], waiting))
+        else:
+            out.extend((pos + a, pos + b, "") for a, b in runs)
+        if waiting and not runs and out:  # nothing is left for it: it belongs to the word before
+            out[-1] = (*out[-1][:2], out[-1][2] + waiting)
+        pos, waiting = max(pos, end), ""
+
+    for written, reading in japanese_morphemes(text):
+        written = same(written)
+        if not _WRITTEN.search(written) and not reading:
+            continue
+        ahead = _WRITTEN.search(seen, pos)
+        at = ahead.start() if ahead else len(seen)
+        here = seen.find(written, pos, at + len(written))
+        rest = written.lstrip(_COUNTED)
+        if here < 0 and in_number and not rest:  # one more word of the number
+            out[-1] = (*out[-1][:2], out[-1][2] + reading)
+            continue
+        number = _NUMBER.match(seen, at) if here < 0 and rest != written else None
+        if number:
+            leave(at)
+            end = number.end()
+            if rest and seen.startswith(rest, end):  # 1日 comes back as 一日
+                end += len(rest)
+            out.append((at, end, reading))
+            pos, in_number = end, not rest
+            continue
+        in_number = False
+        if here < 0:
+            here = seen.find(written, at, at + _FAR + len(waiting) + len(written))
+        if here < 0:
+            waiting += reading
+            continue
+        leave(here)
+        pos = here + len(written)
+        out.append((here, pos, reading))
+    leave(len(seen))
+    return out
 
 
 def japanese_words(text: str) -> list[str]:
-    """The words of a Japanese sentence as they are written. A number stays one word: Open JTalk hands
-    its digits back as number words (247: 二, 百, 四, 十, 七), which are counted as said by it."""
+    """The words of a Japanese sentence as they are written. A number stays one word, with the 万 or 億 behind it."""
     text = half_width(text)
     out: list[str] = []
-    pos, in_number = 0, False
-
-    def up_to(end: int) -> None:
-        """Take the numbers written before `end`."""
-        nonlocal pos
-        for m in _NUMBER.finditer(text, pos, end):
-            out.append(m.group())
-            pos = m.end()
-
-    for written, _ in japanese_morphemes(text):
-        written = unicodedata.normalize("NFKC", written)
-        next_ = re.compile(r"[\w%°]").search(text, pos)
-        if in_number and all(c in _COUNTED for c in written) and not (next_ and text.startswith(written, next_.start())):
-            continue
-        number = _NUMBER.match(text, next_.start()) if next_ else None
-        rest = written.lstrip(_COUNTED)
-        if number and rest != written and not text.startswith(written, next_.start()):
-            pos, in_number = number.end(), not rest
-            out.append(number.group())
-            if rest and text.startswith(rest, pos):  # 1日 comes back as 一日
-                out[-1] += rest
-                pos += len(rest)
-            continue
-        found = text.find(written, pos)
-        if found >= 0:
-            up_to(found)
-            out.append(written)
-            pos, in_number = found + len(written), False
-    up_to(len(text))
+    end = 0
+    for a, b, _ in _japanese_places(text):
+        if out and a == end and _WITH_SCALE.fullmatch(out[-1] + text[a:b]):
+            out[-1] += text[a:b]
+        else:
+            out.append(text[a:b])
+        end = b
     return with_marks(out, text)
 
 
@@ -163,39 +199,40 @@ def _japanese(words: Sequence[str]) -> list[Sounds]:
         if words[k][0].isdigit() and words[k - 1][-1].isdigit():
             return _japanese(words[:k]) + _japanese(words[k:])
     # read the sentence whole, then hand each reading to the word its first character falls in
-    same = lambda t: unicodedata.normalize("NFKC", t)  # Open JTalk hands digits and Latin letters back full width
-    words = [same(w) for w in words]
-    start, at = [], 0
+    words = [unicodedata.normalize("NFKC", w) for w in words]  # Open JTalk hands digits and Latin letters back full width
+    start, text = [], ""
     for w in words:
-        start.append(at)
-        at += len(w)
-    text = "".join(words)
+        if text and text[-1].isascii() and text[-1].isalpha() and w[0].isascii() and w[0].isalpha():  # CD | ROM is not CDROM
+            text += "-"
+        start.append(len(text))
+        text += w
     kana = [""] * len(words)
-    k = pos = 0
+    k = 0
     glued: set[int] = set()
-    for written, reading in japanese_morphemes(text):
-        ahead = re.compile(r"\w").search(text, pos)
-        number, rest = ahead and _NUMBER.match(text, ahead.start()), same(written).lstrip(_COUNTED)
-        if number and rest != same(written) and not text.startswith(same(written), number.start()):
-            # digits come back as number words, which must not be looked for further on (10時 ... 十分)
-            found = number.start()
-            if rest and text.startswith(rest, number.end()):  # 1日 comes back as 一日
-                pos = number.end() + len(rest)
-        elif (found := text.find(same(written), pos)) < 0:  # rewritten on the way (digits come back as number words): it belongs where we are
-            found = pos
-        else:
-            pos = found + len(same(written))
-        while k + 1 < len(words) and start[k + 1] <= found:
+    for a, b, reading in _japanese_places(text):
+        while k + 1 < len(words) and start[k + 1] <= a:
             k += 1
-        if _is_kana(same(written)) and k + 1 < len(words) and found + len(same(written)) > start[k + 1]:
-            glued |= {i for i in range(k, len(words)) if start[i] < found + len(same(written))}
-        kana[k] += reading
-    for i in glued:  # words in kana written side by side, taken for one long word: read each by itself
-        kana[i] = "".join(reading for _, reading in japanese_morphemes(words[i]))
+        across = [i for i in range(k, len(words)) if i == k or start[i] < b]
+        if len(across) == 1:
+            kana[k] += reading
+        elif any(c.isdigit() for c in text[a:b]):  # 10 | 日 is said とおか: cut where the writing is cut
+            for i, part in zip(across, _cut(reading, len(across))):
+                kana[i] += part
+        else:
+            glued |= set(across)
+    for i in glued:  # one word of the dictionary for several of the text (欧州 | 連合): read each by itself
+        kana[i] = "".join(reading for _, reading in japanese_morphemes(words[i])) or (words[i] if _is_kana(words[i]) else "")
     out = [read_kana(x) if x else None for x in kana]
     # a word in Latin letters that Open JTalk does not know comes back letter by letter ("W, I, N, D, ..."): better read as a word
-    spelled_out = lambda w, s: s and len(w) > 2 and w.isascii() and w.isalpha() and not w.isupper() and len(s) > 1.5 * len(w)
-    return [None if spelled_out(w, s) else s for w, s in zip(words, out)]
+    word_like = lambda w: len(w) > 2 and w.isascii() and w.isalpha() and not w.isupper() and re.search("[aeiouy]", w.lower())
+    return [None if s and word_like(w) and len(s) > 1.5 * len(w) else s for w, s in zip(words, out)]
+
+
+def _cut(kana: str, parts: int) -> list[str]:
+    """The reading in that many parts of about the same length; a small kana, ー, ッ and ン stay with what is before them."""
+    beats = re.findall(r".[ァィゥェォャュョヮーッンぁぃぅぇぉゃゅょゎっん]*", kana)
+    at = [round(i * len(beats) / parts) for i in range(parts + 1)]
+    return ["".join(beats[a:b]) for a, b in zip(at, at[1:])]
 
 
 def _thai(words: Sequence[str]) -> list[Sounds]:
