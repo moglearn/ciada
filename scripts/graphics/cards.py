@@ -21,7 +21,7 @@ def speed() -> str:
 
 def numbers() -> str:
     """9400 in the script, and the two ways two readers said it"""
-    said = "".join(f'<li><button class="play" type="button" data-src="samples/{r["file"]}" aria-label="Play reader {i + 1}"></button>{SAID[i]}</li>' for i, r in enumerate(A["readings"]))
+    said = "".join(f'<li>{SAID[i]}</li>' for i, _ in enumerate(A["readings"]))
     return f'<p class="huge" lang="en"><mark>9400</mark></p><ul class="said">{said}</ul>'
 
 
@@ -104,11 +104,3 @@ def cards() -> str:
 <div><h3>Aligns live speech</h3><p><code>ciada.Live</code> aligns audio as it arrives. A word is final about 0.6 seconds after it was said. This part is experimental.</p></div>
 </div>"""
 
-
-SCRIPT = """
-const PLAY = '<svg width="13" height="14" viewBox="0 0 15 16" aria-hidden="true"><path d="M2 .8v14.4c0 .5.6.8 1 .5l11-7.2c.4-.3.4-.8 0-1L3 .3c-.4-.3-1 0-1 .5z"/></svg>';
-document.querySelectorAll(".said .play").forEach((b) => {
-  b.innerHTML = PLAY;
-  let a;
-  b.onclick = () => { a ||= new Audio(b.dataset.src); a.currentTime = 0; a.play(); };
-});"""

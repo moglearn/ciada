@@ -13,7 +13,7 @@ import sys
 
 import ciada
 from ciada import formats
-from cards import SCRIPT, cards, scripts, files, slope, speed
+from cards import cards, scripts, files, slope, speed
 from common import ROOT
 from kin import kin
 from logo import pronunciada, wordmark
@@ -45,7 +45,7 @@ def page(path: str, title: str, desc: str, body: str, head: str = "", cls: str =
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{URL}{path}">
-<meta property="og:image" content="{URL}assets/card.jpg">
+<meta property="og:image" content="{URL}assets/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="{URL}{path}">
 <link rel="icon" href="{up}assets/favicon.svg" type="image/svg+xml">
@@ -98,10 +98,9 @@ def dots(sets=None, avg=None, other=("mfa", "MFA", f"Montreal Forced Aligner {B[
                 f'<span class="v" style="right:calc({100 - at(a):.2f}% + 15px)">{a}</span><span class="v own" style="left:calc({at(b):.2f}% + 15px)">{b}</span></div></div>')
 
     return f"""<div class="dots">
+<p class="what">Word edges within {B["within_ms"]} ms of the reference. The axis starts at {low}%.</p>
 <div class="duo"><p><b>{avg["ciada"]}%</b><span><i class="own"></i>Ciada</span></p><p><b>{avg[other[0]]}%</b><span><i></i>{other[2]}</span></p></div>
-<p class="what">Word edges within {B["within_ms"]} ms of the reference, average and by language</p>
 {"".join(row(r) for r in sets)}
-<p class="note">The axis starts at {low}%.</p>
 </div>"""
 
 
@@ -122,7 +121,6 @@ BRIDGE = ("Pronunciada is built on Ciada", "Pronunciada scores pronunciation for
 A = json.loads((ROOT / "docs/abilities.json").read_text(encoding="utf-8"))
 SIZE_MB = 21
 BEST = "The most accurate open-source forced aligner"
-CARD = ("en", "es", "zh", "ru", "de", "ko", "sw", "vi")
 TITLE = "Ridiculously good forced alignment"
 LISTED = ROOT / ("build" if "--draft" in sys.argv else "docs") / "leaderboards.json"  # tables kept by other people; `site.py --draft` reads a local draft
 BOARDS = json.loads(LISTED.read_text(encoding="utf-8")) if LISTED.exists() else None
@@ -183,7 +181,6 @@ def home() -> None:
             ("Praat", "-o clip.TextGrid, words and sounds", a.to_textgrid()), ("JSON", "-o clip.json, with margins", words), ("CSV", "-o clip.csv", formats.table(a)), ("Audacity", "-o clip.txt, a label track", formats.labels(a))]
     picks = "".join(f'<button type="button" aria-pressed="{str(i == 0).lower()}">{n}<small>{esc(s)}</small></button>' for i, (n, s, _) in enumerate(outs))
     pres = "".join(f'<pre{"" if i == 0 else " hidden"} tabindex="0">{esc(t.rstrip())}</pre>' for i, (_, _, t) in enumerate(outs))
-    tabs = "".join(f'<button type="button" data-code="{c}" aria-pressed="false">{json.loads((SITE / f"samples/{c}.json").read_text(encoding="utf-8"))["name"]}</button>' for c in CARD)
     fewer = round(100 * (AVG["ciada"] - AVG["mfa"]) / (100 - AVG["mfa"]))
     assert noise_twice()
     noise = {r["key"]: r for r in B["noise"]["rows"]}
@@ -193,18 +190,12 @@ def home() -> None:
     body = f"""
 <section class="band sun hero"><div class="in">
 <h1>{TITLE}</h1>
-<div class="open">{figures()}
-<div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a>{install()}</div></div>
-<div class="clip">
-<div class="tabs" role="group" aria-label="Language of the recording">{tabs}</div>
-<div class="lane say"></div>
-<div class="foot"><button class="play" type="button" aria-label="Play"></button><p>Click a word to hear it.</p></div>
-<audio preload="none"></audio>
-</div>
+<div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a>{install()}</div>
+{figures()}
 </div></section>
 
 <section class="band"><div class="in">
-<h2>{BEST}</h2>
+<h2>{BEST.replace('open-source', '<span class="whole">open-source</span>')}</h2>
 <div class="split"><p class="big">It misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
 <p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. <a href="benchmarks/">How it was measured</a></p></div>
 {dots(sources=False)}
@@ -261,11 +252,8 @@ def home() -> None:
 
 <section class="band sun last"><div class="in"><h2>Align your first recording</h2><div class="pills">{install()}<a class="pill dark" href="docs/">Read the docs</a></div></div></section>
 <script type="module">
-import {{ gallery }} from "./assets/clip.js";
-gallery(document.querySelector(".clip"), "samples/");
 const p = [...document.querySelectorAll(".outs .pick button")], t = document.querySelectorAll(".outs pre");
 p.forEach((b, i) => b.onclick = () => p.forEach((c, k) => {{ c.setAttribute("aria-pressed", k === i); t[k].hidden = k !== i; }}));
-{SCRIPT}
 </script>"""
     ld = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ciada", "url": URL, "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": ciada.__version__,
           "description": "Open-source forced aligner for 102 languages.", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/ciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": [GITHUB]}

@@ -9,7 +9,7 @@
 <meta property="og:description" content="The most accurate open-source forced aligner across languages. It finds when every word and every sound was said, needs no dictionary, and is 21 MB.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ciada.dev/">
-<meta property="og:image" content="https://ciada.dev/assets/card.jpg">
+<meta property="og:image" content="https://ciada.dev/assets/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://ciada.dev/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -30,25 +30,18 @@
 <main>
 <section class="band sun hero"><div class="in">
 <h1>Ridiculously good forced alignment</h1>
-<div class="open"><ul class="figs"><li><b>51%</b><span>fewer errors than MFA on noisy audio</span></li><li><b>1,000+</b><span>languages, 102 built in</span></li><li><b>0</b><span>pronunciation dictionaries needed</span></li><li><b>21 MB</b><span>one model for every language</span></li><li><b>330×</b><span>real time on a laptop CPU</span></li></ul>
-<div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a><button class="pill light copy" type="button" data-text="pip install ciada"><code>pip install ciada</code></button></div></div>
-<div class="clip">
-<div class="tabs" role="group" aria-label="Language of the recording"><button type="button" data-code="en" aria-pressed="false">English</button><button type="button" data-code="es" aria-pressed="false">Spanish</button><button type="button" data-code="zh" aria-pressed="false">Mandarin</button><button type="button" data-code="ru" aria-pressed="false">Russian</button><button type="button" data-code="de" aria-pressed="false">German</button><button type="button" data-code="ko" aria-pressed="false">Korean</button><button type="button" data-code="sw" aria-pressed="false">Swahili</button><button type="button" data-code="vi" aria-pressed="false">Vietnamese</button></div>
-<div class="lane say"></div>
-<div class="foot"><button class="play" type="button" aria-label="Play"></button><p>Click a word to hear it.</p></div>
-<audio preload="none"></audio>
-</div>
+<div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a><button class="pill light copy" type="button" data-text="pip install ciada"><code>pip install ciada</code></button></div>
+<ul class="figs"><li><b>51%</b><span>fewer errors than MFA on noisy audio</span></li><li><b>1,000+</b><span>languages, 102 built in</span></li><li><b>0</b><span>pronunciation dictionaries needed</span></li><li><b>21 MB</b><span>one model for every language</span></li><li><b>330×</b><span>real time on a laptop CPU</span></li></ul>
 </div></section>
 
 <section class="band"><div class="in">
-<h2>The most accurate open-source forced aligner</h2>
+<h2>The most accurate <span class="whole">open-source</span> forced aligner</h2>
 <div class="split"><p class="big">It misplaces <b>37% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
 <p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed 82.4% of word edges within 25 milliseconds of the marks, and MFA 72.1%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of 570 of the recordings. <a href="benchmarks/">How it was measured</a></p></div>
 <div class="dots">
+<p class="what">Word edges within 25 ms of the reference. The axis starts at 50%.</p>
 <div class="duo"><p><b>82.4%</b><span><i class="own"></i>Ciada</span></p><p><b>72.1%</b><span><i></i>Montreal Forced Aligner 3.4.5</span></p></div>
-<p class="what">Word edges within 25 ms of the reference, average and by language</p>
 <div class="dr"><div class="who">Mandarin</div><div class="line" role="img" aria-label="MFA 80.3%, Ciada 91.3%"><i class="gap" style="left:60.60%;width:22.00%"></i><i class="dot" style="left:60.60%"></i><i class="dot own" style="left:82.60%"></i><span class="v" style="right:calc(39.40% + 15px)">80.3</span><span class="v own" style="left:calc(82.60% + 15px)">91.3</span></div></div><div class="dr"><div class="who">Korean</div><div class="line" role="img" aria-label="MFA 76.3%, Ciada 87.6%"><i class="gap" style="left:52.60%;width:22.60%"></i><i class="dot" style="left:52.60%"></i><i class="dot own" style="left:75.20%"></i><span class="v" style="right:calc(47.40% + 15px)">76.3</span><span class="v own" style="left:calc(75.20% + 15px)">87.6</span></div></div><div class="dr"><div class="who">German</div><div class="line" role="img" aria-label="MFA 73.4%, Ciada 86.5%"><i class="gap" style="left:46.80%;width:26.20%"></i><i class="dot" style="left:46.80%"></i><i class="dot own" style="left:73.00%"></i><span class="v" style="right:calc(53.20% + 15px)">73.4</span><span class="v own" style="left:calc(73.00% + 15px)">86.5</span></div></div><div class="dr"><div class="who">French</div><div class="line" role="img" aria-label="MFA 81.7%, Ciada 86.4%"><i class="gap" style="left:63.40%;width:9.40%"></i><i class="dot" style="left:63.40%"></i><i class="dot own" style="left:72.80%"></i><span class="v" style="right:calc(36.60% + 15px)">81.7</span><span class="v own" style="left:calc(72.80% + 15px)">86.4</span></div></div><div class="dr"><div class="who">Swedish</div><div class="line" role="img" aria-label="MFA 70.2%, Ciada 82.9%"><i class="gap" style="left:40.40%;width:25.40%"></i><i class="dot" style="left:40.40%"></i><i class="dot own" style="left:65.80%"></i><span class="v" style="right:calc(59.60% + 15px)">70.2</span><span class="v own" style="left:calc(65.80% + 15px)">82.9</span></div></div><div class="dr"><div class="who">Dutch</div><div class="line" role="img" aria-label="MFA 65.2%, Ciada 82.6%"><i class="gap" style="left:30.40%;width:34.80%"></i><i class="dot" style="left:30.40%"></i><i class="dot own" style="left:65.20%"></i><span class="v" style="right:calc(69.60% + 15px)">65.2</span><span class="v own" style="left:calc(65.20% + 15px)">82.6</span></div></div><div class="dr"><div class="who">Brazilian Portuguese</div><div class="line" role="img" aria-label="MFA 74.3%, Ciada 81.0%"><i class="gap" style="left:48.60%;width:13.40%"></i><i class="dot" style="left:48.60%"></i><i class="dot own" style="left:62.00%"></i><span class="v" style="right:calc(51.40% + 15px)">74.3</span><span class="v own" style="left:calc(62.00% + 15px)">81.0</span></div></div><div class="dr"><div class="who">Thai</div><div class="line" role="img" aria-label="MFA 71.6%, Ciada 78.9%"><i class="gap" style="left:43.20%;width:14.60%"></i><i class="dot" style="left:43.20%"></i><i class="dot own" style="left:57.80%"></i><span class="v" style="right:calc(56.80% + 15px)">71.6</span><span class="v own" style="left:calc(57.80% + 15px)">78.9</span></div></div><div class="dr"><div class="who">English</div><div class="line" role="img" aria-label="MFA 68.2%, Ciada 76.7%"><i class="gap" style="left:36.40%;width:17.00%"></i><i class="dot" style="left:36.40%"></i><i class="dot own" style="left:53.40%"></i><span class="v" style="right:calc(63.60% + 15px)">68.2</span><span class="v own" style="left:calc(53.40% + 15px)">76.7</span></div></div><div class="dr"><div class="who">Italian</div><div class="line" role="img" aria-label="MFA 59.9%, Ciada 69.9%"><i class="gap" style="left:19.80%;width:20.00%"></i><i class="dot" style="left:19.80%"></i><i class="dot own" style="left:39.80%"></i><span class="v" style="right:calc(80.20% + 15px)">59.9</span><span class="v own" style="left:calc(39.80% + 15px)">69.9</span></div></div>
-<p class="note">The axis starts at 50%.</p>
 </div>
 </div></section>
 
@@ -92,7 +85,7 @@
 <div class="cards">
 <article class="card "><h3>Handles written numbers</h3>
 <p>Leave the digits in the script. Ciada works out how they were said, in 29 languages.</p>
-<div class="art"><p class="huge" lang="en"><mark>9400</mark></p><ul class="said"><li><button class="play" type="button" data-src="samples/reading-1.mp3" aria-label="Play reader 1"></button>ninety-four hundred</li><li><button class="play" type="button" data-src="samples/reading-2.mp3" aria-label="Play reader 2"></button>nine thousand four hundred</li></ul></div></article>
+<div class="art"><p class="huge" lang="en"><mark>9400</mark></p><ul class="said"><li>ninety-four hundred</li><li>nine thousand four hundred</li></ul></div></article>
 <article class="card "><h3>Catches skipped words</h3>
 <p>Ciada marks words that are in the script but were not said.</p>
 <div class="art"><p class="huge" lang="en">The <del title="Not said">modern</del> Internet</p></div></article>
@@ -552,17 +545,8 @@ werden.,4.7363,5.0446,0.0094,0.0149,true,v e r d ə n</pre><pre hidden tabindex=
 
 <section class="band sun last"><div class="in"><h2>Align your first recording</h2><div class="pills"><button class="pill light copy" type="button" data-text="pip install ciada"><code>pip install ciada</code></button><a class="pill dark" href="docs/">Read the docs</a></div></div></section>
 <script type="module">
-import { gallery } from "./assets/clip.js";
-gallery(document.querySelector(".clip"), "samples/");
 const p = [...document.querySelectorAll(".outs .pick button")], t = document.querySelectorAll(".outs pre");
 p.forEach((b, i) => b.onclick = () => p.forEach((c, k) => { c.setAttribute("aria-pressed", k === i); t[k].hidden = k !== i; }));
-
-const PLAY = '<svg width="13" height="14" viewBox="0 0 15 16" aria-hidden="true"><path d="M2 .8v14.4c0 .5.6.8 1 .5l11-7.2c.4-.3.4-.8 0-1L3 .3c-.4-.3-1 0-1 .5z"/></svg>';
-document.querySelectorAll(".said .play").forEach((b) => {
-  b.innerHTML = PLAY;
-  let a;
-  b.onclick = () => { a ||= new Audio(b.dataset.src); a.currentTime = 0; a.play(); };
-});
 </script>
 </main>
 <footer>

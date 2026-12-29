@@ -75,11 +75,14 @@ def hero(name: str, slim: bool = False) -> None:
 
 def card(name: str) -> None:
     """The picture other sites show with a link"""
-    w, h, pad, size, big, small, at = 1200, 630, 56, 124, 66, 24, 512
-    body = sign(pad, pad, 42)
-    body += line(TITLE.split(" forced")[0], pad - size * .05, 250, size, 400, -.055) + line("forced alignment", pad - size * .02, 250 + size * .95, size, 400, -.055)
-    for x, (a, b, c) in zip((60, 384, 672, 972), figures()):
-        body += line(a, x - big * .04, at, big, 500, -.05) + line(b, x, at + small * 1.7, small, 400) + line(c, x, at + small * 3, small, 400)
+    w, h, pad, gap, big, small, y = 1200, 630, 64, 32, 56, 23, 412
+    _, wide, upem = logo.outline(TITLE, 400, -.05)
+    size, cell = (w - 2 * pad + 7) * upem / wide, (w - 2 * pad - 3 * gap) / 4
+    body = sign(pad, pad - 2, 38) + line(TITLE, pad - size * .075, 268, size, 400, -.05)
+    for i, (a, b, c) in enumerate(figures()):
+        x = pad + i * (cell + gap)
+        body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="1.5"/>'
+        body += line(a, x - big * .04, y + big * 1.25, big, 400, -.045) + line(b, x, y + big * 1.25 + small * 1.75, small) + line(c, x, y + big * 1.25 + small * 3.05, small)
     render(html(poster(w, h, body, label(), 0), ""), ROOT / name, w, h, 1)
 
 
@@ -214,7 +217,7 @@ def icon(size: int, file: str) -> None:
 if __name__ == "__main__":
     jobs = [
         (hero, "title.svg", False), (hero, "title-compact.svg", True),
-        (card, "site/assets/card.jpg"),
+        (card, "site/assets/share.jpg"),
         (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
         (wall, "names.png", 1000, 20, 76, 54), (wall, "names-compact.png", 620, 22, 58, 40),
