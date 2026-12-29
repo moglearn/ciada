@@ -1,23 +1,21 @@
-# For conda-forge/staged-recipes, after 0.2.0 is on PyPI: fill in the sha256 from
-#   https://pypi.org/pypi/ciada/0.2.0/json
+# As sent to conda-forge/staged-recipes, recipes/ciada/recipe.yaml.
 schema_version: 1
 
 context:
   version: "0.2.0"
-  python_min: "3.10"
 
 package:
   name: ciada
   version: ${{ version }}
 
 source:
-  url: https://pypi.org/packages/source/c/ciada/ciada-${{ version }}.tar.gz
-  sha256: FILL_IN
+  url: https://files.pythonhosted.org/packages/source/c/ciada/ciada-${{ version }}.tar.gz
+  sha256: b8cdf8604d60851685f59e5276f243c9300ecf14ebea2ec24a55b444f89b6550
 
 build:
   number: 0
   noarch: python
-  script: python -m pip install . -vv --no-deps --no-build-isolation
+  script: ${{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
   python:
     entry_points:
       - ciada = ciada.__main__:main
@@ -37,15 +35,20 @@ tests:
   - python:
       imports: [ciada]
       python_version: ${{ python_min }}.*
+      pip_check: true
   - script:
       - ciada --version
 
 about:
-  homepage: https://github.com/moglearn/ciada
+  homepage: https://ciada.dev
   repository: https://github.com/moglearn/ciada
   license: Apache-2.0
-  license_file: [LICENSE, NOTICE]
-  summary: Forced aligner for 102 languages with the models inside
+  license_file:
+    - LICENSE
+    - NOTICE
+  summary: Forced alignment for 1,000+ languages, without a pronunciation dictionary
+  documentation: https://ciada.dev/docs/
 
 extra:
-  recipe-maintainers: [kimitonatsu]
+  recipe-maintainers:
+    - kimitonatsu
