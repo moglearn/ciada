@@ -257,7 +257,7 @@ p.forEach((b, i) => b.onclick = () => p.forEach((c, k) => {{ c.setAttribute("ari
 </script>"""
     ld = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ciada", "url": URL, "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": ciada.__version__,
           "description": "Open-source forced aligner for 102 languages.", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/ciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": [GITHUB]}
-    page("", f"Ciada: {TITLE[0].lower()}{TITLE[1:]}", "The most accurate open-source forced aligner across languages. It finds when every word and every sound was said, needs no dictionary, and is 21 MB.", body, f'<script type="application/ld+json">{json.dumps(ld)}</script>\n', "home")
+    page("", f"Ciada: {TITLE[0].lower()}{TITLE[1:]}", "The most accurate open-source forced aligner across languages. 1,000+ languages, no dictionaries, one 21 MB model.", body, f'<script type="application/ld+json">{json.dumps(ld)}</script>\n', "home")
 
 
 def shown(a) -> str:
