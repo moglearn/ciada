@@ -557,3 +557,64 @@ def test_letters_typed_as_two_characters_or_seldom_seen():
 
 def test_german_prefixes_and_ch():
     assert joined(["gehört", "Behörden", "Angebot", "nächste", "wächst", "sechste", "gehen"], "de") == ["gəhørt", "bəhørdən", "angəbot", "nɛxstə", "vɛkst", "zɛkstə", "geːən"]
+
+
+def test_a_run_of_latin_letters_stays_one_word_in_japanese():
+    pytest.importorskip("pyopenjtalk")
+    from ciada.aligner import split
+
+    for text, unit, said in [("柄は5 mm（1/5インチ）以上の深さが必要であり、寒冷地では十分に柔らかい素材が必要です。", "mm", "ミリメートル"), ("暴風雨は、カーボベルデ諸島の西約645マイル(1040 km)の位置まで来ているが、上陸はしない。", "km)", "キロメートル"), ("中判フィルムカメラの中には、6×6 cm、より正確には56×56 mmのネガを使用しているものがある。", "cm、", "センチメートル")]:
+        words = split(text, "ja")
+        assert unit in words
+        assert spell(words, "ja")[words.index(unit)] == read_kana(said)
+
+
+def test_a_long_japanese_text_is_read_like_its_parts():
+    pytest.importorskip("pyopenjtalk")
+    from ciada.aligner import split
+
+    part = "これは長い文です。明日も行きます。"
+    for end in ("", "、"):  # with and without places to cut it at
+        words = split((part * 600).replace("。", end or "。"), "ja")
+        assert len(words) > 3000 and "".join(words).count("明日") == 600
+    assert split(part * 600, "ja") == split(part, "ja") * 600
+
+
+def test_a_long_vowel_written_as_a_word_of_its_own():
+    pytest.importorskip("pyopenjtalk")
+    from ciada.aligner import split
+
+    words = split("行きましょう。", "ja")
+    assert [s for w in spell(words, "ja") for s in w][-1] == "o"
+
+
+def test_typed_in_two_characters_thai_is_cut_the_same():
+    pytest.importorskip("pythainlp")
+    from ciada.aligner import split
+
+    assert split("ก\u0e4d\u0e32หนดให้น\u0e49\u0e4d\u0e32", "th") == split("กำหนดให้น้ำ", "th")
+
+
+def test_german_participles_and_nouns_with_a_prefix():
+    joined_ = dict(zip(("angeschlossen", "angestellt", "angesehen", "Gehirn", "geheim", "gehen"), joined(["angeschlossen", "angestellt", "angesehen", "Gehirn", "geheim", "gehen"], "de")))
+    assert "ʃl" in joined_["angeschlossen"] and "ʃt" in joined_["angestellt"] and "əz" in joined_["angesehen"]
+    assert "h" in joined_["Gehirn"] and "h" in joined_["geheim"] and "h" not in joined_["gehen"]
+
+
+def test_turkish_names_with_an_i_from_elsewhere():
+    assert spell(["India", "Internet"], "tr") == spell(["india", "internet"], "tr")
+    assert spell(["Irak", "Isparta", "Işık", "Iğdır"], "tr") == spell(["ırak", "ısparta", "ışık", "ığdır"], "tr")
+
+
+def test_turkish_initials_can_be_said_either_way():
+    from ciada.aligner import _open
+
+    ways = _open(["Dün", "FIFA", "HIV'den", "Irak"], "tr")[1]
+    assert set(ways) == {1, 2}
+    assert ["f", "i", "f", "a"] in ways[1][0] and ["f", "ɯ", "f", "a"] in ways[1][0]
+
+
+@pytest.mark.parametrize("mark", ["’", "ʼ", "´", "`", "′"])
+def test_any_apostrophe_will_do(mark):
+    for words, code in [(["L'été", "qu'il", "l'URSS"], "fr"), (["dell'arte", "l'acqua"], "it"), (["don't", "it's"], "en")]:
+        assert spell([w.replace("'", mark) for w in words], code) == spell(words, code)

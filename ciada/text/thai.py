@@ -71,9 +71,14 @@ def _clean(word: str) -> str | None:
     return "".join(out)
 
 
+def whole_am(text: str) -> str:
+    """The vowel am as one character where it was typed as two, with the tone mark before it."""
+    return re.sub("\u0e4d([\u0e48-\u0e4b]?)\u0e32", "\\1\u0e33", re.sub("([\u0e48-\u0e4b])\u0e4d\u0e32", "\\1\u0e33", text))
+
+
 def read_thai(word: str) -> list[str] | None:
     """Sounds of one Thai word, or None if it holds anything but Thai letters."""
-    word = re.sub("\u0e4d([\u0e48-\u0e4b]?)\u0e32", "\\1\u0e33", re.sub("([\u0e48-\u0e4b])\u0e4d\u0e32", "\\1\u0e33", str(word).strip()))  # ำ typed as two characters
+    word = whole_am(str(word).strip())
     if word in _RESPELLED:
         word = _RESPELLED[word]
     else:

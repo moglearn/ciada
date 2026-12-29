@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import threading
 import time
 
 import numpy as np
@@ -562,3 +563,19 @@ def test_words_read_from_the_lines_of_a_file():
     from ciada.aligner import words_of
 
     assert words_of(["one\n", " two  parts\r\n"], "en") == ["one", "two parts"]
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no pipes with a name here")
+def test_audio_is_read_from_a_pipe_and_from_a_name_out_of_an_array(tmp_path):
+    soundfile = pytest.importorskip("soundfile")
+    file, pipe = tmp_path / "a.wav", tmp_path / "pipe"
+    soundfile.write(file, np.sin(np.arange(16000) / 9) / 3, 16000)
+    want = load_audio(file)
+    os.mkfifo(pipe)
+    writer = threading.Thread(target=lambda: pipe.write_bytes(file.read_bytes()), daemon=True)
+    writer.start()
+    assert np.array_equal(load_audio(pipe), want)
+    writer.join()
+    assert np.array_equal(load_audio(np.array([str(file)])[0]), want)
+    with pytest.raises(FileNotFoundError):
+        load_audio(tmp_path)

@@ -85,6 +85,13 @@ def _doubled(consonant: str) -> str:
     return consonant[0] + consonant  # kk, ʃʃ, ttʃ
 
 
+def long_after(kana: str) -> str:
+    """The vowel, in katakana, that a length mark after this kana makes long."""
+    moras = _moras(_katakana(kana))
+    vowels = (cv[1] for m in reversed(moras) if m != "ー" and (cv := _KANA.get(m) or _KANA.get(m[0])))
+    return dict(zip("aiueo", "アイウエオ"))[next((v for v in vowels if v in "aiueo"), "a")]
+
+
 def read_kana(word: str, *, keep_length: bool = False) -> list[str] | None:
     """Sounds of one word given in kana, or None if it holds no kana at all."""
     pairs: list[tuple[str, str, str]] = []  # (kana, consonant, vowel) per mora

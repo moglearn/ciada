@@ -336,7 +336,7 @@ _PAIRS = {  # short forms written as two tokens
     "fr": {("av", "j.-c"): ("avant", "jésus christ"), ("apr", "j.-c"): ("après", "jésus christ")},
     "de": {("v", "chr"): ("vor", "christus"), ("n", "chr"): ("nach", "christus"), ("z", "b"): ("zum", "beispiel"), ("d", "h"): ("das", "heißt"), ("u", "a"): ("unter", "anderem")},
 }  # fmt: skip
-NOTE = re.compile(r"(?<=[^\W\d_].)(?:\[\d{1,3}\])+(?=\W*$)|(?<=[^\W\d_])(?:\[\d{1,3}\])+(?=\W*$)|(?<=[^\W\d_]{3})[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?=\W*$)|(?<=[^\W\d_][^\w\s])[⁰¹²³⁴⁵⁶⁷⁸⁹]+$")  # city.[1], city¹: the number of a footnote
+NOTE = re.compile(r"(?<=\S)(?:\[\d{1,3}\])+(?=\W*$)|(?<=[^\W\d_]{3})[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?=\W*$)|(?<=[^\W\d_][^\w\s])[⁰¹²³⁴⁵⁶⁷⁸⁹]+$")  # city.[1], city¹: the number of a footnote
 _POWERS = str.maketrans("²³№", "23#")
 _MILLION = {"en": "million", "de": "millionen", "nl": "miljoen", "fr": "millions|million", "es": "millones|millón", "pt": "milhões|milhão", "it": "milioni|milione", "ko": "백만", "ru": "миллионов|миллиона|миллион"}
 _TO_THE = {"en": ("squared", "cubed"), "de": ("hoch zwei", "hoch drei"), "fr": ("au carré", "au cube"), "es": ("al cuadrado", "al cubo"), "it": ("al quadrato", "al cubo"), "pt": ("ao quadrado", "ao cubo")}
@@ -423,9 +423,14 @@ def _clock(hour: int, minute: int, language: str) -> list[str]:
     return _mix([h, marks, m, end])
 
 
+MOST_PARTS = 20
+
+
 def _number(text: str, language: str) -> list[str]:
     """A written number with its separators, every way it can be read."""
     say = SAY[language]
+    if len(re.findall(r"\D", text)) > MOST_PARTS:  # a table without spaces is no number
+        return [" ".join(w for p in re.findall(r"\d+", text) for w in _whole(p, language)[:1])]
     mark = "." if language in POINT else ","
     if ":" in text:
         a, b, *more = [p for p in re.split("[:.,]", text) if p]
@@ -602,12 +607,16 @@ def _in_capitals(words: Sequence[str]) -> set[int]:
     return out
 
 
+ELIDING = ("fr", "it", "ca")  # a short word joins the next one: l'URSS
 DOTTED_DATES = ("de", "nb", "da", "sv", "fi", "cs", "pl", "ru", "uk", "bg", "tr", "ro", "hu")  # 24.12. is a day in these
 _RATHER = 5  # a way written this many times stands that many places ahead of the next one
 
 
 def _shouted(core: str, language: str, after: str) -> list[list[str]] | None:
     """A short word of a passage in capitals: read as a word, or it was in capitals before (SPD, XXI). The recording tells."""
+    ordinal = re.fullmatch(r"([IVX]+)(?:E|[EÈ]ME)|(I)(?:ER|RE)", core) if language == "fr" else None  # XVIIIE, IER
+    if ordinal and core not in ("IE", "VIE") and _ROMAN.fullmatch(ordinal[1] or ordinal[2]):  # "vie" is life far more often than sixth
+        return [_ordinal(_roman(ordinal[1] or ordinal[2]), language) * _RATHER + [core.lower()]]
     if language in JOINED or not core.isalpha() or not (1 < len(core) < 6 or core in "VX" and language in ("es", "fr", "it", "pt")):
         return None
     word = [core.lower()] if len(core) > 1 else []
@@ -675,8 +684,13 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
     if slash and b.lower() in say["unit"]:
         if a.lower() in say["unit"] and (after_number or len(core) > 3):  # km/h
             return [_ways(say["unit"][a.lower()]), _ways(say["per"]), _ways(say["unit"][b.lower()])]
-        if len(b) < 3 < len(a) and a.isalpha():  # miles/h
+        if len(b) < 3 <= len(a) and a.isalpha() and (len(a) > 3 or a.islower()):  # miles/h
             return [[a], _ways(say["per"]), _ways(say["unit"][b.lower()])]
+    short = re.fullmatch(r"([^\W\d_]{1,6}['’])([^\W\d_]{2,5})", core) if language in ELIDING else None
+    if short and short[2].isupper() and (not loud or short[1].isupper()):  # l'URSS, dell'FBI
+        name = _shouted(short[2], language, after) if loud else _token(short[2], language, "", after)
+        if name:
+            return [[short[1].lower()], *name]
     if loud and not dotted and not any(c.isdigit() or c in SPOKEN for c in text):
         return _shouted(re.sub(r"^\W+|\W+$", "", text), language, after)
     if not any(k == "num" for k, _ in pieces):

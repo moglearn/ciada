@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Callable, Sequence
+from typing import Callable, Iterator, Sequence
 
 from .arabic import read_arabic_script, read_hebrew
 from .cantonese import read_jyutping
 from .french import read_french
 from .greek import read_greek
-from .japanese import read_kana
+from .japanese import long_after, read_kana
 from .korean import read_hangul
 from .mandarin import read_pinyin
 from .marks import half_width, with_marks
@@ -107,13 +107,23 @@ def japanese_morphemes(text: str) -> list[tuple[str, str]]:
     except ImportError as e:  # pragma: no cover
         raise ImportError('Japanese written with kanji needs pyopenjtalk-plus: pip install "ciada[ja]"') from e
     out = []
-    for m in pyopenjtalk.run_frontend(text):
+    for m in (m for part in _in_reach(text) for m in pyopenjtalk.run_frontend(part)):
         reading = m["pron"].replace("’", "")
         spoken = m["pos"] != "記号" or m["pos_group1"] == "アルファベット"  # the C of ビタミンC is filed under signs
         out.append((m["string"], reading if spoken and _is_kana(reading) else ""))
     return out
 
 
+def _in_reach(text: str) -> Iterator[str]:
+    """The text in parts that Open JTalk takes, which gives up on about 5,000 characters: cut after sentences, else after a comma or a space."""
+    while len(text) > _REACH:
+        cut = max(text.rfind(c, 0, _REACH) for c in "。！？!?\n") + 1 or max(text.rfind(c, 0, _REACH) for c in "、, 　") + 1 or _REACH
+        yield text[:cut]
+        text = text[cut:]
+    yield text
+
+
+_REACH = 2000
 _NUMBER = re.compile(r"\d+(?:[.,:]\d+)*")
 _COUNTED = "〇一二三四五六七八九十百千万億兆．点.0123456789"  # what the words of a number are written with
 _WITH_SCALE = re.compile(r"\d+(?:[.,]\d+)*(?:[百千万億兆]+(?:\d+(?:[.,]\d+)*)?)+")  # 200万, 1億2000万
@@ -178,13 +188,17 @@ def _japanese_places(text: str) -> list[tuple[int, int, str]]:
     return out
 
 
+def _latin_run(t: str) -> bool:
+    return t.isascii() and t.isalpha()
+
+
 def japanese_words(text: str) -> list[str]:
     """The words of a Japanese sentence as they are written. A number stays one word, with the 万 or 億 behind it."""
     text = half_width(text)
     out: list[str] = []
     end = 0
     for a, b, _ in _japanese_places(text):
-        if out and a == end and _WITH_SCALE.fullmatch(out[-1] + text[a:b]):
+        if out and a == end and (_WITH_SCALE.fullmatch(out[-1] + text[a:b]) or _latin_run(out[-1][-1] + text[a])):  # it cuts the mm of 5 mm in two
             out[-1] += text[a:b]
         else:
             out.append(text[a:b])
@@ -202,7 +216,7 @@ def _japanese(words: Sequence[str]) -> list[Sounds]:
     words = [unicodedata.normalize("NFKC", w) for w in words]  # Open JTalk hands digits and Latin letters back full width
     start, text = [], ""
     for w in words:
-        if text and text[-1].isascii() and text[-1].isalpha() and w[0].isascii() and w[0].isalpha():  # CD | ROM is not CDROM
+        if text and _latin_run(text[-1] + w[0]):  # CD | ROM is not CDROM
             text += "-"
         start.append(len(text))
         text += w
@@ -222,6 +236,9 @@ def _japanese(words: Sequence[str]) -> list[Sounds]:
             glued |= set(across)
     for i in glued:  # one word of the dictionary for several of the text (欧州 | 連合): read each by itself
         kana[i] = "".join(reading for _, reading in japanese_morphemes(words[i])) or (words[i] if _is_kana(words[i]) else "")
+    for i in range(1, len(words)):  # the う of 行きましょ | う makes the vowel before it long
+        if kana[i].startswith("ー"):
+            kana[i] = long_after(kana[i - 1]) + kana[i][1:]
     out = [read_kana(x) if x else None for x in kana]
     # a word in Latin letters that Open JTalk does not know comes back letter by letter ("W, I, N, D, ..."): better read as a word
     word_like = lambda w: len(w) > 2 and w.isascii() and w.isalpha() and not w.isupper() and re.search("[aeiouy]", w.lower())

@@ -93,7 +93,7 @@ for chunk in microphone:           # 16 kHz samples
 rest = live.finish()
 ```
 
-A word is usually final about 0.7 seconds after it was said. This part is experimental.
+A word is usually final about 0.7 seconds after it was said. Decided that early, about one word in 90 lies more than 0.1 seconds from where `align` puts it on the same recording. This part is experimental.
 
 ## Matching a corpus with tight marks
 

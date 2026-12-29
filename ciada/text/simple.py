@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import functools
 import itertools
+import re
 import unicodedata
 
 _LATIN = "a=a b=b c=k d=d e=e f=f g=g h=h i=i j=j k=k l=l m=m n=n o=o p=p q=k r=r s=s t=t u=u v=v w=w x=k.s y=j z=z"
@@ -29,8 +30,8 @@ _IBERIAN = "ch=tʃ ll=ʎ ñ=ɲ c/eiéí=s qu/eiéí=k qu=k.w gu/eiéí=g gü=g.w
 
 # code: (vowel letters, tables in the order they apply, later ones override)
 _TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
-    "de": ("aeiouyäöü", (_LATIN, "tsch=tʃ sch=ʃ chs=k.s chst=x.s.t sechst=z.ɛ.k.s.t wachst=v.a.k.s.t wächst=v.ɛ.k.s.t wechst=v.ɛ.k.s.t ^geh/aouäöü=g.ə.h ^beh/V=b.ə.h ^unge=ʊ.n.g.ə "
-                         "^angeb=a.n.g.ə.b ^angef=a.n.g.ə.f ^angeg=a.n.g.ə.g ^angeh=a.n.g.ə.h ^angek=a.n.g.ə.k ^angem=a.n.g.ə.m ^angeno=a.n.g.ə.n.o ^angene=a.n.g.ə.n.e ^anges=a.n.g.ə.z ^angew=a.n.g.ə.v ^einge=aɪ.n.g.ə ch=x ck=k ph=f qu=k.v ^sp=ʃ.p ^st=ʃ.t ie=iː ei=aɪ ai=aɪ eu=ɔʏ äu=ɔʏ au=aʊ ä=ɛ ö=ø ü=y ß=s z=ts tz=ts v=f w=v s/V=z ss=s th=t dt=t ng=ŋ nk=ŋ.k "
+    "de": ("aeiouyäöü", (_LATIN, "tsch=tʃ sch=ʃ chs=k.s chst=x.s.t sechst=z.ɛ.k.s.t wachst=v.a.k.s.t wächst=v.ɛ.k.s.t wechst=v.ɛ.k.s.t ^geh/aouäöü=g.ə.h ^gehi=g.ə.h.i ^gehei=g.ə.h.aɪ ^gehem=g.ə.h.e.m ^gehetz=g.ə.h.e.ts ^beh/V=b.ə.h ^unge=ʊ.n.g.ə "
+                         "^ange/bfghkmpstuwz=a.n.g.ə ^angeno=a.n.g.ə.n.o ^angene=a.n.g.ə.n.e ^angeleg=a.n.g.ə.l.e.g ^angelei=a.n.g.ə.l.aɪ ^angest=a.n.g.ə.ʃ.t ^angesp=a.n.g.ə.ʃ.p ^einge=aɪ.n.g.ə ch=x ck=k ph=f qu=k.v ^sp=ʃ.p ^st=ʃ.t ie=iː ei=aɪ ai=aɪ eu=ɔʏ äu=ɔʏ au=aʊ ä=ɛ ö=ø ü=y ß=s z=ts tz=ts v=f w=v s/V=z ss=s th=t dt=t ng=ŋ nk=ŋ.k "
                          "ah=aː eh=eː ih=iː oh=oː uh=uː äh=ɛː öh=øː üh=yː aa=aː ee=eː oo=oː b/$=p d/$=t g/$=k ig/$=ɪ.ç er/$=ɐ e/$=ə en/$=ə.n el/$=ə.l y=y pf=pf c=k tion=ts.i.o.n ien/$=i.ə.n ^familie/$=f.a.m.iː.l.i.ə ^linie/$=l.iː.n.i.ə ^serie/$=z.eː.r.i.ə ^studie/$=ʃ.t.uː.d.i.ə")),
     "nl": ("aeiouyĳ", (_LATIN, "ij=ɛi ĳ=ɛi ei=ɛi ui=œy ou=ʌu au=ʌu oe=u eu=ø ie=i aa=aː ee=eː oo=oː uu=y u=ʏ sch=s.x ch=x g=ɣ sj=ʃ tj=tʃ nj=ɲ ng=ŋ nk=ŋ.k w=ʋ c/eiy=s d/$=t b/$=p e/$=ə en/$=ə.n h=ɦ y=i x=k.s ^en/$=ɛ.n ^een/$=ə.n ^het/$=ə.t ^uh/$=ə ^uhm/$=ə.m ^t/$=ə.t ^n/$=ə.n ^k/$=k ^s/$=s ^m/$=m "
                          "tie/$=ts.i ties/$=ts.i.s stie/$=s.t.i lijk/$=l.ə.k lijke/$=l.ə.k.ə lijks/$=l.ə.k.s lijkse/$=l.ə.k.s.ə ^lijk/$=l.ɛi.k ^lijken/$=l.ɛi.k.ə.n ^gelijk=ɣ.ə.l.ɛi.k tegelijk=t.ə.ɣ.ə.l.ɛi.k ongelijk=ɔ.n.ɣ.ə.l.ɛi.k vergelijk=v.ə.r.ɣ.ə.l.ɛi.k th=t")),
@@ -140,11 +141,16 @@ def _once(sounds) -> list[str]:
     return [s for s, _ in itertools.groupby(sounds)]
 
 
+_FOREIGN_I = re.compile(r"I(?=[^\WA-Zı]*[ieöü])[^\WA-Zı]+$")  # India, Internet: vowels like these never follow ı in a Turkish word
+
+
 def _table_read(word: str, code: str) -> list[str] | None:
     vowels, by_first = _table(code)
     w = unicodedata.normalize("NFC", word.strip())
     if code in ("tr", "az"):  # the capital of ı is I, and the capital of i is İ
-        w = w.replace("I", "ı").replace("İ", "i")
+        if not _FOREIGN_I.match(w):
+            w = w.replace("I", "ı")
+        w = w.replace("İ", "i").replace("I", "i")
     w = w.lower()
     out: list[str] = []
     i, n, known = 0, len(w), False

@@ -85,7 +85,7 @@ def load_audio(src, sample_rate: int | None = None) -> np.ndarray:
     """
     if src is None:
         raise AudioError("audio is None")
-    if hasattr(src, "__array__") and not isinstance(src, np.ndarray):  # a tensor
+    if hasattr(src, "__array__") and not isinstance(src, (np.ndarray, str, bytes)):  # a tensor
         src = np.asarray(src)
     if isinstance(src, tuple) and len(src) == 2 and np.ndim(src[0]) == 0 and not isinstance(src[1], (int, float)) and np.ndim(src[1]) >= 1:
         src = (src[1], src[0])  # (rate, array), the order scipy.io.wavfile.read gives
@@ -101,7 +101,10 @@ def load_audio(src, sample_rate: int | None = None) -> np.ndarray:
         if isinstance(src, (bytes, bytearray, memoryview)):
             src = io.BytesIO(bytes(src))
         elif isinstance(src, (str, os.PathLike)) and not os.path.isfile(src):
-            raise FileNotFoundError(f"audio file not found: {os.fspath(src)}")
+            if not os.path.exists(src) or os.path.isdir(src):
+                raise FileNotFoundError(f"audio file not found: {os.fspath(src)}")
+            with open(src, "rb") as pipe:  # /dev/stdin, <(...): can only be read once, from front to back
+                src = io.BytesIO(pipe.read())
         try:
             wav, rate = soundfile.read(src, dtype="float32", always_2d=False)
         except Exception as e:

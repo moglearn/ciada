@@ -20,7 +20,7 @@ from .codes import known
 from .echo import reduce_echo
 from .sounds import symbol, unit_table, units
 from .text import LANGUAGES as RULE_LANGUAGES
-from .text import OTHER_WAYS, arabic_words, fill_unreadable, insert_vowels, numbers, prefer, settle, share_silent, simple, sounds_for
+from .text import OTHER_WAYS, arabic_words, fill_unreadable, insert_vowels, numbers, prefer, settle, share_silent, simple, sounds_for, thai
 from .text.marks import half_width, with_marks
 
 MOST_SOUNDS = 50  # sounds a second: twice the fastest speech
@@ -180,10 +180,14 @@ _DRESSED = re.compile("[\ufb00-\ufb06\ufb1d-\ufdff\ufe70-\ufefc\uff01-\uff9f\U00
 _UNSEEN = re.compile("[\u00ad\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufe00-\ufe0f]")  # soft hyphens and writing-direction marks
 
 
+_ACCENT = re.compile("(?<=\\w)[\u00b4`\u2032](?=\\w)")  # what a keyboard without an apostrophe offers: L´été
+
+
 def plain(word: str) -> str:
     """The word in ordinary letters, without marks that are not seen."""
     word = unicodedata.normalize("NFC", word)  # file names on a Mac hold letters taken apart: 한 as ㅎ, ㅏ, ㄴ
-    return _DRESSED.sub(lambda m: unicodedata.normalize("NFKC", m[0]), _UNSEEN.sub("", word.replace("\u2011", "-")))
+    word = _ACCENT.sub("'", word.replace("\u2011", "-"))
+    return _DRESSED.sub(lambda m: unicodedata.normalize("NFKC", m[0]), _UNSEEN.sub("", word))
 
 
 def split(text: str, language: str | None = None) -> list[str]:
@@ -214,6 +218,7 @@ def split(text: str, language: str | None = None) -> list[str]:
         whole = [half_width(t) for t in tokens]
         tokens = [w for t in whole for w in with_marks([c for c in re.findall(number + r"|[A-Za-zÀ-ÖØ-öø-ɏ][A-Za-zÀ-ÖØ-öø-ɏ0-9]*|\w", t) if lettered(c)], t)]
     if code == "th":
+        tokens = [thai.whole_am(t) for t in tokens]  # its dictionary knows no other spelling
         try:
             from pythainlp.tokenize import word_tokenize
         except ImportError:
@@ -424,7 +429,7 @@ def _reads_latin(code: str) -> bool:
 
 def _open(words: Sequence[str], language: str) -> tuple[list, dict]:
     language = known(language)
-    words = [plain(w) for w in words]
+    words = _apostrophes([plain(w) for w in words], language)
     ways = ways_to_say(words, language)
     sounds = _spell(words, language)
     for k, parts in ways.items():
@@ -439,6 +444,12 @@ def _open(words: Sequence[str], language: str) -> tuple[list, dict]:
         for k, w in enumerate(words):
             if k not in ways and _latin(bare(w)) and sounds[k] == (both := _foreign_ways(bare(w)))[0]:
                 ways[k] = [both]
+    if language in ("tr", "az"):  # the I of IRAK is an ı, that of FIFA an i
+        loud = numbers._in_capitals(words)
+        for k, w in enumerate(words):
+            other = _CAPITALS.sub(lambda m: m[0].replace("I", "İ"), w)
+            if k not in ways and other != w and sounds[k] and (dotted := _spell([other], language)[0]):
+                ways[k] = [[sounds[k]] * (numbers._RATHER if k in loud else 1) + [dotted]]
     return share_silent(sounds, ways), ways
 
 
@@ -447,12 +458,18 @@ _GLOSS = re.compile(r"(\w+)[(（]([^()（）]+)[)）](\w*)")  # 깁슨(Gibson)�
 _PARTS = re.compile(r"(?:[/\\+&]|(?<=\w)[-\u2010-\u2015_\u2026](?=\w)|(?<=\w)\.(?=[^\W\d])|(?<=[^\W\d])\.(?=\w))+")  # 2.5 stays whole
 
 
+_CAPITALS = re.compile(r"[^\W\da-zıİğşçöü_]{2,}(?![^\W\dA-Z_])")  # initials, and the initials of FIFA'nın
 _TONED = re.compile(r"(?:[^\W\d]+\d{1,2})+[^\W\d]*")
+
+
+def _apostrophes(words: Sequence[str], language: str) -> list[str]:
+    """With one kind of apostrophe in the languages where it joins two words; elsewhere ʼ is a letter."""
+    return [w.replace("ʼ", "'") for w in words] if language in ("en", "fr", "it", "ca", "es", "pt", "de", "nl") else list(words)
 
 
 def _spell(words: Sequence[str], language: str) -> list:
     """`_spell_whole`, with a compound written with a slash or a dash ("and/or", "x-ray") read part by part."""
-    words = [bare(numbers.NOTE.sub("", w)) for w in words]
+    words = [bare(numbers.NOTE.sub("", w)) for w in _apostrophes(words, language)]
     if language in RULE_LANGUAGES:
         words = [_INNER.sub("", w) for w in words]
     at = re.compile(r"[/\\]") if language in ("fr", "ru") else _PARTS  # these two readers know their dashes

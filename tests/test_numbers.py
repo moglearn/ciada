@@ -256,7 +256,7 @@ def test_initials_in_a_passage_of_capitals_can_be_spelled():
 
 
 def test_footnotes_are_not_said():
-    for text, k in (("in the city.[1] Then", 2), ("in the city¹ then", 2), ("the end.[12][13]", 1)):
+    for text, k in (("in the city.[1] Then", 2), ("in the city¹ then", 2), ("the end.[12][13]", 1), ("In May.[4]", 1)):
         assert "" == numbers.readings(text.split(), "en")[k][-1][0], text
     assert "" not in numbers.readings("ten m² of".split(), "en").get(1, [["m"]])[-1][:1]
 
@@ -281,3 +281,28 @@ def test_dates_addresses_and_names_with_a_slash():
 
 def test_a_sign_is_no_punctuation():
     assert aligner._only_marks(["50", "%", "です", "。"], "ja") == [3] and aligner._only_marks(["50", "%", ","], "hr") == [2] and aligner._only_marks(["50", "%", ","], "en") == [2]
+
+
+def test_a_footnote_behind_a_number_is_no_part_of_it():
+    for text, bare in (("In 1990.[4]", "In 1990."), ("im 2005[4]", "im 2005"), ("about 50%[12] of", "about 50% of"), ("“no”[3] he", "“no” he")):
+        a, b = (aligner._open(t.split(), "en") for t in (text, bare))
+        said = lambda sounds, ways: [w[0] for w in ways.get(1, [[sounds[1]]]) if w[0]]  # a footnote may be left out
+        assert said(*a) == said(*b), text
+
+
+def test_a_table_of_numbers_without_spaces_does_not_break_the_reader():
+    for sep in ",.:'":
+        assert numbers.readings([sep.join(["12"] * 3000)], "en")[0]
+
+
+def test_initials_behind_an_apostrophe():
+    for word, code, spelled in (("l'URSS", "fr", True), ("dell'FBI", "it", True), ("L'URSS", "fr", True), ("l'arbre", "fr", False), ("L'Aquila", "it", False)):
+        ways = numbers.readings(["Dans", word], code).get(1)
+        assert bool(ways and len(ways) == 2 and any("/" in w or " " in w for w in ways[1])) is spelled, word
+
+
+def test_french_centuries_in_capitals():
+    ways = numbers.readings("AU XVIIIE SIÈCLE ET AU XXE".split(), "fr")
+    assert ways[1][0][0] == "diz huitième" and "vingtième" in ways[5][0]
+    assert set(numbers.readings("LA VIE EST BELLE".split(), "fr").get(1, [["vie"]])[0][:5]) == {"vie"}
+    assert numbers.readings(["10", "Мбит/с."], "ru")[1][-1][0].startswith("секунд")

@@ -17,6 +17,11 @@
 - Single Latin letters inside text in another script are read as their names.
 - `tightened()` keeps out of speech that the text does not have.
 - Command line: audio can be piped in, a missing file or a folder given as output is refused before any work is done, and the same output cannot be given twice.
+- Japanese text of more than about 5,000 characters is read. It ended in an error before. A unit after a number (5 mm, 1040 km) stays one word, and the う of 行きましょう is a long o.
+- Footnotes after a number or a sign (1990.[4], 50%[12]) take no time. Initials behind an apostrophe (l'URSS, dell'FBI) can be said letter by letter. French centuries in capitals (XVIIIE) are read.
+- Turkish and Azerbaijani: initials such as FIFA can have the ı or the i, whichever fits the recording, and India or Internet at the start of a sentence have the i.
+- Any apostrophe will do: L´été and L`été are read like L'été.
+- Audio can be a pipe or a path taken from a NumPy array. Languages can be given by their own names (Deutsch, español).
 - Subtitles break sentences at the marks of Armenian, Ethiopic, Khmer, Burmese and Greek too.
 
 ## 0.2.0
