@@ -65,7 +65,7 @@ for chunk in microphone:           # 16 kHz samples
     for word in live.feed(chunk):  # words now final
         print(word.text, word.start, word.end)
 
-rest = live.finish()</pre><p>A word is final about 0.6 seconds after it was said. This part is experimental.</p></div></div>
+rest = live.finish()</pre><p>A word is usually final about 0.7 seconds after it was said. This part is experimental.</p></div></div>
 <div><h3>Matching a corpus with tight marks</h3><div><p>Some corpora mark a word right where the sound stops, and cut their files at the first and last word. <code>tightened()</code> moves edges beside a pause 10 ms into the word, and takes a first or last word within 0.1 seconds of the file&#x27;s end to that end.</p><pre>result = ciada.align(&quot;clip.wav&quot;, text, &quot;en&quot;).tightened()</pre><p>Corpora also differ on where a word starts that begins with p, b, t, d, k or g after a pause. The lips or the tongue close before anything is heard. Buckeye counts part of that silence as the word, TIMIT does not. <code>closure</code> moves such starts earlier, and <code>start=0</code> leaves the other starts where they are:</p><pre>result = ciada.align(&quot;clip.wav&quot;, text, &quot;en&quot;).tightened(start=0, closure=0.025)</pre></div></div>
 <div><h3>Your own pronunciations</h3><div><pre>ciada.align(&quot;clip.wav&quot;, &quot;guten Morgen&quot;, sounds=[
     [&quot;ɡ&quot;, &quot;uː&quot;, &quot;t&quot;, &quot;ə&quot;, &quot;n&quot;],
