@@ -195,7 +195,7 @@ if __name__ == "__main__":
         (card, "site/assets/card.jpg"),
         (chart, "edges.png", 1000, False), (chart, "edges-compact.png", 620, True),
         (noise, "noise.png", 1000), (noise, "noise-compact.png", 620),
-        (wall, "languages.png", 1000, 23, 112, 44), (wall, "languages-compact.png", 620, 23, 70, 36),
+        (wall, "names.png", 1000, 20, 76, 54), (wall, "names-compact.png", 620, 22, 58, 40),
         (light, "light.png", 1000), (light, "light-compact.png", 520),
         (features, "features.png", 1000), (features, "features-compact.png", 520),
         (pair, "together.png", 1000, 2.4), (pair, "together-compact.png", 620, 1.1),

@@ -92,8 +92,8 @@ Ciada's 21 MB holds everything it needs for all its languages. MFA's 93 MB is it
 
 <p>
 <picture>
-  <source media="(max-width: 610px)" srcset="docs/assets/languages-compact.png">
-  <img src="docs/assets/languages.png" width="100%" alt="1,000+ languages, between the names of the 102 with spelling rules, each written in its own language.">
+  <source media="(max-width: 610px)" srcset="docs/assets/names-compact.png">
+  <img src="docs/assets/names.png" width="100%" alt="1,000+ languages, between the names of the 102 with spelling rules, each written in its own language.">
 </picture>
 </p>
 
