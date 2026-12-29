@@ -1,8 +1,8 @@
 """Put together what each place needs, in packaging/out: python packaging/build.py dist/ciada-X-py3-none-any.whl
 
     npm/       npm publish packaging/out/npm
-    hf-model/  hf upload moglearn/ciada packaging/out/hf-model
-    hf-space/  hf upload moglearn/ciada packaging/out/hf-space --repo-type space
+    hf-model/  hf upload kimitonatsu/ciada packaging/out/hf-model
+    hf-space/  hf upload kimitonatsu/ciada packaging/out/hf-space --repo-type space
 """
 from __future__ import annotations
 
@@ -29,21 +29,24 @@ if __name__ == "__main__":
     for f in ("LICENSE", "NOTICE"):
         shutil.copy(ROOT / f, OUT / "npm")
 
-    figures = json.loads((ROOT / "docs/benchmarks.json").read_text(encoding="utf-8"))["average"]
     codes = json.loads((ROOT / "docs/languages.json").read_text(encoding="utf-8"))
     card = (HF / "model.md").read_text(encoding="utf-8")
-    for k, v in {"@CODES@": json.dumps(["no" if c == "nb" else c for c in codes]), "@CIADA@": str(figures["ciada"]), "@MFA@": str(figures["mfa"])}.items():
-        card = card.replace(k, v)
+    card = card.replace("@CODES@", json.dumps(["no" if c == "nb" else c for c in codes]))
     shutil.copytree(ROOT / "ciada/weights", OUT / "hf-model")
     (OUT / "hf-model/README.md").write_text(card, encoding="utf-8")
     for f in ("LICENSE", "NOTICE"):
         shutil.copy(ROOT / f, OUT / "hf-model")
 
-    shutil.copytree(ROOT / "site", OUT / "hf-space", ignore=shutil.ignore_patterns("_headers", "robots.txt", "sitemap.xml"))
-    (OUT / "hf-space/engine").mkdir(exist_ok=True)
-    for old in (OUT / "hf-space/engine").iterdir():
-        old.unlink()
+    # A static Space serves one folder: the demo sits at its root, and every other page is on ciada.dev.
+    space = OUT / "hf-space"
+    for folder in ("assets", "samples"):
+        shutil.copytree(ROOT / "site" / folder, space / folder)
+    (space / "engine").mkdir()
     for f in (*ENGINE, wheel):
-        shutil.copy(f, OUT / "hf-space/engine")
-    shutil.copy(HF / "space.md", OUT / "hf-space/README.md")
+        shutil.copy(f, space / "engine")
+    page = (ROOT / "site/demo/index.html").read_text(encoding="utf-8")
+    page = re.sub(r'href="\.\./((?:demo|benchmarks|languages|docs)/)?(["#])', r'href="https://ciada.dev/\1\2', page)
+    (space / "index.html").write_text(page.replace("../", ""), encoding="utf-8")
+    (space / "demo.js").write_text((ROOT / "site/demo/demo.js").read_text(encoding="utf-8").replace("../", "./"), encoding="utf-8")
+    shutil.copy(HF / "space.md", space / "README.md")
     print("npm, hf-model and hf-space are in", OUT.relative_to(ROOT))

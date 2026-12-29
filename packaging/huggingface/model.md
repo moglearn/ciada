@@ -7,12 +7,20 @@ language: @CODES@
 
 # Ciada
 
-A new forced aligner for general use. Give it a recording and the words that were said, and it returns when each word and each sound starts and ends. 102 languages, 21 MB in all, on a CPU.
+Ridiculously good forced alignment. Give Ciada a recording and its transcript, and it finds when every word and every sound starts and ends. It covers 1,000+ languages, 102 of them built in, takes 21 MB in all, and runs offline on a CPU.
 
 ```sh
 pip install ciada
 ciada clip.wav "what was said" en
 ```
+
+| Word edges within 25 ms, average of ten languages | Clean | People talking | Hiss |
+| --- | ---: | ---: | ---: |
+| **Ciada** | **82.2%** | **77.8%** | **79.4%** |
+| Montreal Forced Aligner | 71.8% | 57.4% | 55.4% |
+| Meta MMS aligner | 41.1% | 40.0% | 40.4% |
+
+570 recordings, with the noise 10 dB under the speaker. Ciada was trained with these two kinds of noise, and the other aligners were used as released. [How it was measured](https://ciada.dev/benchmarks/)
 
 The files here are the ones inside the Python package, so there is nothing to download from this page to use it.
 
@@ -21,8 +29,6 @@ The files here are the ones inside the Python package, so there is nothing to do
 | `speech.onnx` | Hears which sounds are in the recording. Cut down from ZIPA small (CC BY 4.0). |
 | `listen.onnx`, `pairs.onnx` | Place the edge between two sounds. |
 | `letters.onnx` | Reads English spelling. Taught from the CMU Pronouncing Dictionary. |
-
-On ten sets of recordings whose word edges were not made with the Montreal Forced Aligner (MFA), Ciada put @CIADA@% of word edges within 25 ms of the reference and MFA @MFA@%. Mandarin, Dutch and Portuguese are measured on one or two speakers each. [How it was measured](https://ciada.dev/benchmarks/)
 
 Ciada does not transcribe. Most of its languages have not been compared with word edges that people placed or corrected. [Which ones have](https://ciada.dev/languages/)
 
