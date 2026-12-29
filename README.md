@@ -8,11 +8,11 @@
 </p>
 
 <p>
-  <a href="https://pypi.org/project/ciada/"><img src="https://img.shields.io/pypi/v/ciada?label=PyPI&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=ffd60a" alt="Latest version on PyPI"></a>
-  <a href="https://pypi.org/project/ciada/"><img src="https://img.shields.io/badge/Python-3.10%2B-ffd60a?style=flat-square&amp;labelColor=f2efe4" alt="Python 3.10 or newer"></a>
-  <a href="https://github.com/moglearn/ciada/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/moglearn/ciada/ci.yml?branch=main&amp;label=tests&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=ffd60a" alt="Test status"></a>
-  <a href="https://pepy.tech/projects/ciada"><img src="https://img.shields.io/pepy/dt/ciada?label=downloads&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=ffd60a" alt="Total downloads from PyPI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/pypi/l/ciada?label=license&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=ffd60a" alt="Apache-2.0 license"></a>
+  <a href="https://pypi.org/project/ciada/"><img src="https://img.shields.io/pypi/v/ciada?label=PyPI&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=e6e2d3" alt="Latest version on PyPI"></a>
+  <a href="https://pypi.org/project/ciada/"><img src="https://img.shields.io/badge/Python-3.10%2B-e6e2d3?style=flat-square&amp;labelColor=f2efe4" alt="Python 3.10 or newer"></a>
+  <a href="https://github.com/moglearn/ciada/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/moglearn/ciada/ci.yml?branch=main&amp;label=tests&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=e6e2d3" alt="Test status"></a>
+  <a href="https://pepy.tech/projects/ciada"><img src="https://img.shields.io/pepy/dt/ciada?label=downloads&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=e6e2d3" alt="Total downloads from PyPI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/pypi/l/ciada?label=license&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=e6e2d3" alt="Apache-2.0 license"></a>
 </p>
 
 <p>
@@ -35,22 +35,22 @@ Ciada next to the Montreal Forced Aligner (MFA), the field's standard, and three
 
 <p>
 <picture>
-  <source media="(max-width: 610px)" srcset="docs/assets/edges-compact.png">
-  <img src="docs/assets/edges.png" width="100%" alt="Ahead in all ten languages. Word edges within 25 ms of the reference: Ciada 82.4%, Montreal Forced Aligner 72.1%. Mandarin 91.3 and 80.3. Korean 87.6 and 76.3. German 86.5 and 73.4. French 86.4 and 81.7. Swedish 82.9 and 70.2. Dutch 82.6 and 65.2. Brazilian Portuguese 81.0 and 74.3. Thai 78.9 and 71.6. English 76.7 and 68.2. Italian 69.9 and 59.9.">
+  <source media="(max-width: 610px)" srcset="docs/assets/accuracy-compact.png">
+  <img src="docs/assets/accuracy.png" width="100%" alt="Ahead in all ten languages. Word edges within 25 ms of the reference: Ciada 82.4%, Montreal Forced Aligner 72.1%. Mandarin 91.3 and 80.3. Korean 87.6 and 76.3. German 86.5 and 73.4. French 86.4 and 81.7. Swedish 82.9 and 70.2. Dutch 82.6 and 65.2. Brazilian Portuguese 81.0 and 74.3. Thai 78.9 and 71.6. English 76.7 and 68.2. Italian 69.9 and 59.9.">
 </picture>
 </p>
 
 <p>
 <picture>
-  <source media="(max-width: 610px)" srcset="docs/assets/noise-compact.png">
-  <img src="docs/assets/noise.png" width="100%" alt="Resilient to noise. Word edges within 25 ms, average of ten languages. Ciada: clean 82.2%, people talking 77.8%, hiss 79.4%. Montreal Forced Aligner: 71.8%, 57.4%, 55.4%. Meta MMS aligner: 41.1%, 40.0%, 40.4%.">
+  <source media="(max-width: 610px)" srcset="docs/assets/resilience-compact.png">
+  <img src="docs/assets/resilience.png" width="100%" alt="Resilient to noise. Word edges within 25 ms, average of ten languages. Ciada: clean 82.2%, people talking 77.8%, hiss 79.4%. Montreal Forced Aligner: 71.8%, 57.4%, 55.4%. Meta MMS aligner: 41.1%, 40.0%, 40.4%.">
 </picture>
 </p>
 
 <p>
 <picture>
-  <source media="(max-width: 610px)" srcset="docs/assets/light-compact.png">
-  <img src="docs/assets/light.png" width="100%" alt="Fast, without a GPU. Times real time on an Apple M3 Pro. Ciada, several recordings at once, 330, Montreal Forced Aligner 45, WhisperX 39, Meta MMS aligner 20, Qwen3-ForcedAligner 19. One small model. Ciada, every language, 21 MB. Montreal Forced Aligner, English, 93 MB. WhisperX, English, 378 MB. Meta MMS aligner 1.26 GB. Qwen3-ForcedAligner 1.84 GB.">
+  <source media="(max-width: 610px)" srcset="docs/assets/speed-compact.png">
+  <img src="docs/assets/speed.png" width="100%" alt="Fast, without a GPU. Times real time on an Apple M3 Pro. Ciada, several recordings at once, 330, Montreal Forced Aligner 45, WhisperX 39, Meta MMS aligner 20, Qwen3-ForcedAligner 19. One small model. Ciada, every language, 21 MB. Montreal Forced Aligner, English, 93 MB. WhisperX, English, 378 MB. Meta MMS aligner 1.26 GB. Qwen3-ForcedAligner 1.84 GB.">
 </picture>
 </p>
 
@@ -124,8 +124,8 @@ Nineteen of the 102 have been compared with word edges that people placed or cor
 
 <p>
 <picture>
-  <source media="(max-width: 610px)" srcset="docs/assets/features-compact.png">
-  <img src="docs/assets/features.png" width="100%" alt="Handles written numbers: 9400 in the script, said as ninety-four hundred. Catches skipped words: “modern” in “The modern Internet” is struck out because nobody said it. Shows its margin of error: “both” ends within 12 ms of the time given, “and”, which fades out, within 45 ms. Needs no dictionary: the Georgian word გამარჯობა and the sounds Ciada read, gamardʒɔba.">
+  <source media="(max-width: 610px)" srcset="docs/assets/abilities-compact.png">
+  <img src="docs/assets/abilities.png" width="100%" alt="Handles written numbers: 9400 in the script, said as ninety-four hundred. Catches skipped words: “modern” in “The modern Internet” is struck out because nobody said it. Shows its margin of error: “both” ends within 12 ms of the time given, “and”, which fades out, within 45 ms. Needs no dictionary: the Georgian word გამარჯობა and the sounds Ciada read, gamardʒɔba.">
 </picture>
 </p>
 
@@ -222,8 +222,8 @@ The [guide](docs/GUIDE.md) covers the rest. With [uv](https://docs.astral.sh/uv/
 <p>
 <a href="https://github.com/moglearn/pronunciada">
   <picture>
-    <source media="(max-width: 610px)" srcset="docs/assets/together-compact.png">
-    <img src="docs/assets/together.png" width="100%" alt="Ciada finds when each sound was said. Pronunciada scores how well each sound was said.">
+    <source media="(max-width: 610px)" srcset="docs/assets/pair-compact.png">
+    <img src="docs/assets/pair.png" width="100%" alt="Ciada finds when each sound was said. Pronunciada scores how well each sound was said.">
   </picture>
 </a>
 </p>
