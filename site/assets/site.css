@@ -84,7 +84,7 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .band h2{font-weight:400;font-size:56px;line-height:60px;letter-spacing:-.045em;max-width:21ch;margin:0 0 32px -.05em}
 .home .hero{padding:0;display:grid;min-height:min(100svh - 62px,760px)}
 .home .hero .in{width:100%;display:flex;flex-direction:column;padding-top:clamp(56px,13svh,120px);padding-bottom:64px}
-.home .hero h1{font-weight:400;font-size:min(84px,max(56px,calc((100vw - 56px)/14.29)));line-height:1.1;letter-spacing:-.05em;max-width:none;margin:0 0 36px -.06em;white-space:nowrap}
+.home .hero h1{font-weight:400;font-size:min(80.2px,max(56px,calc((100vw - 56px)/14.96)));line-height:1.1;letter-spacing:-.05em;max-width:none;margin:0 0 36px -.06em;white-space:nowrap}
 .figs{list-style:none;margin:auto 0 0;padding:64px 0 0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0 36px}
 .figs li{position:relative;padding:19px 0 0}
 .figs li::before{content:"";position:absolute;inset:0 0 auto;border-top:1px solid #000}
