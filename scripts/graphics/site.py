@@ -203,7 +203,7 @@ def home() -> None:
 
 <section class="band"><div class="in">
 <h2>{BEST.replace('open-source', '<span class="whole">open-source</span>')}</h2>
-<div class="split"><p class="big">It misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
+<div class="split"><p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
 <p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. <a href="benchmarks/">How it was measured</a></p></div>
 {dots(sources=False)}
 </div></section>
