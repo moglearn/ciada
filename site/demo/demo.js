@@ -83,8 +83,9 @@ async function align() {
     const clip = sound; // another recording may be picked while this one is worked on
     const long = clip.samples.length / clip.rate, t = performance.now();
     const { result, files } = await engine.align({ samples: clip.samples, rate: clip.rate }, text.value, lang.value, { check: false });
-    show(clip, result, files, long, (performance.now() - t) / 1000);
-    tell("");
+    const took = (performance.now() - t) / 1000;
+    tell(""); // before the result: the line it empties would move the page after the scroll
+    show(clip, result, files, long, took);
   } catch (e) {
     meter.hidden = true;
     tell(e.message, true);
@@ -123,5 +124,6 @@ function show(clip, result, files, long, took) {
     const cells = w.said ? [w.text, w.start.toFixed(3), w.end.toFixed(3), `± ${Math.round(1000 * Math.max(w.start_margin || 0, w.end_margin || 0))} ms`, w.sounds.map((s) => s.ipa).join(" ")] : [w.text, "", "", "", "not said"];
     cells.forEach((c, i) => { const td = row.insertCell(); td.textContent = c; if (i > 0 && i < 4) td.className = "n"; });
   }
-  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  // the waveform goes just under the menu, which stays on screen
+  scrollTo({ top: scrollY + box.getBoundingClientRect().top - document.querySelector("header").offsetHeight - 24, behavior: "smooth" });
 }
