@@ -23,7 +23,7 @@ Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: require-corp
 ```
 
-This is the Python package running in [Pyodide](https://pyodide.org), with the models in [ONNX Runtime Web](https://onnxruntime.ai). Both are fetched from jsDelivr, and the first load is about 27 MB. After that a five-second clip takes well under a second on a laptop.
+This is the Python package running in [Pyodide](https://pyodide.org), with the models in [ONNX Runtime Web](https://onnxruntime.ai). Both are fetched from jsDelivr, and the first load is about 25 MB. After that a five-second clip takes well under a second on a laptop.
 
 Japanese, Thai and Cantonese do not work here, because the packages that read them do not run in a browser. The same goes for languages without a reader of their own that are not written in Latin, Arabic or Hebrew letters. Use the Python version for those.
 
