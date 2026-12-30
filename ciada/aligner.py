@@ -674,7 +674,7 @@ def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check:
         word_sounds = _add_vowels(words, word_sounds, vowels, lp, score)
     ev = _line_up(lp, word_sounds)
     if ev.blocks or ev.extra:  # whole passages that only the text or only the recording has
-        found = _align_long(words, word_sounds, None, mel, layers, lp, check, quiet)
+        found = _align_long(words, word_sounds, None, mel, layers, lp, check, quiet, heard, ev)
         if found.uncovered or not found.said.all():
             return found
     said, path = np.ones(len(words), bool), None
@@ -765,14 +765,18 @@ def _line_up(lp: np.ndarray, word_sounds) -> long.Evidence:
     return long.Evidence(lp, [[u for s in w for u in units(s)] for w in word_sounds], unit_table())
 
 
-def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: bool, quiet) -> _Found:
-    """The text lined up with the whole recording roughly, then searched piece by piece (see `long`)."""
+def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: bool, quiet, whole: network.Heard | None = None, ev: long.Evidence | None = None) -> _Found:
+    """The text lined up with the whole recording roughly, then searched piece by piece (see `long`).
+    whole, ev: what the networks hear in all of it, and the rough line-up with these sounds, when they are known."""
     net = network.default()
 
     def hear(f0: int, f1: int) -> network.Heard:
         """What the networks hear from row f0 to row f1 (the last row: to the end of the audio), with what lies around it."""
         a, b = max(0, f0 - AROUND), min(len(lp), f1 + AROUND)
-        heard = net.listen(mel[speech.ROW_STEPS * a : None if b == len(lp) else speech.ROW_STEPS * b], layers[a:b], lp[a:b])
+        if whole is not None and a == 0 and b == len(lp):
+            heard = whole
+        else:
+            heard = net.listen(mel[speech.ROW_STEPS * a : None if b == len(lp) else speech.ROW_STEPS * b], layers[a:b], lp[a:b])
         return heard.part(speech.ROW_STEPS * (f0 - a), None if f1 >= len(lp) else speech.ROW_STEPS * (f1 - a))
 
     heard_last = functools.lru_cache(maxsize=1)(hear)  # many texts are tried on one stretch in a row
@@ -789,7 +793,7 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: 
         total = search.total(search.shortened(scores, [(a - at, b - at) for a, b in quiet]), word)
         return total if total > search.NEG / 2 else None
 
-    ev = _line_up(lp, word_sounds)
+    ev = ev or _line_up(lp, word_sounds)
     if vowels:  # these first: without them the text looks shorter than the speech
         word_sounds = list(word_sounds)
         for f0, f1, ws in long.pieces(ev):
