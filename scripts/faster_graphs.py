@@ -330,13 +330,32 @@ def round_then_copy(graph: Graph) -> None:
     graph.clean()
 
 
+def no_odd_widths(graph: Graph) -> None:
+    """A product one column short of a multiple of 32 gets that column, of zeros, and it is cut off again: onnxruntime 1.22 to 1.24
+    work out such a product wrong on Intel servers with AMX, and 1.23.2 is the last one there is for Python 3.10."""
+    for n in [n for n in graph.nodes if n.op_type == "MatMulInteger"]:
+        table = graph.weights.get(n.input[1])
+        if table is None or table.shape[-1] % 32 != 31:
+            continue
+        width, wide = table.shape[-1], n.output[0] + "_wide"
+        for k in (1, 3):
+            v = graph.weights[n.input[k]] if len(n.input) > k and n.input[k] else np.zeros(())
+            if v.ndim and v.shape[-1] == width:
+                n.input[k] = graph.constant(n.input[k] + "_wide", np.concatenate([v, np.zeros_like(v[..., :1])], -1))
+        cut = [graph.constant(f"{wide}_{name}", np.array([v], np.int64)) for name, v in (("from", 0), ("to", width), ("axis", 2))]
+        out = n.output[0]
+        n.output[0] = wide
+        graph.replace(n, n, helper.make_node("Slice", [wide, *cut], [out]))
+    graph.clean()
+
+
 def steps_for(graph: Graph) -> tuple:
     kinds = {n.op_type for n in graph.nodes}
     if "GRU" in kinds:
         return (eight_bits,) if any(i.name == "length" for i in graph.model.graph.input) else (only_the_word, eight_bits)
     if "InstanceNormalization" in kinds:
-        return (halves_apart, round_then_copy)
-    return (settle_shapes, settle_branches, clip_with_all_threads, flat_transposes, several_frames_at_once, each_table_once)
+        return (halves_apart, round_then_copy, no_odd_widths)
+    return (settle_shapes, settle_branches, clip_with_all_threads, flat_transposes, several_frames_at_once, each_table_once, no_odd_widths)
 
 
 def main(source: str, target: str) -> None:

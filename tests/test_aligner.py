@@ -697,6 +697,18 @@ def test_speech_model_cannot_overflow():
     assert len(_unguarded(model)) == guards >= 24
 
 
+def test_no_layer_has_a_width_that_onnxruntime_gets_wrong():
+    """onnxruntime 1.22 to 1.24 work out an 8-bit product of 31, 63, 95, 127... columns wrong on Intel servers with AMX."""
+    onnx = pytest.importorskip("onnx")
+    from ciada import models
+
+    for name in ("speech", "listen"):
+        g = onnx.load(models.path(name)).graph
+        shapes = {t.name: tuple(t.dims) for t in g.initializer}
+        widths = [shapes[n.input[1]][-1] for n in g.node if n.op_type == "MatMulInteger"]
+        assert len(widths) > 50 and all(w % 32 != 31 for w in widths)
+
+
 def test_quiet_audio_is_raised_and_loud_audio_left_alone():
     voice = np.random.default_rng(0).normal(size=32000).astype(np.float32) * 0.1  # -20 dBFS
     assert raise_by(voice * 10) == 1.0
