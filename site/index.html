@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ciada: ridiculously good forced alignment</title>
+<title>Ciada: pretty good forced alignment</title>
 <meta name="description" content="The most accurate open-source forced aligner across languages. 1,000+ languages, no dictionaries, one 21 MB model.">
-<meta property="og:title" content="Ciada: ridiculously good forced alignment">
+<meta property="og:title" content="Ciada: pretty good forced alignment">
 <meta property="og:description" content="The most accurate open-source forced aligner across languages. 1,000+ languages, no dictionaries, one 21 MB model.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ciada.dev/">
-<meta property="og:image" content="https://ciada.dev/assets/share.jpg">
+<meta property="og:image" content="https://ciada.dev/assets/preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://ciada.dev/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -29,7 +29,7 @@
 </div></header>
 <main>
 <section class="band sun hero"><div class="in">
-<h1>Ridiculously good forced alignment</h1>
+<h1>Pretty good forced alignment</h1>
 <div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a><button class="pill light copy" type="button" data-text="pip install ciada"><code>pip install ciada</code></button></div>
 <ul class="figs"><li><b>51%</b><span>fewer errors than MFA on noisy audio</span></li><li><b>1,000+</b><span>languages, 102 built in</span></li><li><b>0</b><span>pronunciation dictionaries needed</span></li><li><b>21 MB</b><span>one model for every language</span></li><li><b>330×</b><span>real time on a laptop CPU</span></li></ul>
 </div></section>
@@ -62,7 +62,7 @@
 <section class="band"><div class="in">
 <h2>Any language, without a dictionary</h2>
 <div class="split"><p class="big">Traditional aligners need a dictionary that spells out how every word sounds. Most of the world’s languages don’t have one.</p>
-<p>Ciada works without one. It reads the spelling, and where the spelling leaves a doubt, the recording decides. It has spelling rules for 102 languages and reads any other written language letter by letter, which brings the total past 1,000. On seven languages without rules, all outside its training data, it placed 80.7% of word edges within 25 milliseconds, against 81.8% when linguists supplied the sounds. Some settings were chosen with those recordings in view. Chinese, Cantonese, Japanese and Thai need one more small package to read their script. <a href="languages/">All languages, and how each was checked</a></p></div>
+<p>Ciada works from the spelling instead. It has rules for 102 languages and reads any other written language letter by letter, more than 1,000 in all. Where a word can be pronounced in several ways, it uses the one that fits the recording. On seven languages without rules, none of them in the training data, it placed 80.7% of word edges within 25 milliseconds, against 81.8% with pronunciations written by linguists. Some settings were chosen with those recordings in view. Chinese, Cantonese, Japanese and Thai need one more small package to read their script. <a href="languages/">All languages, and how each was checked</a></p></div>
 <ul class="names"><li lang="af">Afrikaans</li><li lang="am">አማርኛ</li><li lang="ar">العربية</li><li lang="hy">հայերեն</li><li lang="as">অসমীয়া</li><li lang="ast">asturianu</li><li lang="az">azərbaycan</li><li lang="bn">বাংলা</li><li lang="be">беларуская</li><li lang="bs">bosanski</li><li lang="bg">български</li><li lang="my">မြန်မာ</li><li lang="yue">粵語</li><li lang="ca">català</li><li lang="ceb">Cebuano</li><li lang="ckb">کوردیی ناوەندی</li><li lang="zh">中文</li><li lang="hr">hrvatski</li><li lang="cs">čeština</li><li lang="da">dansk</li><li lang="nl">Nederlands</li><li lang="en">English</li><li lang="et">eesti</li><li lang="fil">Filipino</li><li lang="fi">suomi</li><li lang="fr">français</li><li lang="ff">Pulaar</li><li lang="gl">galego</li><li lang="lg">Luganda</li><li lang="ka">ქართული</li><li lang="de">Deutsch</li><li lang="el">Ελληνικά</li><li lang="gu">ગુજરાતી</li><li lang="ha">Hausa</li><li lang="he">עברית</li><li lang="hi">हिन्दी</li><li lang="hu">magyar</li><li lang="is">íslenska</li><li lang="ig">Igbo</li><li lang="id">Indonesia</li><li lang="ga">Gaeilge</li><li lang="it">italiano</li><li lang="ja">日本語</li><li lang="jv">Jawa</li><li lang="kea">kabuverdianu</li><li lang="kam">Kikamba</li><li lang="kn">ಕನ್ನಡ</li><li lang="kk">қазақ тілі</li><li lang="km">ខ្មែរ</li><li lang="ko">한국어</li><li lang="ky">кыргызча</li><li lang="lo">ລາວ</li><li lang="lv">latviešu</li><li lang="ln">lingála</li><li lang="lt">lietuvių</li><li lang="luo">Dholuo</li><li lang="lb">Lëtzebuergesch</li><li lang="mk">македонски</li><li lang="ms">Melayu</li><li lang="ml">മലയാളം</li><li lang="mt">Malti</li><li lang="mr">मराठी</li><li lang="mn">монгол</li><li lang="mi">Māori</li><li lang="ne">नेपाली</li><li lang="nso">Sesotho sa Leboa</li><li lang="nb">norsk bokmål</li><li lang="ny">Nyanja</li><li lang="oc">occitan</li><li lang="or">ଓଡ଼ିଆ</li><li lang="om">Oromoo</li><li lang="ps">پښتو</li><li lang="fa">فارسی</li><li lang="pl">polski</li><li lang="pt">português</li><li lang="pa">ਪੰਜਾਬੀ</li><li lang="ro">română</li><li lang="ru">русский</li><li lang="sr">српски</li><li lang="sn">chiShona</li><li lang="sd">سنڌي</li><li lang="sk">slovenčina</li><li lang="sl">slovenščina</li><li lang="so">Soomaali</li><li lang="es">español</li><li lang="sw">Kiswahili</li><li lang="sv">svenska</li><li lang="tg">тоҷикӣ</li><li lang="ta">தமிழ்</li><li lang="te">తెలుగు</li><li lang="th">ไทย</li><li lang="tr">Türkçe</li><li lang="uk">українська</li><li lang="umb">Umbundu</li><li lang="ur">اردو</li><li lang="uz">o‘zbek</li><li lang="vi">Tiếng Việt</li><li lang="cy">Cymraeg</li><li lang="wo">Wolof</li><li lang="xh">IsiXhosa</li><li lang="yo">Èdè Yorùbá</li><li lang="zu">isiZulu</li><li class="more">and any other that is written down</li></ul>
 <ul class="read"><li><span lang="hi">नमस्ते</span><span class="ipa">nəməsteː</span><small>Hindi</small></li><li><span lang="ka">გამარჯობა</span><span class="ipa">gamardʒɔba</span><small>Georgian</small></li><li><span lang="vi">cảm ơn</span><span class="ipa">kamɤn</span><small>Vietnamese</small></li><li><span lang="am">ሰላም</span><span class="ipa">səlam</span><small>Amharic</small></li><li><span lang="cy">Llanelli</span><span class="ipa">ɬaneɬi</span><small>Welsh</small></li><li><span lang="el">καλημέρα</span><span class="ipa">kalimeɾa</span><small>Greek</small></li></ul>
 </div></section>

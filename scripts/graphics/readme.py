@@ -18,7 +18,7 @@ B = json.loads((ROOT / "docs/benchmarks.json").read_text(encoding="utf-8"))
 SETS, AVG, SPEED = sorted(B["sets"], key=lambda r: -r["ciada"]), B["average"], B["speed"]
 OUT = ROOT / "docs/assets"
 SUN = "#ffd60a"
-TITLE = "Ridiculously good forced alignment"
+TITLE = "Pretty good forced alignment"
 
 
 def html(body: str, css: str) -> str:
@@ -57,8 +57,8 @@ def sign(x: float, y: float, tall: float) -> str:
 def hero(name: str, slim: bool = False) -> None:
     """The name, the title from edge to edge, and the four figures on an even grid"""
     if slim:
-        w, h, pad, gap, tall, across, big, small, tops = 620, 676, 40, 28, 32, 2, 50, 22, (312, 494)
-        size, rows = 66, (("Ridiculously good", 182), ("forced alignment", 246))
+        w, h, pad, gap, tall, across, big, small, tops = 620, 692, 40, 28, 32, 2, 50, 22, (328, 510)
+        size, rows = 76, (("Pretty good", 190), ("forced alignment", 262))
     else:
         w, h, pad, gap, tall, across, big, small, tops = 1200, 536, 64, 32, 32, 4, 50, 20, (338,)
         _, wide, upem = logo.outline(TITLE, 400, -.05)
@@ -216,8 +216,8 @@ def icon(size: int, file: str) -> None:
 
 if __name__ == "__main__":
     jobs = [
-        (hero, "title.svg", False), (hero, "title-compact.svg", True),
-        (card, "site/assets/share.jpg"),
+        (hero, "opening.svg", False), (hero, "opening-compact.svg", True),
+        (card, "site/assets/preview.jpg"),
         (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
         (wall, "names.png", 1000, 20, 76, 54), (wall, "names-compact.png", 620, 22, 58, 40),

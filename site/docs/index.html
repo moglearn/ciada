@@ -9,7 +9,7 @@
 <meta property="og:description" content="Install Ciada and align a recording in any language from a terminal, from Python or in a web page.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ciada.dev/docs/">
-<meta property="og:image" content="https://ciada.dev/assets/share.jpg">
+<meta property="og:image" content="https://ciada.dev/assets/preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://ciada.dev/docs/">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -54,7 +54,7 @@ print([w.text for w in result.words if not w.said])
 
 # speech the text does not have: an &quot;um&quot;, a word said twice
 for x in result.extra:
-    print(x.start, x.end, x.sounds, x.before)</pre><p>A word that was not said can still be missed when it sounds like its neighbor.</p><p><code>x.sounds</code> is what it sounded like, in IPA, and <code>x.before</code> is the place in the script, counting words from 0. Extra speech gets its own time, so the words beside it are placed better too. In our practice recordings 9 of 10 pieces with six or more sounds were found, 6 of 10 &quot;um&quot;s and &quot;uh&quot;s, and a third of the words with one or two sounds. A text with nothing missing gave three or four finds in 1,000 words. <code>check=True</code> takes a little under twice as long.</p></div></div>
+    print(x.start, x.end, x.sounds, x.before)</pre><p>A word that was not said can still be missed when it sounds like its neighbor, and so can a word that was misread as a similar one.</p><p><code>x.sounds</code> is what it sounded like, in IPA, and <code>x.before</code> is the place in the script, counting words from 0. Extra speech gets its own time, so the words beside it are placed better too. In our practice recordings 9 of 10 pieces with six or more sounds were found, 6 of 10 &quot;um&quot;s and &quot;uh&quot;s, and a third of the words with one or two sounds. A text with nothing missing gave three or four finds in 1,000 words. <code>check=True</code> takes a little under twice as long.</p></div></div>
 <div><h3>Many recordings</h3><div><pre>if __name__ == &quot;__main__&quot;:
     # any number of (path, text) pairs
     for result in ciada.align_each(pairs, &quot;en&quot;):
@@ -65,7 +65,7 @@ for chunk in microphone:           # 16 kHz samples
     for word in live.feed(chunk):  # words now final
         print(word.text, word.start, word.end)
 
-rest = live.finish()</pre><p>A word is usually final about 0.7 seconds after it was said. This part is experimental.</p></div></div>
+rest = live.finish()</pre><p>A word is usually final about 0.7 seconds after it was said. Decided that early, about one word in 90 lies more than 0.1 seconds from where <code>align</code> puts it on the same recording. This part is experimental.</p></div></div>
 <div><h3>Matching a corpus with tight marks</h3><div><p>Some corpora mark a word right where the sound stops, and cut their files at the first and last word. <code>tightened()</code> moves edges beside a pause 10 ms into the word, and takes a first or last word within 0.1 seconds of the file&#x27;s end to that end.</p><pre>result = ciada.align(&quot;clip.wav&quot;, text, &quot;en&quot;).tightened()</pre><p>Corpora also differ on where a word starts that begins with p, b, t, d, k or g after a pause. The lips or the tongue close before anything is heard. Buckeye counts part of that silence as the word, TIMIT does not. <code>closure</code> moves such starts earlier, and <code>start=0</code> leaves the other starts where they are:</p><pre>result = ciada.align(&quot;clip.wav&quot;, text, &quot;en&quot;).tightened(start=0, closure=0.025)</pre></div></div>
 <div><h3>Your own pronunciations</h3><div><pre>ciada.align(&quot;clip.wav&quot;, &quot;guten Morgen&quot;, sounds=[
     [&quot;ɡ&quot;, &quot;uː&quot;, &quot;t&quot;, &quot;ə&quot;, &quot;n&quot;],

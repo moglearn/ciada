@@ -45,7 +45,7 @@ def page(path: str, title: str, desc: str, body: str, head: str = "", cls: str =
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{URL}{path}">
-<meta property="og:image" content="{URL}assets/share.jpg">
+<meta property="og:image" content="{URL}assets/preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="{URL}{path}">
 <link rel="icon" href="{up}assets/favicon.svg" type="image/svg+xml">
@@ -121,7 +121,7 @@ BRIDGE = ("Pronunciada is built on Ciada", "Pronunciada scores pronunciation for
 A = json.loads((ROOT / "docs/abilities.json").read_text(encoding="utf-8"))
 SIZE_MB = 21
 BEST = "The most accurate open-source forced aligner"
-TITLE = "Ridiculously good forced alignment"
+TITLE = "Pretty good forced alignment"
 LISTED = ROOT / ("build" if "--draft" in sys.argv else "docs") / "leaderboards.json"  # tables kept by other people; `site.py --draft` reads a local draft
 BOARDS = json.loads(LISTED.read_text(encoding="utf-8")) if LISTED.exists() else None
 
@@ -217,7 +217,7 @@ def home() -> None:
 <section class="band"><div class="in">
 <h2>Any language, without a dictionary</h2>
 <div class="split"><p class="big">Traditional aligners need a dictionary that spells out how every word sounds. Most of the world’s languages don’t have one.</p>
-<p>Ciada works without one. It reads the spelling, and where the spelling leaves a doubt, the recording decides. It has spelling rules for 102 languages and reads any other written language letter by letter, which brings the total past 1,000. On seven languages without rules, all outside its training data, it placed {B["unseen"]["ciada"]}% of word edges within 25 milliseconds, against {B["unseen"]["sounds"]}% when linguists supplied the sounds. Some settings were chosen with those recordings in view. Chinese, Cantonese, Japanese and Thai need one more small package to read their script. <a href="languages/">All languages, and how each was checked</a></p></div>
+<p>Ciada works from the spelling instead. It has rules for 102 languages and reads any other written language letter by letter, more than 1,000 in all. Where a word can be pronounced in several ways, it uses the one that fits the recording. On seven languages without rules, none of them in the training data, it placed {B["unseen"]["ciada"]}% of word edges within 25 milliseconds, against {B["unseen"]["sounds"]}% with pronunciations written by linguists. Some settings were chosen with those recordings in view. Chinese, Cantonese, Japanese and Thai need one more small package to read their script. <a href="languages/">All languages, and how each was checked</a></p></div>
 <ul class="names">{names}<li class="more">and any other that is written down</li></ul>
 {scripts()}
 </div></section>

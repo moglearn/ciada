@@ -83,7 +83,7 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .band h2{font-weight:400;font-size:56px;line-height:60px;letter-spacing:-.045em;max-width:21ch;margin:0 0 32px -.05em}
 .home .hero{padding:0;display:grid;min-height:min(100svh - 62px,760px)}
 .home .hero .in{width:100%;display:flex;flex-direction:column;padding-top:clamp(56px,13svh,120px);padding-bottom:64px}
-.home .hero h1{font-weight:400;font-size:min(83.8px,calc((100vw - 56px)/14.32));line-height:1.1;letter-spacing:-.05em;max-width:none;margin:0 0 36px -.06em;white-space:nowrap}
+.home .hero h1{font-weight:400;font-size:min(101.2px,calc((100vw - 56px)/11.86));line-height:1.1;letter-spacing:-.05em;max-width:none;margin:0 0 36px -.06em;white-space:nowrap}
 .figs{list-style:none;margin:auto 0 0;padding:64px 0 0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0 36px}
 .figs li{border-top:1px solid #000;padding:18px 0 0}
 .figs b{display:block;font:400 46px/1 var(--display);letter-spacing:-.05em;white-space:nowrap}
@@ -341,7 +341,7 @@ footer p{margin:0;max-width:110ch}
   .band h2{font-size:36px;line-height:40px;margin-bottom:22px}
   .home .hero{min-height:0}
   .home .hero .in{padding-top:44px;padding-bottom:52px}
-  .home .hero h1{font-size:min(60px,calc((100vw - 40px)/5.7));line-height:1;margin-bottom:28px;white-space:normal}
+  .home .hero h1{font-size:min(76px,calc((100vw - 44px)/6.95));line-height:1;margin-bottom:28px;white-space:normal}
   .home .hero .pills{flex-wrap:wrap}
   .figs{gap:26px 20px}
   .figs li:nth-child(n) b{font-size:36px;line-height:38px}
