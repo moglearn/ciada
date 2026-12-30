@@ -5,7 +5,6 @@ site/samples. The navigation links only to pages.
 """
 from __future__ import annotations
 
-import hashlib
 import html
 import json
 import re
@@ -25,9 +24,13 @@ NAMES = json.loads((ROOT / "docs/languages.json").read_text(encoding="utf-8"))
 AVG, SETS, SPEED = B["average"], sorted(B["sets"], key=lambda r: -r["ciada"]), B["speed"]
 PAGES = (("demo", "Demo"), ("benchmarks", "Benchmarks"), ("languages", "Languages"), ("docs", "Docs"))
 esc = html.escape
-STYLE = hashlib.sha256((SITE / "assets/site.css").read_bytes()).hexdigest()[:10]  # in its address. Never let browsers keep the file unasked: during a deploy the new address can still answer with the old file
+CSS = re.sub(r"/\*.*?\*/|\n\s*", "", (SITE / "assets/site.css").read_text(encoding="utf-8"), flags=re.S)  # inside each page, so that a page is one request and a deploy cannot pair it with other styles
 GH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>'
 COPY = """<script>document.querySelectorAll(".copy").forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.text).then(()=>{b.classList.add("done");setTimeout(()=>b.classList.remove("done"),1600)}).catch(()=>{}))</script>"""
+
+# The other pages are fetched once this one is idle and kept for five minutes (_headers), so that a click on the menu does not wait for the network.
+# Chrome also draws the page behind a link the pointer rests on.
+AHEAD = """<script type="speculationrules">{"prerender":[{"where":{"selector_matches":".nav a,.pills a"},"eagerness":"moderate"}]}</script><script>addEventListener("load",()=>setTimeout(()=>{if(!navigator.connection?.saveData&&!document.prerendering)document.querySelectorAll(".nav a:not([aria-current])").forEach(a=>fetch(a.href,{priority:"low"}).catch(()=>{}))},300))</script>"""
 
 
 KIN = kin("ciada")
@@ -41,7 +44,7 @@ def page(path: str, title: str, desc: str, body: str, head: str = "", cls: str =
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="{"#ffd60a" if cls == "home" else "#fdfdfb"}">
+<meta name="theme-color" content="#ffd60a">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
 <meta property="og:title" content="{esc(title)}">
@@ -61,7 +64,7 @@ def page(path: str, title: str, desc: str, body: str, head: str = "", cls: str =
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&family=Geist+Mono:wght@400..500&family=Inter:opsz,wght@14..32,400..600&display=swap" rel="stylesheet" crossorigin>
-<link rel="stylesheet" href="{up}assets/site.css?v={STYLE}">
+<style>{CSS}</style>
 {head}</head>
 <body{f' class="{cls}"' if cls else ""}>
 <header class="top"><div class="in">
@@ -78,6 +81,7 @@ def page(path: str, title: str, desc: str, body: str, head: str = "", cls: str =
   <p>Apache-2.0. The speech model is derived from ZIPA small (CC BY 4.0). The sample recordings are from FLEURS (CC BY 4.0). The English reader was trained on the CMU Pronouncing Dictionary, copyright Carnegie Mellon University.</p>
 </footer>
 {COPY}
+{AHEAD}
 </body>
 </html>
 """
@@ -412,6 +416,8 @@ if __name__ == "__main__":
         engine(sys.argv[sys.argv.index("--wheel") + 1])
     (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {URL}sitemap.xml\n")
     (SITE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(f"<url><loc>{URL}{p}</loc></url>" for p in ["", *(k + "/" for k, _ in PAGES)]) + "</urlset>\n")
-    (SITE / "_headers").write_text("/demo/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n/engine/*\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Resource-Policy: same-origin\n"
+    # every page is isolated as the demo has to be: a browser starts a new process between a page that is and one that is not
+    (SITE / "_headers").write_text("/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n/engine/*\n  Cross-Origin-Resource-Policy: same-origin\n"
+        + "".join(f"/{p}\n  Cache-Control: public, max-age=300\n" for p in ["", *(k + "/" for k, _ in PAGES)])
         + "".join(f"/assets/{n}\n  Cache-Control: public, max-age=604800\n" for n in ("logo-light.svg", "pronunciada-field.jpg", "through-github.jpg", "through-pronunciada.jpg")))
     print("site built")

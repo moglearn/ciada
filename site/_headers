@@ -1,9 +1,18 @@
-/demo/*
+/*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 /engine/*
-  Cross-Origin-Embedder-Policy: require-corp
   Cross-Origin-Resource-Policy: same-origin
+/
+  Cache-Control: public, max-age=300
+/demo/
+  Cache-Control: public, max-age=300
+/benchmarks/
+  Cache-Control: public, max-age=300
+/languages/
+  Cache-Control: public, max-age=300
+/docs/
+  Cache-Control: public, max-age=300
 /assets/logo-light.svg
   Cache-Control: public, max-age=604800
 /assets/pronunciada-field.jpg

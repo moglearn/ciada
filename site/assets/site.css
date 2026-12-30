@@ -1,7 +1,7 @@
 :root{
   --text:#000; --soft:#56585a; --faint:#8a8d8f; --rule:rgba(0,0,0,.09); --page:#fdfdfb; --card:#fff;
   --sun:#ffd60a; --ink:#000; --field:var(--sun);
-  --blue:#0d1444 url(pronunciada-field.jpg) center/cover;
+  --blue:#0d1444 url(/assets/pronunciada-field.jpg) center/cover;
   --display:"Geist","Helvetica Neue",Helvetica,Arial,sans-serif;
   --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
   --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
@@ -14,14 +14,14 @@ a:hover{text-decoration-color:#000}
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid #000;outline-offset:3px;border-radius:6px}
 
-.top{position:sticky;top:0;z-index:5;background:rgba(253,253,251,.88);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--rule)}
-.top .in{max-width:1176px;margin:0 auto;padding:0 28px;height:62px;display:flex;align-items:center}
+.top{position:sticky;top:0;z-index:5;background:var(--sun)}
+.top .in{max-width:1256px;margin:0 auto;padding:0 28px;height:62px;display:flex;align-items:center}
 .top .name{flex:none}
 .top .name img{height:21px;display:block}
 .nav{display:flex;gap:28px;margin-left:44px}
-.nav a{font-size:14.5px;line-height:20px;padding:10px 0;color:var(--soft);text-decoration:none;white-space:nowrap}
-.nav a:hover,.nav a[aria-current]{color:#000}
-.nav a[aria-current]{font-weight:500}
+.nav a{font-size:14.5px;line-height:20px;padding:10px 0;color:#000;text-decoration:none;white-space:nowrap}
+.nav a:hover,.nav a[aria-current]{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:6px}
+.top .pill.light{box-shadow:none}
 .acts{display:flex;gap:8px;margin-left:auto;flex:none}
 .pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:44px;padding:0 20px;border:0;border-radius:99px;font:500 15px/1 var(--sans);text-decoration:none;white-space:nowrap;cursor:pointer}
 .pill.small{height:36px;padding:0 15px;font-size:14px}
@@ -36,7 +36,7 @@ a:hover{text-decoration-color:#000}
 .copy::after{content:"Copy";font-size:13px;color:var(--soft)}
 .copy.done::after{content:"Copied"}
 
-main{max-width:1160px;margin:0 auto;padding:88px 20px 112px}
+main{max-width:1256px;margin:0 auto;padding:88px 28px 112px}
 section{margin:0 0 132px}
 main [id]{scroll-margin-top:100px}
 h1{font-family:var(--display);font-weight:300;font-size:min(76px,calc((100vw - 40px)/12.2));line-height:1.03;letter-spacing:-.04em;margin:0 0 30px;max-width:16ch;text-wrap:balance}
@@ -71,9 +71,7 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 
 /* the home page: full-width bands */
 .home{background:var(--page)}
-.home .top{position:static;background:var(--sun);border:0}
-.home .top .in{max-width:1256px}
-.home .nav a{color:#000}
+.home .top{position:static}
 .home main{max-width:none;padding:0}
 .band{margin:0;padding:120px 0}
 .band+.band:not(.sun){padding-top:0}
@@ -290,7 +288,7 @@ select{height:48px;padding:0 13px;font-size:16px}
 .result{margin:28px 0 0}
 .result .files{margin:22px 0 34px}
 
-footer{width:calc(100% - 40px);max-width:1120px;margin:0 auto;border-top:1px solid var(--rule);padding:30px 0 64px;font-size:13.5px;line-height:21px;color:var(--soft)}
+footer{width:calc(100% - 56px);max-width:1200px;margin:0 auto;border-top:1px solid var(--rule);padding:30px 0 64px;font-size:13.5px;line-height:21px;color:var(--soft)}
 footer .f-top{display:flex;justify-content:space-between;align-items:center;gap:16px 28px;flex-wrap:wrap;margin:0 0 20px}
 .kin{display:block;color:#000;height:21px;width:auto;overflow:visible}
 .kin *{transition:transform .5s cubic-bezier(.3,.7,.2,1),opacity .3s}
@@ -347,10 +345,12 @@ footer p{margin:0;max-width:110ch}
   .join .lo .label{left:28px;bottom:26px}
   .join p{max-width:none}
 }
-@media (min-width:661px) and (max-width:860px){.home .top .in{padding-inline:28px}}
+@media (min-width:661px) and (max-width:860px){.top .in{padding-inline:28px}}
 @media (max-width:660px){
   body{font-size:16px;line-height:28px}
   main{padding:52px 20px 72px}
+  footer{width:calc(100% - 40px)}
+  .home footer{padding-inline:20px}
   section{margin-bottom:88px}
   h1,.hero h1{font-size:42px;line-height:45px;margin-bottom:22px}
   h2{font-size:32px;line-height:36px}
