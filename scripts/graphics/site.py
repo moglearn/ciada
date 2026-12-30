@@ -285,30 +285,38 @@ def shown(a) -> str:
     return table(a)
 
 
+SAMPLES = (("en", "English"), ("noise", "With people talking"), ("zh", "Mandarin"), ("es", "Spanish"), ("de", "German"), ("ko", "Korean"), ("ru", "Russian"), ("sw", "Swahili"))
+OUTPUTS = (("words", "Words"), (".srt", "SRT"), (".vtt", "WebVTT"), (".textgrid", "TextGrid"), (".json", "JSON"), (".csv", "CSV"), (".txt", "Audacity"))
+
+
 def demo() -> None:
-    samples = "".join(f'<button type="button" data-code="{c}">{n}</button>' for c, n in (("en", "English"), ("es", "Spanish"), ("ru", "Russian"), ("sw", "Swahili")))
+    samples = "".join(f'<button type="button" data-name="{c}" aria-pressed="{str(c == "en").lower()}">{n}</button>' for c, n in SAMPLES)
+    outputs = "".join(f'<button type="button" data-kind="{k}" aria-pressed="{str(k == "words").lower()}">{n}</button>' for k, n in OUTPUTS)
     body = f"""
-<section style="margin-bottom:96px">
+<section class="demo">
 <h1>Try it in your browser</h1>
-<p class="lead">Align a recording with its transcript. Ciada runs entirely in this tab, and nothing is uploaded.</p>
-<div class="samples"><span>Examples</span>{samples}</div>
-<div class="panel">
-<div class="try">
-<div><span class="label">Recording</span><div class="drop"><div><div class="pills"><button class="pill small light" id="pick" type="button">Choose a file</button><button class="pill small light" id="mic" type="button">Record</button></div><div id="what">or drop one here</div></div></div><input id="file" type="file" accept="audio/*,video/mp4" hidden></div>
-<div><label for="text">Transcript</label><textarea id="text" spellcheck="false" placeholder="The words as spoken"></textarea><label for="lang">Language</label><select id="lang">{"".join(f'<option value="{c}"{" selected" if c == "en" else ""}>{esc(n[0])}</option>' for c, n in sorted(NAMES.items(), key=lambda kv: kv[1][0]) if c not in ("ja", "th", "yue"))}<option value="und">Another language (Latin letters)</option></select></div>
-</div>
-<div class="go"><button class="pill dark" id="go" type="button" disabled>Align</button><p id="say" role="status">Add a recording and its transcript.</p></div>
+<p class="lead">Pick a sample or use your own recording. Ciada runs in this tab, and nothing is uploaded.</p>
+<div class="samples" role="group" aria-label="Recording">{samples}<button type="button" data-name="own" class="own" aria-pressed="false">Your recording</button></div>
+<div class="clip stage">
+<div class="lane"></div>
+<div class="drop" hidden><div><div class="pills"><button class="pill dark" id="pick" type="button">Choose a file</button><button class="pill light" id="mic" type="button">Record</button></div><p id="what">or drop one here</p></div></div>
+<input id="file" type="file" accept="audio/*,video/mp4" hidden>
+<div class="foot"><button class="play" type="button" aria-label="Play"></button><p id="note" role="status"></p><button class="pill dark" id="live" type="button">Align it live</button><button class="pill light" id="other" type="button" hidden>Change recording</button></div>
 <div class="meter" hidden><i></i></div>
+<audio></audio>
 </div>
-<div class="result" hidden>
-<div class="clip"><div class="lane"></div><div class="foot"><button class="play" type="button" aria-label="Play"></button><p id="note"></p></div><audio></audio></div>
-<div class="pills files"></div>
-<div class="scroll"><table><thead><tr><th>Word</th><th class="n">Start</th><th class="n">End</th><th class="n">Margin</th><th>Sounds</th></tr></thead><tbody></tbody></table></div>
+<div class="bench">
+<div class="side"><label for="text">Transcript</label><textarea id="text" spellcheck="false" placeholder="The words as spoken"></textarea>
+<label for="lang">Language</label><select id="lang">{"".join(f'<option value="{c}"{" selected" if c == "en" else ""}>{esc(n[0])}</option>' for c, n in sorted(NAMES.items(), key=lambda kv: kv[1][0]) if c not in ("ja", "th", "yue"))}<option value="und">Another language (Latin letters)</option></select>
+<div class="go"><button class="pill dark" id="go" type="button" disabled>Align</button><p id="say" role="status"></p></div></div>
+<div class="side"><div class="kinds"><div class="samples" role="group" aria-label="Output">{outputs}</div></div>
+<div class="view"><div class="scroll" id="words"><table><thead><tr><th>Word</th><th class="n">Start</th><th class="n">End</th><th class="n">Margin</th><th>Sounds</th></tr></thead><tbody></tbody></table></div><pre id="file-text" hidden tabindex="0"></pre><p id="none" hidden>The result will appear here.</p></div>
+<div class="pills save" hidden><button class="pill small light" id="copy" type="button">Copy</button><a class="pill small light" id="save">Download</a></div></div>
 </div>
-<p class="note" style="margin-top:28px">For a language that is not listed, choose “Another language”. Japanese, Thai and Cantonese require the Python package. The first run downloads about 32 MB.</p>
+<p class="note">Aligning live downloads about 32 MB the first time. For a language that is not listed, choose “Another language”. Japanese, Thai and Cantonese require the Python package.</p>
 </section>
 <script type="module" src="demo.js"></script>"""
-    page("demo/", "Ciada demo: align a recording in your browser", "Align a recording with its transcript in the browser. Runs locally, with nothing uploaded.", body)
+    page("demo/", "Ciada demo: align a recording in your browser", "Align a recording with its transcript in the browser. Runs locally, with nothing uploaded.", body, '<link rel="preload" href="../samples/en.json" as="fetch" crossorigin>\n')
 
 
 def benchmarks() -> None:

@@ -266,27 +266,49 @@ td.n+td:not(.n),th.n+th:not(.n){padding-left:24px}
 .scroll{overflow-x:auto}
 
 /* demo */
-.panel{border-radius:22px;background:var(--card);box-shadow:0 0 0 1px rgba(0,0,0,.08);padding:28px}
-.try{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
-.try label,.try .label{display:block;font-size:14px;line-height:20px;font-weight:500;margin:0 0 9px}
-.drop{border:1.5px dashed rgba(0,0,0,.2);border-radius:16px;min-height:190px;display:grid;place-items:center;text-align:center;padding:20px;font-size:15px;line-height:23px;color:var(--soft)}
-.drop.over{border-color:#000;background:#fff6d6}
-.drop .pills{justify-content:center;margin:0 0 12px}
-.drop strong{color:#000;font-weight:500;overflow-wrap:anywhere}
+.demo{margin:-34px 0 64px}
+.demo h1{font-size:min(60px,calc((100vw - 40px)/11));max-width:none;margin:0 0 14px}
+.demo .lead{max-width:none;font-size:19px;line-height:30px;margin:0 0 30px}
+.samples{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.samples button{border:0;background:#f1efe6;border-radius:99px;font:500 14px/1 var(--sans);padding:11px 15px;cursor:pointer;color:#000;white-space:nowrap}
+.samples button:hover{background:#e7e3d3}
+.samples button[aria-pressed=true]{background:#000;color:#fff}
+.samples .own{background:none;box-shadow:inset 0 0 0 1.5px #000}
+.stage .lane{min-height:min(255px,calc((100vw - 128px)*.2267))}
+.stage .foot{min-height:52px;margin-top:24px;flex-wrap:nowrap}
+.stage .foot p{flex:1 1 auto;font-variant-numeric:tabular-nums}
+.stage p.bad{font-weight:500}
+.stage .foot p b{font-weight:600;margin-right:14px}
+.stage .foot p span{margin-right:14px}
+.stage .foot p i{font:400 15px/24px var(--mono);font-family:var(--mono),"Geist","Noto Sans",sans-serif}
+.stage .foot .pill{flex:none}
+.stage .pill.light{box-shadow:none}
+.stage .drop{border:1.5px dashed rgba(0,0,0,.4);border-radius:18px;min-height:calc(min(255px,(100vw - 128px)*.2267) + 76px);display:grid;place-items:center;text-align:center;padding:20px}
+.stage.over{box-shadow:inset 0 0 0 3px #000}
+.stage .drop .pills{justify-content:center}
+.stage .drop p{margin:14px 0 0;font-size:16px;line-height:24px}
+.meter{height:4px;border-radius:4px;background:rgba(0,0,0,.14);overflow:hidden;margin:22px 0 0}
+.meter i{display:block;height:100%;width:0;background:#000}
+.bench{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:44px;margin:36px 0 44px}
+.side{display:flex;flex-direction:column;min-width:0}
+.side label{font-size:14px;line-height:20px;font-weight:500;margin:0 0 9px}
 textarea,select{width:100%;border:1px solid rgba(0,0,0,.16);border-radius:14px;background:#fff;color:#000;font:400 17px/27px var(--sans);padding:13px 15px}
-textarea{min-height:122px;resize:vertical;display:block;margin:0 0 18px}
+textarea{height:176px;resize:vertical;display:block;margin:0 0 20px}
 select{height:48px;padding:0 13px;font-size:16px}
-.go{display:flex;gap:14px 20px;align-items:center;flex-wrap:wrap;margin:26px 0 0}
-.go p{margin:0;font-size:14.5px;line-height:21px;color:var(--soft);flex:1 1 260px}
-.go p.bad{color:#000;font-weight:500}
-.meter{height:3px;border-radius:3px;background:rgba(0,0,0,.08);overflow:hidden;margin:20px 0 0}
-.meter i{display:block;height:100%;width:0;background:var(--sun);transition:width .2s}
-.samples{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px;align-items:center;font-size:14.5px}
-.samples span{white-space:nowrap}
-.samples button{border:0;background:#f4f2ea;border-radius:99px;font:500 14px/1 var(--sans);padding:11px 15px;cursor:pointer}
-.samples button:hover{background:#ebe7d8}
-.result{margin:28px 0 0}
-.result .files{margin:22px 0 34px}
+.go{display:flex;gap:14px 18px;align-items:center;margin:24px 0 0}
+.go p{margin:0;font-size:14.5px;line-height:21px;color:var(--soft)}
+.kinds .samples{gap:6px;margin:0 0 14px}
+.kinds .samples button{font-size:13.5px;padding:9px 13px}
+.view{height:308px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.view>*{height:100%;overflow:auto}
+.view table{margin:0}
+.view td.n{white-space:nowrap}
+.view th{position:sticky;top:0;background:var(--page)}
+.view tbody tr{cursor:pointer}
+.view tbody tr:hover{background:#f6f4ec}
+.view pre{border-radius:0;box-shadow:none;background:none;padding:16px 0;font-size:13px;line-height:21px}
+.view #none{display:grid;place-items:center;margin:0;color:var(--soft);font-size:15px}
+.save{margin:14px 0 0}
 
 footer{width:calc(100% - 56px);max-width:1200px;margin:0 auto;border-top:1px solid var(--rule);padding:30px 0 64px;font-size:13.5px;line-height:21px;color:var(--soft)}
 footer .f-top{display:flex;justify-content:space-between;align-items:center;gap:16px 28px;flex-wrap:wrap;margin:0 0 20px}
@@ -337,7 +359,7 @@ footer p{margin:0;max-width:110ch}
   .figs{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 28px}
   .figs li:first-child:nth-last-child(5){grid-column:1/-1}
   .read{grid-template-columns:1fr}
-  .try{grid-template-columns:1fr}
+  .bench{grid-template-columns:minmax(0,1fr);gap:40px}
   .boards{grid-template-columns:minmax(0,1fr)}
   .join{aspect-ratio:1.5}
   .join .to-up,.join .up{clip-path:url(#wave-m)}
@@ -397,12 +419,21 @@ footer p{margin:0;max-width:110ch}
   .duo span{font-size:15px;line-height:22px;gap:8px}
   .dr{grid-template-columns:1fr;gap:4px;padding:13px 0}
   .samples{gap:8px 6px}
-  .samples span{width:100%}
   .samples button{padding-inline:13px}
+  .demo{margin-top:-14px}
+  .demo h1{font-size:36px;line-height:40px}
+  .demo .lead{font-size:17px;line-height:27px;margin-bottom:22px}
+  .demo>.samples,.kinds .samples{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding-inline:20px}
+  .samples [data-name=en]{order:-2}
+  .samples .own{order:-1}
+  .stage .lane{min-height:260px}
+  .stage .foot{flex-wrap:wrap;margin-top:18px}
+  .stage .foot p{flex:1 1 200px}
+  .stage .foot .pill{width:100%}
+  .stage .drop{min-height:330px}
   main [id]{scroll-margin-top:122px}
   .rows>div{grid-template-columns:1fr;padding:24px 0}
   .end{padding:38px 24px;border-radius:20px}
-  .panel{padding:20px}
   .join{aspect-ratio:.8;border-radius:20px}
   .join .to-up,.join .up{clip-path:url(#wave-s)}
   .join .up .label{left:24px;top:24px}

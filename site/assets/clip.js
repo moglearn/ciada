@@ -59,7 +59,7 @@ export function draw(lane, button, audio, clip, { trim = true, tell = null } = {
     const need = widthOf(w.text, `500 12px ${face}`) + 3;
     W = Math.max(W, Math.min((need * long) / Math.max(w.end - w.start, 0.05), long > 9 ? 1700 : 1260));
   }
-  if (long > 9) W = Math.max(W, long * 165);
+  if (said.length && long > 9) W = Math.max(W, long * 165);
   const x = (t) => ((t - from) / long) * W, wide = (w) => Math.max(x(w.end) - x(w.start), 1);
   const mid = 110, H = 272;
   lane.textContent = "";
@@ -73,6 +73,10 @@ export function draw(lane, button, audio, clip, { trim = true, tell = null } = {
     for (const [tag, text] of [["b", w.text.replace(/[.,!?。]+$/, "")], ["span", `${clock(w.start)} to ${clock(w.end)} s`], ["i", w.sounds.map((s) => s[0]).join(" ")]]) tell.append(Object.assign(document.createElement(tag), { textContent: text }));
   };
   const tall = (t) => clip.peaks[Math.min(clip.peaks.length - 1, Math.max(0, Math.floor((t / clip.duration) * clip.peaks.length)))];
+  if (!said.length) { // not aligned yet: the whole recording in one piece
+    const n = Math.min(clip.peaks.length, 240), step = clip.peaks.length / n;
+    el("path", { class: "shape", d: outline(Array.from({ length: n }, (_, k) => Math.max(3, clip.peaks[Math.floor(k * step)] * 104)), 0, W, mid) }, svg);
+  }
   said.forEach((w) => {
     const x0 = x(w.start), r = wide(w) / 2, g = el("g", { class: "word" }, svg);
     const n = Math.max(4, Math.round(r / 5)), gap = Math.min(1.5, r / 4);
