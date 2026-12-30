@@ -8,8 +8,13 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 
 FILES = {"speech": "speech.onnx", "listen": "listen.onnx", "pairs": "pairs.onnx", "letters": "letters.onnx"}
+
+
+_POOL = threading.Lock()
+_pooled = False
 
 
 class ModelError(RuntimeError):
@@ -34,7 +39,18 @@ def _share_memory(ort) -> None:
     macOS keeps the large blocks a program gives back, and every clip length asks for new sizes, so a
     process grew with each longer clip. The pool begins as one block with room for two windows of audio
     at once: only the part of it that was ever used takes memory, and every length fits into the same
-    part. (With arena_extend_strategy 1 the first block is not made, and the pool grows without end.)"""
+    part. (With arena_extend_strategy 1 the first block is not made, and the pool grows without end.)
+
+    It is made once, before the first model loads: a second one takes the place of the first, and a model that another
+    thread is loading at that moment would be left without the pool it is using, which ends the program."""
+    global _pooled
+    with _POOL:
+        if not _pooled:
+            _make_pool(ort)
+            _pooled = True
+
+
+def _make_pool(ort) -> None:
     try:
         where = ort.OrtMemoryInfo("Cpu", ort.OrtAllocatorType.ORT_ARENA_ALLOCATOR, 0, ort.OrtMemType.DEFAULT)
         sizes = {"initial_chunk_size_bytes": 256 << 20, "initial_growth_chunk_size_bytes": 16 << 20, "max_dead_bytes_per_chunk": 1 << 20}

@@ -806,3 +806,26 @@ def test_an_edge_goes_where_most_weight_lies_within_40_ms_and_sure_counts_20():
     assert abs(x[0] - 137) < 1e-9 and abs(sure[0] - 0.15) < 1e-9 and abs(whole[0] - 1) < 1e-9
     x, sure, _, whole = search._place([[(500, np.zeros(9))], [(100, q)]], np.array([7.0, 0.0]), least=1e-9)  # an edge nothing leads to, as in live use
     assert x[0] == 7 and sure[0] == 1 and whole[0] == 0 and abs(x[1] - 137) < 1e-9
+
+
+def test_models_can_be_loaded_by_several_threads_at_once(monkeypatch):
+    """The memory they share is set up once. Setting it up again while another thread loads a model crashed the program."""
+    import threading
+
+    from ciada import models
+
+    made = []
+    monkeypatch.setattr(models, "_pooled", False)
+    monkeypatch.setattr(models, "_make_pool", made.append)
+    start, loaded = threading.Barrier(4), []
+
+    def load():
+        start.wait()
+        loaded.append(models._share_memory("onnxruntime"))
+
+    threads = [threading.Thread(target=load) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(loaded) == 4 and made == ["onnxruntime"]

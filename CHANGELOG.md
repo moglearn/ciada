@@ -9,6 +9,7 @@
 - Loud noise is no longer taken for speech that the text does not have, which pushed the words said there to its edges.
 - A soft voice next to a long pause is no longer cut away with it.
 - Recordings of some minutes in very loud noise: words no longer pile up at one point.
+- On a Mac the program could end with a crash at its first alignment, though rarely: two models were loading at once and one took away the memory of the other.
 - Right results on Intel servers of 2023 and later (those with AMX) with onnxruntime 1.22 to 1.24, which is what Python 3.10 installs. These versions work out one layer of the speech model wrong there, so some words were misplaced in longer recordings.
 - `check=True` finds single words that were not said in recordings of more than 30 seconds too. Before, only whole passages were found there.
 - Short recordings of a reader and somebody else, as in an interview: the words next to the other person's talk are placed better. `uncovered` starts and ends where that talk does, 0.13 seconds off on average in our practice recordings, and never overlaps a word.
