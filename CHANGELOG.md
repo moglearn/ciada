@@ -4,17 +4,23 @@
 
 - A smaller package: 12.8 MB to download instead of 18, and 15 MB of models instead of 21. Word times are the same to the millisecond on 200 recordings in ten languages, clean and in noise. The spelling model, which reads names and new words, is now kept in 8 bits: it agrees with its dictionary on 83.62 % of 20,000 words, where it was 83.66 %.
 - Recordings with more than about a minute of silence, noise or other speech that the text does not have: words are no longer placed inside that stretch. In our checks with 70 to 420 seconds of it, half of the words next to it could end up there.
-- Sentences of the text that were not read get no times, however long the quiet or the other speech in their place lasts, and in short recordings and `Live` too. Before, a skipped sentence could be laid into a pause of ten seconds or more, and `Live` gave its words times in whatever was said next.
+- Sentences of the text that were not read get no times, however long the quiet or the other speech in their place lasts, and in short recordings and `Live` too, with or without `check`: `start` and `end` are `None`, `said` is `False`. Before, a skipped sentence could be laid into a pause of ten seconds or more, and `Live` gave its words times in whatever was said next.
 - Somebody else talking in place of sentences that were not read: those sentences get no times, and `uncovered` lists the other speech. Before, the two canceled out, and the words were laid over whatever was said there. In three recordings of 16 minutes, put together from everyday recordings with eight such places each, 969 of the 1,025 unread words got a time; now 97 do. In loud noise, and where only a few sentences were read, many are still missed.
 - Loud noise is no longer taken for speech that the text does not have, which pushed the words said there to its edges.
 - A soft voice next to a long pause is no longer cut away with it.
 - Recordings of some minutes in very loud noise: words no longer pile up at one point.
 - Right results on Intel servers of 2023 and later (those with AMX) with onnxruntime 1.22 to 1.24, which is what Python 3.10 installs. These versions work out one layer of the speech model wrong there, so some words were misplaced in longer recordings.
-- Short recordings of a reader and somebody else, as in an interview: the words next to the other person's talk are placed better, and `uncovered` says more exactly where that talk is.
+- Short recordings of a reader and somebody else, as in an interview: the words next to the other person's talk are placed better. `uncovered` starts and ends where that talk does, 0.13 seconds off on average in our practice recordings, and never overlaps a word.
 - One sentence out of a long recording: `uncovered` lists the speech around it. It was empty when there was much more of that than of the text.
 - Recordings under 30 seconds in which a sentence of the text is missing, or in which the text is read twice: the words that were said keep their places. Before, only longer recordings were checked for this.
 - Seconds of quiet hiss before or after the speech no longer move words or lower their scores. Speech that loud noise hides from the speech model is never taken for such silence.
 - Japanese: a number in digits followed later in the sentence by a number word (10時に東京駅で十分) no longer takes the readings of the words between them.
+- Short words in capitals for weight ("you AND me", "C'EST FINI", "das IST gut") can be read as words, and not only letter by letter.
+- One word typed with different apostrophes (ng'ombe, ng’ombe, ngʼombe) is read the same. So are Persian words with and without a zero-width joint (می‌خواهم), which could not be read before.
+- Turkish Instagram and Istanbul, typed with an I, can be read with an i.
+- Marks of subtitles in the text (`<i>`, `{\an8}`) are not read aloud.
+- A word in another script inside an English text no longer asks for the package `uroman`.
+- Subtitles keep punctuation that was given as items of its own, and a sentence still ends where its last word was not read. The command line says how many words a file lacks.
 - Letters taken apart into their marks, as in file names on a Mac, read like whole ones. Korean text in this form could not be read before.
 - Turkish and Azerbaijani: the capital I is read as ı.
 - Punctuation given as items of a word list ("hello", ",", "world") takes no time. Such an item comes back with `said` false.
