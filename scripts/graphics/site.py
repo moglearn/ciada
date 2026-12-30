@@ -105,8 +105,8 @@ def dots(sets=None, avg=None, other=("mfa", "MFA", f"Montreal Forced Aligner {B[
         a, b = r[other[0]], r["ciada"]
         who = esc(r["language"]) + (f"<small>{esc(', '.join(filter(None, (r['set'], r['what']))))}</small>" if sources else "")
         return (f'<div class="dr"><div class="who">{who}</div><div class="line" role="img" aria-label="{other[1]} {a}%, Ciada {b}%">'
-                f'<i class="gap" style="left:{at(a):.2f}%;width:{at(b) - at(a):.2f}%"></i>'
-                f'<span class="v" style="right:calc({100 - at(a):.2f}% + 11px)">{a}</span><span class="v own" style="left:calc({at(b):.2f}% + 11px)">{b}</span></div></div>')
+                f'<i class="gap" style="left:{at(a):.2f}%;width:{at(b) - at(a):.2f}%"></i><i class="dot" style="left:{at(a):.2f}%"></i><i class="dot own" style="left:{at(b):.2f}%"></i>'
+                f'<span class="v" style="right:calc({100 - at(a):.2f}% + 15px)">{a}</span><span class="v own" style="left:calc({at(b):.2f}% + 15px)">{b}</span></div></div>')
 
     return f"""<div class="dots">
 <p class="what">Word edges within {B["within_ms"]} ms of the reference. The axis starts at {low}%.</p>
