@@ -158,17 +158,27 @@ def _say_which(log_probs: np.ndarray, segments: Sequence[Sequence[Sequence[int]]
         else:
             break
     a = np.full(n, -1e9, np.float32)
+    J0, J_ = int(J[0]), J[1:]
+    step, leap = np.where(inner, 0, -np.inf).astype(np.float32)[1:], np.where(two, 0, -np.inf).astype(np.float32)[2:]
+    whole = P > 0 and all(w is None for w in empty)  # no way is empty: all segments at once
+    if whole:
+        E_all, E_at = np.concatenate(E), np.cumsum([0] + [len(e) for e in E[:-1]])
     for t in range(T):
-        b = a.copy()
-        np.maximum(b[1:], a[:-1], out=b[1:], where=inner[1:])
-        np.maximum(b[2:], a[:-2], out=b[2:], where=two[2:])
+        b = A[t]
+        np.add(a[:-1], step, out=b[1:])
+        np.maximum(b, a, out=b)
+        np.maximum(b[2:], a[:-2] + leap, out=b[2:])
         b[F] = np.maximum(b[F], enter[t, F_seg] - behind)
-        b[J[1:]] = np.maximum(b[J[1:]], leave[t])
+        b[J_] = np.maximum(b[J_], leave[t])
         if t == 0:
-            b[J[0]] = 0.0
-        a = b + lp[t]
-        A[t] = a
-        enter[t + 1, 0] = a[J[0]]
+            b[J0] = 0.0
+        b += lp[t]
+        a = b
+        enter[t + 1, 0] = a[J0]
+        if whole:
+            leave[t + 1] = np.maximum.reduceat(a[E_all], E_at)
+            np.maximum(leave[t + 1], a[J_], out=enter[t + 1, 1:])
+            continue
         for p in range(P):
             v = a[E[p]].max() if len(E[p]) else -1e9
             if empty[p] is not None:

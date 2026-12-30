@@ -88,6 +88,23 @@ def _around(x: np.ndarray, n: int) -> np.ndarray:
     return c[np.minimum(t + n // 2 + 1, len(x))] - c[np.maximum(t - n // 2, 0)]
 
 
+def _all_said(e: np.ndarray, leap: np.ndarray) -> bool:
+    """Whether the whole text fits so well that leaving it once would cost more: then no place has to be looked for (see `passed_over`)."""
+    K = e.shape[1]
+    x = np.full(K + 2, -1e9)  # two places in front that are never reached
+    x[2:4] = e[0, :2]
+    y = x.copy()
+    skip = np.where(leap, 0.0, -1e9)
+    for row in e[1:]:
+        np.maximum(x[2:], x[1:-1], out=y[2:])
+        np.maximum(y[2:], x[:-2] + skip, out=y[2:])
+        y[2:] += row
+        x, y = y, x
+        if x.max() <= -PASSED:
+            return False
+    return bool(max(x[-1], x[-2]) > -PASSED)
+
+
 def passed_over(log_probs: np.ndarray, text: Sequence[int], bounds: Sequence[int]) -> list[tuple[int, int, int, int]]:
     """Words that were not said while something else was: [(first row, end row, first bound, end bound)].
 
@@ -100,32 +117,44 @@ def passed_over(log_probs: np.ndarray, text: Sequence[int], bounds: Sequence[int
     e = (log_probs - log_probs.max(axis=1, keepdims=True))[:, symbols].astype(float)
     leap = np.zeros(K, bool)  # from one sound straight to the next
     leap[3::2] = text[1:] != text[:-1]
+    if _all_said(e, leap):
+        return []
     never, price = -1e9, A_SOUND * bounds
     x, off = np.full(K, never), np.full(B, never)  # the best path in each place of the text, and outside it, to go on at each bound
+    on, two = np.zeros((2, K), bool)
     how, left, by = np.zeros((rows, K), np.int8), np.full((rows + 1, B), -1, np.int32), np.zeros((rows + 1, B), bool)
     pause, sound, first = 2 * bounds, np.maximum(2 * bounds - 1, 0), np.minimum(2 * bounds + 1, K - 1)
+    skip, places, least = np.where(leap, 0.0, never)[2:], np.arange(B), price + PASSED
     for t in range(rows + 1):
-        by[t] = x[sound] > x[pause]
-        done = np.maximum(x[pause], x[sound]) if t else np.where(bounds == 0, 0.0, never)
-        gain = done + price
+        at_pause, at_sound = x[pause], x[sound]
+        np.greater(at_sound, at_pause, out=by[t])
+        gain = (np.maximum(at_pause, at_sound) if t else np.where(bounds == 0, 0.0, never)) + price
         best = np.maximum.accumulate(gain)
-        since = np.maximum.accumulate(np.where(gain >= best, np.arange(B), 0))
-        out = best - price - PASSED
-        left[t] = np.where(out > off, since, -1)
-        off = np.maximum(off, out)
+        out = best - least
+        better = out > off
+        if better.any():
+            left[t, better] = np.maximum.accumulate(np.where(gain >= best, places, 0))[better]
+            np.maximum(off, out, out=off)
         if t == rows:
             break
         y = x.copy()
         if t == 0:
             y[:2] = 0.0
-        for n, z in ((1, np.append(never, x[:-1])), (2, np.where(leap, np.concatenate([[never, never], x])[:K], never))):
-            how[t, z > y] = n
-            y = np.maximum(y, z)
-        for k in (pause, first):
-            better = off > y[k]
-            how[t, k[better]] = 3
-            y[k[better]] = off[better]
-        x = y + e[t]
+        np.greater(x[:-1], y[1:], out=on[1:])
+        np.maximum(y[1:], x[:-1], out=y[1:])
+        over = x[:-2] + skip
+        np.greater(over, y[2:], out=two[2:])
+        np.maximum(y[2:], over, out=y[2:])
+        here = how[t]
+        here[on] = 1
+        here[two] = 2
+        if off[-1] > -1e8 or off.max() > -1e8:
+            for k in (pause, first):
+                better = off > y[k]
+                if better.any():
+                    here[k[better]] = 3
+                    y[k[better]] = off[better]
+        x = np.add(y, e[t], out=y)
     k = K - 1 if x[K - 1] >= x[K - 2] else K - 2
     b = B - 1 if bounds[-1] == len(text) and off[-1] > x[k] else -1  # -1: in the text
     found, t = [], rows

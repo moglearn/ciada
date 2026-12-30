@@ -53,12 +53,14 @@ def _add(out: np.ndarray, spectrum: np.ndarray, start: int) -> None:
         out[(start + k) * _HOP : (start + k) * _HOP + len(part)] += part
 
 
-def _levels(wav: np.ndarray) -> np.ndarray:
-    """[steps, bands] loudness of each band in dB."""
+def _levels(wav: np.ndarray, keep: np.ndarray | None = None) -> np.ndarray:
+    """[steps, bands] loudness of each band in dB. keep: takes the whole spectrum, for a recording short enough to hold it."""
     n = _steps(len(wav))
 
     def some(k: int) -> np.ndarray:
         spectrum = _spectrum(wav, k, min(k + _FEW, n))
+        if keep is not None:
+            keep[k : k + _FEW] = spectrum
         power = spectrum.real**2 + spectrum.imag**2
         return np.stack([power[:, a:b].sum(1) for a, b in _BANDS], 1)
 
@@ -67,34 +69,33 @@ def _levels(wav: np.ndarray) -> np.ndarray:
 
 def fall(levels: np.ndarray) -> float:
     """How fast the bands die away, in dB per second: the middle one of all 64 ms stretches of steady fall."""
-    slopes = []
-    for level in levels.T:
-        falling = np.convolve(np.diff(level) < 0, np.ones(8), "valid") >= 7
-        loud = level[: len(falling)] > np.percentile(level, 95) - 25
-        slopes.append((level[8:] - level[:-8])[falling & loud] / (8 * _HOP / SAMPLE_RATE))
-    slopes = np.concatenate(slopes)
+    down = np.zeros((len(levels), levels.shape[1]), np.int32)  # how many steps so far went down, in each band
+    np.cumsum(levels[1:] < levels[:-1], axis=0, out=down[1:])
+    falling = down[8:] - down[:-8] >= 7
+    loud = levels[:-8] > np.percentile(levels, 95, axis=0) - 25
+    slopes = (levels[8:] - levels[:-8])[falling & loud] / (8 * _HOP / SAMPLE_RATE)
     return float(np.median(slopes)) if len(slopes) > 10 else -np.inf
 
 
 def _without_ringing(y: np.ndarray, start: int, stop: int) -> np.ndarray:
     """[steps, bins] steps start to stop of the spectrum y, less what is still ringing in them from the steps before."""
     out = np.empty((stop - start, y.shape[1]), np.complex64)
-    past = np.empty((_BINS, stop - start, _TAPS + 1), np.complex64)  # [bins, steps, taps, then the step itself]
     ridge = np.eye(_TAPS, dtype=np.complex64)
+    before = _DELAY + _TAPS - 1
+    past = np.empty((_BINS, stop - start, _TAPS + 1), np.complex64)  # [bins, steps, taps, then the step itself]
     for f in range(0, y.shape[1], _BINS):  # every bin is predicted from itself alone
-        bins = y[:, f : f + _BINS].T
+        bins = np.zeros((min(_BINS, y.shape[1] - f), before + stop), np.complex64)  # nothing was heard before the first step
+        bins[:, before:] = y[:stop, f : f + _BINS].T
         x = past[: len(bins)]
-        for k in range(_TAPS):
-            lag = _DELAY + k
-            a = max(start, lag)
-            x[:, : a - start, k] = 0
-            x[:, a - start :, k] = bins[:, a - lag : stop - lag]
-        x[:, :, _TAPS] = clean = now = bins[:, start:stop]
+        x[:, :, :_TAPS] = np.lib.stride_tricks.sliding_window_view(bins, _TAPS, axis=1)[:, start : start + len(out), ::-1]
+        x[:, :, _TAPS] = clean = now = bins[:, before + start :]
+        parts = x.view(np.float32)[:, :, : 2 * _TAPS]  # real and imaginary: numpy is slow with a complex number and a real one
         for _ in range(2):
             power = clean.real**2 + clean.imag**2
             power[:, 1:-1] = (power[:, :-2] + power[:, 1:-1] + power[:, 2:]) / 3
             power = np.maximum(power, power.max(1, keepdims=True) * 1e-6 + 1e-12)
-            both = np.matmul((x[:, :, :_TAPS] / power[:, :, None]).conj().transpose(0, 2, 1), x)
+            weighed = (parts * (np.float32(1) / power)[:, :, None]).view(np.complex64)
+            both = np.matmul(np.conj(weighed, out=weighed).transpose(0, 2, 1), x)
             size = np.trace(both[:, :, :_TAPS], axis1=1, axis2=2).real[:, None, None] / _TAPS
             filters = np.linalg.solve(both[:, :, :_TAPS] + (size * 1e-3 + 1e-8) * ridge, both[:, :, _TAPS:])
             clean = now - np.matmul(x[:, :, :_TAPS], filters)[:, :, 0]
@@ -111,13 +112,14 @@ def reduce_echo(wav: np.ndarray) -> np.ndarray:
         return wav
     cuts = [round(q) for q in np.linspace(0, n, max(1, round(n / _BLOCK)) + 1)]
     pieces = list(zip(cuts, cuts[1:]))
-    if fall(_levels(wav)) < FALL:
+    whole = np.empty((n, _FFT // 2 + 1), np.complex64) if len(pieces) == 1 else None
+    if fall(_levels(wav, whole)) < FALL:
         return wav
     out = np.zeros((n + _FFT // _HOP) * _HOP, np.float32)
     before = after = 0.0
     for a, b in pieces:
         first = max(0, a - _DELAY - _TAPS)
-        y = _spectrum(wav, first, b)
+        y = _spectrum(wav, first, b) if whole is None else whole
         clean = _without_ringing(y, a - first, b - first)
         before += np.vdot(y[a - first :], y[a - first :]).real
         after += np.vdot(clean, clean).real
