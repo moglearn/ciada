@@ -24,6 +24,7 @@ NAMES = json.loads((ROOT / "docs/languages.json").read_text(encoding="utf-8"))
 AVG, SETS, SPEED = B["average"], sorted(B["sets"], key=lambda r: -r["ciada"]), B["speed"]
 PAGES = (("demo", "Demo"), ("benchmarks", "Benchmarks"), ("languages", "Languages"), ("docs", "Docs"))
 esc = html.escape
+GOOGLE = '<meta name="google-site-verification" content="Z3vToe9JehDiiT6l06SzDgTGIkwVzabWDqPMWbeOEAk">\n'  # shows Google that the site is ours (Search Console)
 CSS = re.sub(r"/\*.*?\*/|\n\s*", "", (SITE / "assets/site.css").read_text(encoding="utf-8"), flags=re.S)  # inside each page, so that a page is one request and a deploy cannot pair it with other styles
 GH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>'
 COPY = """<script>document.querySelectorAll(".copy").forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.text).then(()=>{b.classList.add("done");setTimeout(()=>b.classList.remove("done"),1600)}).catch(()=>{}))</script>"""
@@ -276,7 +277,7 @@ p.forEach((b, i) => b.onclick = () => p.forEach((c, k) => {{ c.setAttribute("ari
 </script>"""
     ld = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ciada", "url": URL, "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": ciada.__version__,
           "description": "Open-source forced aligner for more than 1,000 languages, 102 of them built in.", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/ciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": [GITHUB]}
-    page("", f"Ciada: {TITLE[0].lower()}{TITLE[1:]}", "The most accurate open-source forced aligner across languages. 1,000+ languages, no dictionaries, one 21 MB model.", body, f'<script type="application/ld+json">{json.dumps(ld)}</script>\n', "home")
+    page("", f"Ciada: {TITLE[0].lower()}{TITLE[1:]}", "The most accurate open-source forced aligner across languages. 1,000+ languages, no dictionaries, one 21 MB model.", body, GOOGLE + f'<script type="application/ld+json">{json.dumps(ld)}</script>\n', "home")
 
 
 def shown(a) -> str:
