@@ -10,7 +10,7 @@ package:
 
 source:
   url: https://files.pythonhosted.org/packages/source/c/ciada/ciada-${{ version }}.tar.gz
-  sha256: 0000000000000000000000000000000000000000000000000000000000000000  # of the file on PyPI, filled in after the release
+  sha256: add76c4792bb12ab84407490f179c0d315a78626e65b852898eec7f5b8c14f34
 
 build:
   number: 0
