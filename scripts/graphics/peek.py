@@ -1,0 +1,29 @@
+"""The two pages that show through the panel about Pronunciada: pronunciada.dev, and Ciada on GitHub.
+
+    python scripts/graphics/peek.py
+
+They are photographs of the live pages, so run this again when either has changed.
+"""
+from __future__ import annotations
+
+import subprocess
+import tempfile
+from pathlib import Path
+
+from common import ROOT, chrome
+
+PAGES = {  # address, size of the window, and the part that is kept (left, top, width, height), or None for all of it
+    "through-pronunciada.jpg": ("https://pronunciada.dev/", (1152, 480), None),
+    "through-github.jpg": ("https://github.com/moglearn/ciada", (1152, 1100), (0, 53, 1152, 480)),
+}
+
+for name, (address, (w, h), part) in PAGES.items():
+    with tempfile.TemporaryDirectory() as folder:
+        png = Path(folder) / "page.png"
+        subprocess.run([chrome(), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=2", f"--window-size={w},{h}",
+                        "--virtual-time-budget=8000", f"--screenshot={png}", address], check=True, capture_output=True)
+        if part:
+            x, y, cw, ch = (str(2 * v) for v in part)
+            subprocess.run(["sips", "-c", ch, cw, "--cropOffset", y, x, str(png)], check=True, capture_output=True)
+        subprocess.run(["sips", "--resampleWidth", "1680", "-s", "format", "jpeg", "-s", "formatOptions", "72", str(png), "--out", str(ROOT / "site/assets" / name)], check=True, capture_output=True)
+    print(name, (ROOT / "site/assets" / name).stat().st_size)

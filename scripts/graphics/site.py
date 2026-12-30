@@ -117,6 +117,11 @@ def waves() -> str:
     return f'<svg class="clips" aria-hidden="true">{clip("wave", 2.4)}{clip("wave-m", 1.5)}{clip("wave-s", .8)}</svg>'
 
 
+def through(page: str) -> str:
+    """The page that a half of the panel leads to, which shows through it while the pointer is there (peek.py takes the pictures)"""
+    return f'<img class="through" src="assets/through-{page}.jpg" alt="" loading="lazy">'
+
+
 BRIDGE = ("Pronunciada is built on Ciada", "Pronunciada scores pronunciation for language learners. It uses Ciada to find every sound in the recording, and then scores each one.")
 A = json.loads((ROOT / "docs/abilities.json").read_text(encoding="utf-8"))
 SIZE_MB = 21
@@ -247,7 +252,7 @@ def home() -> None:
 
 <section class="band"><div class="in">
 <h2>{BRIDGE[0]}</h2><p class="lead">{BRIDGE[1]} <a href="https://pronunciada.dev/">See Pronunciada</a></p>
-{waves()}<a class="join" href="https://pronunciada.dev/"><div class="up">{wordmark("#fff", "Pronunciada", pronunciada)}<p>scores how well each sound was said</p></div><div class="lo">{wordmark("#000")}<p>finds when each sound was said</p></div></a>
+{waves()}<div class="join"><a class="lo" href="{GITHUB}" aria-label="Ciada on GitHub">{through("github")}<div>{wordmark("#000")}<p>finds when each sound was said</p></div></a><a class="up" href="https://pronunciada.dev/" aria-label="Pronunciada">{through("pronunciada")}<div>{wordmark("#fff", "Pronunciada", pronunciada)}<p>scores how well each sound was said</p></div></a></div>
 </div></section>
 
 <section class="band sun last"><div class="in"><h2>Align your first recording</h2><div class="pills">{install()}<a class="pill dark" href="docs/">Read the docs</a></div></div></section>
