@@ -697,7 +697,7 @@ def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check:
     ev = _line_up(lp, word_sounds)
     if ev.blocks or ev.extra:  # whole passages that only the text or only the recording has
         found = _align_long(words, word_sounds, None, mel, layers, lp, check, quiet, heard, ev)
-        if found.uncovered or not found.said.all():
+        if found is not None:
             return found
     said, path = np.ones(len(words), bool), None
     if check:
@@ -787,7 +787,7 @@ def _line_up(lp: np.ndarray, word_sounds) -> long.Evidence:
     return long.Evidence(lp, [[u for s in w for u in units(s)] for w in word_sounds], unit_table())
 
 
-def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: bool, quiet, whole: network.Heard | None = None, ev: long.Evidence | None = None) -> _Found:
+def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: bool, quiet, whole: network.Heard | None = None, ev: long.Evidence | None = None) -> _Found | None:
     """The text lined up with the whole recording roughly, then searched piece by piece (see `long`).
     whole, ev: what the networks hear in all of it, and the rough line-up with these sounds, when they are known."""
     net = network.default()
@@ -803,13 +803,15 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: 
 
     heard_last = functools.lru_cache(maxsize=1)(hear)  # many texts are tried on one stretch in a row
 
+    pairs_last = functools.lru_cache(maxsize=1)(lambda f0, f1, sounds, word: net.pairs(heard_last(f0, f1), sounds, word))  # one text is tried with many stretches shut
+
     def fit(f0: int, f1: int, part, over: Sequence[tuple[int, int]] = (), shut: Sequence[tuple[int, int]] = ()) -> float | None:
         """How well these words fit that stretch; None when they do not fit in (see `long.refine`)."""
         sounds, word = search.flat(part)
         if not sounds:
             return None
         at = f0 * speech.FRAME
-        scores = net.pairs(heard_last(f0, f1), sounds, word)
+        scores = pairs_last(f0, f1, tuple(sounds), tuple(word))
         seconds = lambda rows: [((a - f0) * speech.FRAME, (b - f0) * speech.FRAME) for a, b in rows]
         scores = search.without(search.free(scores, seconds(over)) if over else scores, seconds(shut))
         total = search.total(search.shortened(scores, [(a - at, b - at) for a, b in quiet]), word)
@@ -827,28 +829,43 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: 
     if sum(len(w) for w, here in zip(word_sounds, ev.said) if here) > len(lp) * speech.FRAME * MOST_SOUNDS:
         raise ValueError(TOO_SHORT)
     heard_last.cache_clear()
+    pairs_last.cache_clear()
+    if whole is not None and not ev.extra and ev.said.all():
+        return None  # nothing was left out after all: the caller searches it in one piece
 
-    def place(piece) -> tuple[search.Path, list[Extra]]:
-        """The path over the sounds of a piece and speech that it does not have, in seconds from the start of the recording."""
+    def place(piece) -> tuple[search.Path, list[Extra], list[int]]:
+        """The path over the sounds of a piece and speech that it does not have, in seconds from the start of the recording, and
+        with `check` the single words of it that were not said."""
         f0, f1, ws = piece
         r0, r1, front, behind = long.widened(ev, f0, f1, ws)
         before, after = word_sounds[ws[0] - 1] if front else [], word_sounds[ws[-1] + 1] if behind else []
-        texts = [before] * front + [word_sounds[w] for w in ws] + [after] * behind
-        sounds = [x for w in texts for x in w]
-        own, count, at = slice(len(before), len(sounds) - len(after)), len(sounds) - len(before) - len(after), r0 * speech.FRAME
+        at = r0 * speech.FRAME
         heard, spans = hear(r0, r1), [(a - at, b - at) for a, b in closed]
         score = _scorer(net, heard)
-        path, total = _search(lambda s, w: search.without(score(s, w), spans), texts, lengths=False)
+        open_score = lambda s, w: search.without(score(s, w), spans)
+        gone: list[int] = []
+        if check and good:
+            here, _ = checks.unsaid(open_score, [before] * front + [word_sounds[w] for w in ws] + [after] * behind)
+            if here is not None:
+                here = here[front : front + len(ws)]
+                ws, gone = [w for w, on in zip(ws, here) if on], [w for w, on in zip(ws, here) if not on]
+                if not ws:
+                    return search.Path(*[np.zeros(0)] * 5, 0.0), [], gone
+        texts = [before] * front + [word_sounds[w] for w in ws] + [after] * behind
+        sounds = [x for w in texts for x in w]
+        own, count = slice(len(before), len(sounds) - len(after)), len(sounds) - len(before) - len(after)
+        path, total = _search(open_score, texts, lengths=False)
         if path is None:  # no room for the words: spread them evenly and give no margins
             edges, unknown = np.linspace(f0, f1, count + 1) * speech.FRAME, np.full(count, np.nan)
-            return search.Path(edges[:-1], edges[1:], unknown, unknown, unknown, 0.0), []
+            return search.Path(edges[:-1], edges[1:], unknown, unknown, unknown, 0.0), [], gone
         more: list[Extra] = []
         if check and good:
             path, more = _with_extra(score, heard, silenced[r0:r1], texts, path, spans, lengths=False)
             more = [x for x in more if front <= x.before <= front + len(ws)]
             for x in more:
-                x.start, x.end, x.before = x.start + at, x.end + at, x.before - front + int(ws[0])
-        return search.Path(path.start[own] + at, path.end[own] + at, path.sure[own], path.start_spread[own], path.end_spread[own], total * count / len(sounds)), more
+                k = x.before - front
+                x.start, x.end, x.before = x.start + at, x.end + at, int(ws[k]) if k < len(ws) else int(ws[-1]) + 1
+        return search.Path(path.start[own] + at, path.end[own] + at, path.sure[own], path.start_spread[own], path.end_spread[own], total * count / len(sounds)), more, gone
 
     uncovered = ev.uncovered()
     # where no word is said: a little inside each passage, and up to the end of the recording when nothing else was heard there
@@ -862,7 +879,9 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: 
             silenced[rows], silenced[rows, 0] = -60, 0
     # the pieces do not depend on each other, so they are searched side by side
     placed = speech.with_help(place, long.pieces(ev), min(_at_once(), PIECES))
-    start, end, start_spread, end_spread = (np.concatenate([getattr(p, name) for p, _ in placed] or [np.zeros(0)]) for name in ("start", "end", "start_spread", "end_spread"))
+    for _, _, gone in placed:
+        ev.said[gone] = False
+    start, end, start_spread, end_spread = (np.concatenate([getattr(p, name) for p, _, _ in placed] or [np.zeros(0)]) for name in ("start", "end", "start_spread", "end_spread"))
     more: list[Extra] = []
     if uncovered:
         spoken = np.flatnonzero(ev.said)
@@ -875,10 +894,10 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: 
                 a, b, unit = room
                 uncovered.append((a, b))
                 more.append(Extra(a, b, int(spoken[k]) if k < len(spoken) else len(ev.said), [x for x in map(symbol, unit) if x]))
-    for _, found in placed:  # what lies between two pieces may be found from both sides
+    for _, found, _ in placed:  # what lies between two pieces may be found from both sides
         more += [x for x in found if all(x.end <= y.start or x.start >= y.end for y in more)]
     more.sort(key=lambda x: x.start)
-    return _Found(word_sounds, ev.said, start, end, start_spread, end_spread, sum(p.total for p, _ in placed), [(round(a, 2), round(b, 2)) for a, b in uncovered], more)
+    return _Found(word_sounds, ev.said, start, end, start_spread, end_spread, sum(p.total for p, _, _ in placed), [(round(a, 2), round(b, 2)) for a, b in uncovered], more)
 
 
 AT_EDGE = 0.03  # seconds: a word placed this close to the start or the end of the recording begins or ends there

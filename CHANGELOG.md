@@ -10,6 +10,7 @@
 - A soft voice next to a long pause is no longer cut away with it.
 - Recordings of some minutes in very loud noise: words no longer pile up at one point.
 - Right results on Intel servers of 2023 and later (those with AMX) with onnxruntime 1.22 to 1.24, which is what Python 3.10 installs. These versions work out one layer of the speech model wrong there, so some words were misplaced in longer recordings.
+- `check=True` finds single words that were not said in recordings of more than 30 seconds too. Before, only whole passages were found there.
 - Short recordings of a reader and somebody else, as in an interview: the words next to the other person's talk are placed better. `uncovered` starts and ends where that talk does, 0.13 seconds off on average in our practice recordings, and never overlaps a word.
 - One sentence out of a long recording: `uncovered` lists the speech around it. It was empty when there was much more of that than of the text.
 - Recordings under 30 seconds in which a sentence of the text is missing, or in which the text is read twice: the words that were said keep their places. Before, only longer recordings were checked for this.

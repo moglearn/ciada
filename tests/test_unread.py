@@ -379,3 +379,32 @@ def test_marks_of_the_speech_model_are_no_sounds():
     lp[:, 0] = 0.0
     lp[0, 3], lp[20, 8], lp[21, 8], lp[25, 2], lp[27, 4] = 1.0, 1.0, 1.0, 1.0, 1.0
     assert long.Evidence(lp, [[8], [4]]).heard == [[8, 20, 21], [4, 27, 27]]
+
+
+@in_a_checkout
+@pytest.mark.parametrize("copies", [1, 6])
+def test_a_single_word_that_was_not_said_is_found_beside_a_passage_too(copies):
+    """With `check`, in a short recording of which a passage is missing, and in one of more than 30 seconds."""
+    wav, text, want = sample("en")
+    words = text.split()
+    more = "Afterwards we walked home along the quiet river and talked about the long summer".split()
+    put = [*words[:3], "crocodile", *words[3:]]
+    said = put + (more if copies == 1 else words * (copies - 1))
+    r = ciada.align(np.concatenate([wav, hiss(0.3)] * copies), said, "en", check=True)
+    assert [w.text for w in r.words if not w.said] == ["crocodile"] + (more if copies == 1 else [])
+    assert not misplaced(r.words[:3] + r.words[4 : len(put)], want)
+
+
+@in_a_checkout
+def test_the_place_of_extra_speech_counts_words_that_were_not_read():
+    """`before` is a place in the whole text, whatever was left out in front of it."""
+    wav, text, _ = sample("en")
+    other, _, _ = sample("de")
+    skipped = "Afterwards we walked home along the quiet river and talked about the long summer".split()
+    words = text.split()
+    r = ciada.align(np.concatenate([wav, hiss(0.3), wav, hiss(0.3), other[: 16000 * 2], hiss(0.3), wav]), words + skipped + words + words, "en", check=True)
+    assert r.extra
+    for x in r.extra:
+        before = [k for k, w in enumerate(r.words) if w.said and (w.start + w.end) / 2 < (x.start + x.end) / 2]
+        after = [k for k, w in enumerate(r.words) if w.said and (w.start + w.end) / 2 > (x.start + x.end) / 2]
+        assert (before[-1] if before else -1) < x.before <= (after[0] if after else len(r.words))

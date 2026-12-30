@@ -518,7 +518,7 @@ def without(s: Scores, spans: Sequence[tuple[float, float]]) -> Scores:
     if not len(spans):
         return s
     s = free(s, spans)
-    edges = {name: np.array(getattr(s, name), dtype=float) for name in ("change", "to_pause", "from_pause")}
+    edges = {name: np.array(getattr(s, name)) for name in ("change", "to_pause", "from_pause")}
     for a, b in spans:
         for x in edges.values():
             x[:, max(int(a / STEP), 0) : max(int(b / STEP), 0)] = SHUT
