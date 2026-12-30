@@ -54,6 +54,6 @@
   <nav aria-label="Footer"><a href="../demo/">Demo</a><a href="../benchmarks/">Benchmarks</a><a href="../languages/">Languages</a><a href="../docs/">Docs</a><a href="https://github.com/moglearn/ciada">GitHub</a><a href="https://pypi.org/project/ciada/">PyPI</a><a href="https://pronunciada.dev/" data-kin>Pronunciada</a></nav></div>
   <p>Apache-2.0. The speech model is derived from ZIPA small (CC BY 4.0). The sample recordings are from FLEURS (CC BY 4.0). The English reader was trained on the CMU Pronouncing Dictionary, copyright Carnegie Mellon University.</p>
 </footer>
-<script>document.querySelectorAll(".copy").forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.text).then(()=>{b.classList.add("done");setTimeout(()=>b.classList.remove("done"),1600)}).catch(()=>{}))</script>
+<script>document.querySelectorAll(".copy").forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.text).then(()=>{b.classList.add("done");setTimeout(()=>b.classList.remove("done"),1600)}).catch(()=>{}))</script><script>(()=>{if(!matchMedia("(prefers-reduced-motion:no-preference)").matches||!window.IntersectionObserver)return;const see=new IntersectionObserver(all=>all.forEach(e=>{if(e.isIntersecting){see.unobserve(e.target);e.target.classList.remove("wait")}}),{rootMargin:"0px 0px -18% 0px"});document.querySelectorAll(".rates,.dr,.slope").forEach(e=>{if(e.getBoundingClientRect().top>innerHeight){e.classList.add("wait","drawn");see.observe(e)}})})()</script>
 </body>
 </html>

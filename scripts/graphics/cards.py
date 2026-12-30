@@ -64,7 +64,7 @@ def slope(slim: bool = False, tall: int = 520) -> str:
         if key not in rows[0]:
             continue
         own = " own" if key == "ciada" else ""
-        out += f'<path class="ln{own}" d="M{"L".join(f"{x(i):.1f} {y(r[key]):.1f}" for i, r in enumerate(rows))}"/>'
+        out += f'<path class="ln{own}" pathLength="1" d="M{"L".join(f"{x(i):.1f} {y(r[key]):.1f}" for i, r in enumerate(rows))}"/>'
         for i, r in enumerate(rows):
             out += f'<circle class="pt{own}" cx="{x(i):.1f}" cy="{y(r[key]):.1f}" r="{9 if own else 6}"/><text class="v{own}" x="{x(i):.1f}" y="{y(r[key]) - (20 if own else 16):.1f}" text-anchor="{"start" if i == 0 else "end" if i == len(rows) - 1 else "middle"}">{r[key]}</text>'
         if slim:
