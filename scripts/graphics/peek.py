@@ -13,8 +13,8 @@ from pathlib import Path
 from common import ROOT, chrome
 
 PAGES = {  # address, size of the window, and the part that is kept (left, top, width, height), or None for all of it
-    "through-pronunciada.jpg": ("https://pronunciada.dev/", (1152, 480), None),
-    "through-github.jpg": ("https://github.com/moglearn/ciada", (1152, 1100), (0, 53, 1152, 480)),
+    "through-pronunciada.jpg": ("https://pronunciada.dev/", (1280, 534), None),
+    "through-github.jpg": ("https://github.com/moglearn/ciada", (1280, 1100), (0, 70, 1280, 534)),
 }
 
 for name, (address, (w, h), part) in PAGES.items():

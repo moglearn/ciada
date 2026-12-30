@@ -113,12 +113,12 @@ def waves() -> str:
     """The upper half of a panel, ending in the mark, for the three shapes the panel has (site.css)"""
     def clip(name: str, ratio: float) -> str:
         x, y = 1 / 6, ratio / 6
-        return (f'<clipPath id="{name}" clipPathUnits="objectBoundingBox"><path d="M0 0H1V.5A{x:.5f} {y:.5f} 0 0 0 {4 * x:.5f} .5A{x:.5f} {y:.5f} 0 0 1 {2 * x:.5f} .5A{x:.5f} {y:.5f} 0 0 0 0 .5z"/></clipPath>')
+        return (f'<clipPath id="{name}" clipPathUnits="objectBoundingBox"><path d="M0 -2H1V.5A{x:.5f} {y:.5f} 0 0 0 {4 * x:.5f} .5A{x:.5f} {y:.5f} 0 0 1 {2 * x:.5f} .5A{x:.5f} {y:.5f} 0 0 0 0 .5z"/></clipPath>')
     return f'<svg class="clips" aria-hidden="true">{clip("wave", 2.4)}{clip("wave-m", 1.5)}{clip("wave-s", .8)}</svg>'
 
 
 def through(page: str) -> str:
-    """The page that a half of the panel leads to, which shows through it while the pointer is there (peek.py takes the pictures)"""
+    """The page that a half of the panel leads to. With the pointer on that half, it covers the panel and the page shows through it (peek.py takes the pictures)."""
     return f'<img class="through" src="assets/through-{page}.jpg" alt="" loading="lazy">'
 
 
@@ -252,7 +252,10 @@ def home() -> None:
 
 <section class="band"><div class="in">
 <h2>{BRIDGE[0]}</h2><p class="lead">{BRIDGE[1]} <a href="https://pronunciada.dev/">See Pronunciada</a></p>
-{waves()}<div class="join"><a class="lo" href="{GITHUB}" aria-label="Ciada on GitHub">{through("github")}<div>{wordmark("#000")}<p>finds when each sound was said</p></div></a><a class="up" href="https://pronunciada.dev/" aria-label="Pronunciada">{through("pronunciada")}<div>{wordmark("#fff", "Pronunciada", pronunciada)}<p>scores how well each sound was said</p></div></a></div>
+{waves()}<div class="join">
+<div class="lo">{through("github")}<div class="label">{wordmark("#000")}<p>finds when each sound was said</p></div></div>
+<div class="up"><div>{through("pronunciada")}<div class="label">{wordmark("#fff", "Pronunciada", pronunciada)}<p>scores how well each sound was said</p></div></div></div>
+<a class="to-lo" href="{GITHUB}" aria-label="Ciada on GitHub"></a><a class="to-up" href="https://pronunciada.dev/" aria-label="Pronunciada"></a></div>
 </div></section>
 
 <section class="band sun last"><div class="in"><h2>Align your first recording</h2><div class="pills">{install()}<a class="pill dark" href="docs/">Read the docs</a></div></div></section>
