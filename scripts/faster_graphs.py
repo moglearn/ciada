@@ -1,7 +1,9 @@
-"""Rewrite the graphs of the speech model and the letter model so that they run faster and give the same numbers, bit for bit.
+"""Rewrite the graphs so that they run faster, need less memory and give the same numbers, bit for bit.
 
-    python scripts/faster_graphs.py speech.onnx faster.onnx      (needs onnx)
-    python scripts/faster_graphs.py letters.onnx faster.onnx
+    python scripts/faster_graphs.py speech.onnx faster.onnx      (needs onnx; the same for listen.onnx and letters.onnx)
+
+One thing does change numbers: the letter model is kept in 8 bits, like the other files, which makes it a quarter of the size.
+Of 20,000 words of its dictionary it then reads 83.62 % as the dictionary does, where it read 83.66 %, and 0.26 % differently from before.
 
 The exported speech model works out every shape at run time and applies masks for batches that Ciada never
 makes. No weight changes, and no sum is taken in another order: the model is quantized while it
@@ -245,10 +247,101 @@ def only_the_word(graph: Graph) -> None:
     graph.clean()
 
 
+def eight_bits(graph: Graph, least: int = 20_000) -> None:
+    """The large tables as 8-bit numbers with one step for each row. The runtime makes floats of them once, when it loads the file."""
+    top, turned = 127, []
+    for name, a in [(k, v) for k, v in graph.weights.items() if v.dtype == np.float32 and v.size >= least]:
+        largest = np.maximum(np.abs(a).max(-1, keepdims=True), 1e-9) / top
+        step, error = largest, np.full(largest.shape, np.inf)
+        for share in np.linspace(0.5, 1, 26):  # a row may lose a little of its largest numbers to keep the others more exactly
+            s = largest * share
+            e = ((np.clip(np.rint(a / s), -top, top) * s - a) ** 2).sum(-1, keepdims=True)
+            step, error = np.where(e < error, s, step), np.minimum(e, error)
+        graph.constant(name + "_8", np.clip(np.rint(a / step), -top, top).astype(np.int8))
+        graph.constant(name + "_step", step.astype(np.float32))
+        del graph.weights[name]
+        turned += [helper.make_node("Cast", [name + "_8"], [name + "_f"], to=onnx.TensorProto.FLOAT), helper.make_node("Mul", [name + "_f", name + "_step"], [name])]
+    graph.nodes = turned + graph.nodes
+
+
+def each_table_once(graph: Graph) -> None:
+    """Two layers of the speech model read the same table of places in time, and many constants are written down more than once."""
+    first: dict[tuple, str] = {}
+    for name, v in list(graph.weights.items()):
+        kept = first.setdefault((v.dtype, v.shape, v.tobytes()), name)
+        if kept != name:
+            graph.use(kept, name)
+    graph.clean()
+
+
+def halves_apart(graph: Graph) -> None:
+    """The gate of each block of `listen`: a product twice as wide is turned, cut in two, multiplied and turned back.
+    Two products of half the width need none of that."""
+    node = helper.make_node
+    for cut in [n for n in graph.nodes if n.op_type == "Split"]:
+        turn = graph.maker(cut.input[0])
+        add = graph.maker(turn.input[0])
+        scaled = graph.maker(add.input[0])
+        cast, scale = (graph.maker(i) for i in scaled.input)
+        product = graph.maker(cast.input[0])
+        sigmoid, gated = graph.users(cut.output[1])[0], graph.users(cut.output[0])[0]
+        back = graph.users(gated.output[0])[0]
+        chain = [product, cast, scaled, add, turn, cut, sigmoid, gated, back]
+        assert [n.op_type for n in chain] == ["MatMulInteger", "Cast", "Mul", "Add", "Transpose", "Split", "Sigmoid", "Mul", "Transpose"]
+        bias = next(i for i in add.input if i in graph.weights)
+        steps, given = sorted(scale.input, key=lambda i: i not in graph.weights)
+        name, new, sides = product.output[0], [], []
+        for k in (0, 1):
+
+            def half(table: str) -> str:
+                v = graph.weights[table]
+                return table if v.ndim == 0 or v.shape[-1] == 1 else graph.constant(f"{table}_half{k}", np.split(v, 2, axis=-1)[k])
+
+            a = f"{name}_half{k}"
+            new += [
+                node("Mul", [given, half(steps)], [a + "_scale"]),
+                node("MatMulInteger", [product.input[0], half(product.input[1]), product.input[2], *map(half, product.input[3:])], [a]),
+                node("Cast", [a], [a + "_f"], to=onnx.TensorProto.FLOAT),
+                node("Mul", [a + "_f", a + "_scale"], [a + "_m"]),
+                node("Add", [a + "_m", half(bias)], [a + "_n"]),
+            ]
+            sides.append(a + "_n")
+        new += [node("Sigmoid", [sides[1]], [name + "_gate"]), node("Mul", [sides[0], name + "_gate"], [back.output[0]])]
+        graph.nodes = [n for n in graph.nodes if not any(n is x for x in chain[1:])]
+        graph.replace(product, *new)
+    graph.clean()
+
+
+def round_then_copy(graph: Graph) -> None:
+    """Where copies of the input, each some steps later, are put side by side and then made 8-bit numbers: the other way
+    around, the copies take a quarter of the room. The copies hold every number, so the step of the scale is the same."""
+    for join in [n for n in graph.nodes if n.op_type == "Concat"]:
+        users, copies = graph.users(join.output[0]), [graph.maker(i) for i in join.input]
+        if [n.op_type for n in users] != ["DynamicQuantizeLinear"] or any(n is None or n.op_type != "Slice" for n in copies):
+            continue
+        rounded, whole = users[0], copies[0].input[0]
+        assert all(n.input[0] == whole for n in copies)
+        name = whole + "_8"
+        graph.nodes = [n for n in graph.nodes if n is not rounded]
+        graph.nodes.append(helper.make_node("DynamicQuantizeLinear", [whole], [name, *rounded.output[1:]]))
+        for n in copies:
+            n.input[0], n.output[0] = name, n.output[0] + "_8"
+        join.input[:], join.output[0] = [i + "_8" for i in join.input], rounded.output[0]
+    graph.clean()
+
+
+def steps_for(graph: Graph) -> tuple:
+    kinds = {n.op_type for n in graph.nodes}
+    if "GRU" in kinds:
+        return (eight_bits,) if any(i.name == "length" for i in graph.model.graph.input) else (only_the_word, eight_bits)
+    if "InstanceNormalization" in kinds:
+        return (halves_apart, round_then_copy)
+    return (settle_shapes, settle_branches, clip_with_all_threads, flat_transposes, several_frames_at_once, each_table_once)
+
+
 def main(source: str, target: str) -> None:
     graph = Graph(onnx.load(source))
-    speech = (settle_shapes, settle_branches, clip_with_all_threads, flat_transposes, several_frames_at_once)
-    for step in (only_the_word,) if any(n.op_type == "GRU" for n in graph.nodes) else speech:
+    for step in steps_for(graph):
         step(graph)
         print(f"{step.__name__}: {len(graph.nodes)} nodes")
     onnx.save(graph.save(), target)

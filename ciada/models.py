@@ -1,6 +1,6 @@
 """The model files, which come inside the package: nothing is downloaded, at install or later.
 
-Four files, 21 MB together: the speech model (cut down from ZIPA small, CC BY 4.0), the two graphs
+Four files, 15 MB together: the speech model (cut down from ZIPA small, CC BY 4.0), the two graphs
 of the aligner itself, and the letter model that reads English spelling.
 """
 
