@@ -608,6 +608,7 @@ def _in_capitals(words: Sequence[str]) -> set[int]:
 
 
 ELIDING = ("fr", "it", "ca")  # a short word joins the next one: l'URSS
+_SOFT = {("fr", "c"): "/s/", ("it", "c"): "/tʃ/"}  # c' alone would be read as a k
 DOTTED_DATES = ("de", "nb", "da", "sv", "fi", "cs", "pl", "ru", "uk", "bg", "tr", "ro", "hu")  # 24.12. is a day in these
 _RATHER = 5  # a way written this many times stands that many places ahead of the next one
 
@@ -628,6 +629,12 @@ def _shouted(core: str, language: str, after: str) -> list[list[str]] | None:
     return [ways] if set(ways) != set(word) else None
 
 
+_DOT = {  # of an address, where the point in a number has another name
+    "en": "dot", "de": "punkt", "fr": "point", "es": "punto", "it": "punto", "pt": "ponto", "nl": "punt", "sv": "punkt", "nb": "punktum", "da": "punktum", "fi": "piste",
+    "pl": "kropka", "cs": "tečka", "ru": "точка", "uk": "крапка", "bg": "точка", "el": "τελεία", "hu": "pont", "ro": "punct", "ca": "punt", "gl": "punto", "tr": "nokta", "id": "titik", "ms": "titik", "vi": "chấm",
+}  # fmt: skip
+
+
 def _address(core: str, language: str) -> list[list[str]] | None:
     """www.example.org, example.com: with the dots said or left out."""
     if not re.fullmatch(r"(?:www\.)?\w[\w-]*(?:\.\w[\w-]*)*\.[a-z]{2,}", core) or not re.search(r"^www\.|\.(?:com|org|net|edu|gov|info)$", core):
@@ -635,7 +642,7 @@ def _address(core: str, language: str) -> list[list[str]] | None:
     out: list[list[str]] = []
     for part in core.split("."):
         if out:
-            out.append((["dot"] if language == "en" else _ways(SAY[language]["point"])) + [""])
+            out.append(_ways(_DOT.get(language) or SAY[language]["point"]) + [""])
         out.append(_spelled(part, language) + [part] if part == "www" or len(part) == 2 else [part])
     return out
 
@@ -689,6 +696,13 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
     short = re.fullmatch(r"([^\W\d_]{1,6}['’])([^\W\d_]{2,5})", core) if language in ELIDING else None
     if short and short[2].isupper() and (not loud or short[1].isupper()):  # l'URSS, dell'FBI
         name = _shouted(short[2], language, after) if loud else _token(short[2], language, "", after)
+        if name and len(name) == 1:  # C'EST is a word more often than an É, an S and a T after a c'
+            word, whole = short[2].lower(), core.lower()
+            lead = _SOFT.get((language, short[1][:-1].lower()), short[1].lower())
+            ways = [whole if way == word else f"{lead} {way}" for way in name[0]]
+            if whole not in ways and _VOWELS.search(short[2]):
+                ways.insert(0 if _WORDLIKE.search(short[2]) else len(ways), whole)
+            return [ways]
         if name:
             return [[short[1].lower()], *name]
     if loud and not dotted and not any(c.isdigit() or c in SPOKEN for c in text):
@@ -719,8 +733,8 @@ def _token(token: str, language: str, before: str, after: str, loud: bool = Fals
             letters = core.replace(".", "")
             spelled = _spelled(letters, language)
             if spelled:
-                if dotted or not _WORDLIKE.search(letters):
-                    return [spelled]
+                if dotted or not _WORDLIKE.search(letters):  # FBI, and AND or END in capitals for weight: the recording tells
+                    return [spelled + ([letters.lower()] if not dotted and _VOWELS.search(letters) else [])]
                 return [[letters.lower()] + spelled if len(letters) > 3 else spelled + [letters.lower()]]
         address = _address(core, language)
         if address:

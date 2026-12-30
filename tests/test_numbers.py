@@ -298,7 +298,7 @@ def test_a_table_of_numbers_without_spaces_does_not_break_the_reader():
 def test_initials_behind_an_apostrophe():
     for word, code, spelled in (("l'URSS", "fr", True), ("dell'FBI", "it", True), ("L'URSS", "fr", True), ("l'arbre", "fr", False), ("L'Aquila", "it", False)):
         ways = numbers.readings(["Dans", word], code).get(1)
-        assert bool(ways and len(ways) == 2 and any("/" in w or " " in w for w in ways[1])) is spelled, word
+        assert bool(ways and len(ways) == 1 and any("/" in w or " " in w for w in ways[0]) and word.lower() in ways[0]) is spelled, word
 
 
 def test_french_centuries_in_capitals():

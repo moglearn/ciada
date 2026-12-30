@@ -331,13 +331,51 @@ def test_none_of_the_text_was_said():
 
 def test_words_are_told_from_the_same_sounds_in_another_order():
     """The model gives points for any words over any speech; only the order tells whether they were said."""
-    said = list("abcdefghijkl")
+    said, alone = list("abcdefghijkl"), list("mnopqrstuvwx")
+    lp = np.full((40, 30), np.log(0.001))
+    lp[:, 0] = 0.0
+    for k in range(12):
+        lp[2 + 3 * k, 0], lp[2 + 3 * k, 1 + k] = np.log(0.01), 0.0
 
     def score(f0, f1, words, over=(), shut=()):
         text = [x for w in words for x in w]
         return 8.0 * len(text) + 4.0 * sum(x == y for x, y in zip(text, said))
 
-    words = [said[:4], said[4:8], said[8:]]
-    assert long._own_order(score, 0, 100, words) > long.OWN_ORDER * 12
-    assert abs(long._own_order(score, 0, 100, [["z"] * 4] * 3)) < 1e-9
-    assert long._own_order(lambda *a, **k: None, 0, 100, words) is None
+    parts = lambda text: [text[:4], text[4:8], text[8:]]
+    evidence = lambda units: long.Evidence(lp, parts(units))
+    read, other, same = evidence(list(range(1, 13))), evidence(list(range(13, 25))), evidence([13] * 12)
+    line = long.OWN_ORDER * 12
+    assert long._own_order(read, parts(said), score, 0, 40, 0, 3) > 2 * line
+    # each of the two sides counts by itself, and one that says no does not take away from the other
+    assert line < long._own_order(other, parts(said), score, 0, 40, 0, 3) < long._own_order(read, parts(said), score, 0, 40, 0, 3)
+    assert line < long._own_order(read, parts(alone), score, 0, 40, 0, 3) < long._own_order(read, parts(said), score, 0, 40, 0, 3)
+    assert abs(long._own_order(same, parts(["z"] * 12), score, 0, 40, 0, 3)) < 1e-6
+    assert long._own_order(read, parts(said), lambda *a, **k: None, 0, 40, 0, 3) is None
+
+
+def test_fit_of_the_quick_read_is_the_best_path():
+    """`_read_as` against every way of laying three sounds over a few rows."""
+    from itertools import product
+
+    rng = np.random.default_rng(4)
+    for _ in range(30):
+        lp = np.log(rng.dirichlet(np.ones(5), 6))
+        e = lp - lp.max(axis=1, keepdims=True)
+        text = rng.integers(1, 4, 3)
+        best = -np.inf
+        for states in product(range(7), repeat=6):  # pause, sound, pause, sound, pause, sound, pause
+            steps = [b - a for a, b in zip(states, states[1:])]
+            if states[0] > 1 or states[-1] < 5 or min(steps) < 0 or max(steps) > 2:
+                continue
+            if any(d == 2 and (a % 2 == 0 or text[a // 2] == text[a // 2 + 1]) for a, d in zip(states, steps)):
+                continue
+            best = max(best, sum(0.0 if k in (0, 6) else e[t, 0 if k % 2 == 0 else text[k // 2]] for t, k in enumerate(states)))
+        assert abs(long._read_as(lp, text[None])[0] - best) < 1e-9
+
+
+def test_marks_of_the_speech_model_are_no_sounds():
+    """It puts one into the very first row, which made quiet before a passage part of it."""
+    lp = np.full((30, 20), -9.0)
+    lp[:, 0] = 0.0
+    lp[0, 3], lp[20, 8], lp[21, 8], lp[25, 2], lp[27, 4] = 1.0, 1.0, 1.0, 1.0, 1.0
+    assert long.Evidence(lp, [[8], [4]]).heard == [[8, 20, 21], [4, 27, 27]]

@@ -226,7 +226,9 @@ def _japanese(words: Sequence[str]) -> list[Sounds]:
     for a, b, reading in _japanese_places(text):
         while k + 1 < len(words) and start[k + 1] <= a:
             k += 1
-        across = [i for i in range(k, len(words)) if i == k or start[i] < b]
+        across = [k]
+        while across[-1] + 1 < len(words) and start[across[-1] + 1] < b:
+            across.append(across[-1] + 1)
         if len(across) == 1:
             kana[k] += reading
         elif any(c.isdigit() for c in text[a:b]):  # 10 | 日 is said とおか: cut where the writing is cut

@@ -117,3 +117,24 @@ def test_the_same_file_cannot_be_written_twice(tmp_path, capsys):
 
     x = str(tmp_path / "x.srt")
     assert main(["none.wav", "hola", "es", "-o", x, "--textgrid", str(tmp_path / "." / "x.srt")]) == 1 and "twice" in capsys.readouterr().err
+
+
+def test_marks_and_sentence_ends_of_unread_words_are_kept():
+    """Punctuation given as items of its own stays in the subtitles, and a sentence still ends where its last word was not read."""
+    off = lambda text: Word(text, None, None, said=False)
+    a = result([said("Cats", 0.0, 0.3), off("."), off("«"), said("They", 0.4, 0.6), said("live", 0.6, 0.9), off("»"), off("–"), said("here", 1.0, 1.3), off("!")])
+    assert [" ".join(w.text for w in c) for c in formats.captions(a.words)] == ["Cats.", "«They live» – here!"]
+    assert a.words[0].text == "Cats"  # the result itself is as it was
+    a = result([said("I", 0.0, 0.1), said("went", 0.1, 0.4), off("home."), said("Then", 0.6, 0.8), said("she", 0.8, 1.0), said("left.", 1.0, 1.4)])
+    assert [" ".join(w.text for w in c) for c in formats.captions(a.words)] == ["I went", "Then she left."]
+    assert formats.captions([off("("), off("a"), off(")")]) == []
+
+
+def test_the_command_says_how_many_words_a_file_lacks(tmp_path, capsys, monkeypatch):
+    from ciada import __main__ as command
+
+    a = result([said("one", 0.0, 0.5), Word("two.", None, None, said=False), Word(".", None, None, said=False)])
+    monkeypatch.setattr(command, "align", lambda *args, **more: a)
+    (tmp_path / "x.wav").write_bytes(b"")
+    assert command.main([str(tmp_path / "x.wav"), "one two.", "en", "-o", str(tmp_path / "x.srt")]) == 0
+    assert "1 of 2 words were not found" in capsys.readouterr().err

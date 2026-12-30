@@ -6,6 +6,8 @@ import csv
 import io
 import json
 import os
+import unicodedata
+from dataclasses import replace
 
 LINE = 42  # letters on one line of a subtitle, which has two at most
 LONGEST = 6.0  # seconds one subtitle stays
@@ -61,12 +63,23 @@ def _ends_sentence(word: str) -> bool:
 def captions(words) -> list[list]:
     """The words that were said, cut into subtitles: at the end of a sentence, at a pause, or when one is full."""
     out: list[list] = []
+    ended, opening = False, ""
     for w in words:
         if not w.said:
+            if any(c.isalnum() for c in w.text):
+                ended |= _ends_sentence(w.text)
+            elif w.text and (unicodedata.category(w.text[0]) in ("Ps", "Pi") or w.text[0] in "¿¡"):
+                opening += w.text
+            elif out:  # a mark given as an item of its own belongs to the word before it
+                before = out[-1][-1]
+                out[-1][-1] = replace(before, text=before.text + (" " if unicodedata.category(w.text[:1] or ".") == "Pd" else "") + w.text)
             continue
+        if opening:
+            w, opening = replace(w, text=opening + w.text), ""
         last = out[-1] if out else None
         if (
             last is None
+            or ended
             or w.start - last[-1].end > PAUSE
             or w.end - last[0].start > LONGEST
             or not _fits(join([x.text for x in last] + [w.text]))
@@ -75,6 +88,7 @@ def captions(words) -> list[list]:
             out.append([w])
         else:
             last.append(w)
+        ended = False
     return out
 
 

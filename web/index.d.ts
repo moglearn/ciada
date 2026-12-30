@@ -1,7 +1,7 @@
 export interface Sound { ipa: string; start: number; end: number }
 export interface Word {
   text: string;
-  /** false when the word is in the text but was not spoken; its times are then null */
+  /** false when the word is in the text but was not spoken; its times are then null. Single words only with `check` */
   said: boolean;
   start: number | null;
   end: number | null;
@@ -13,14 +13,14 @@ export interface Word {
 export interface Extra { start: number; end: number; before: number; sounds: string[] }
 export interface Alignment {
   words: Word[];
-  /** Stretches of speech the text does not have, in recordings over 30 seconds */
+  /** Stretches of speech the text does not have. Such passages are always looked for */
   uncovered: [number, number][];
   duration: number;
   /** About 6 for clear speech and its own words, under 2.5 for nearly all other words */
   fit: number | null;
   /** Set when the text and the recording do not seem to belong together */
   warning: string | null;
-  /** With `check`, all speech that the text does not have, such as "um" or a word said twice */
+  /** The same passages with what they sounded like and, with `check`, single words such as "um" or a word said twice */
   extra: Extra[];
 }
 export interface Samples { samples: Float32Array; rate: number }

@@ -46,7 +46,7 @@ for word in result.words:
 result.save("clip.srt")
 ```
 
-Times are in seconds. The margin is how far off an edge may be. In our tests, three edges in four were inside theirs. The audio can also be an array of samples with its rate, `(samples, 44100)`.
+Times are in seconds. The margin is how far off an edge may be. In our tests, three edges in four were inside theirs. Where a whole passage of the text was not read, its words have no times: `start` and `end` are `None` and `said` is `False`. Single skipped words are only looked for with [`check=True`](#checking-the-text). The audio can also be an array of samples with its rate, `(samples, 44100)`.
 
 ## Any other language
 

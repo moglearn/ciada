@@ -61,7 +61,7 @@ def shown(result) -> str:
         rows += map(row, more[i])
         if w.said:
             rows.append(f"{w.text:<{wide}}  {w.start:6.2f}  {w.end:6.2f}   {' '.join(s.ipa for s in w.sounds)}")
-        else:
+        elif any(c.isalnum() for c in w.text):
             rows.append(f"{w.text:<{wide}}       -       -   not said")
     rows += map(row, more[len(result.words)])
     return "\n".join(rows) + "\n"
@@ -100,6 +100,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if result.warning:
         print(f"ciada: warning: {result.warning}", file=sys.stderr)
+    real = [w for w in result.words if any(c.isalnum() for c in w.text)]
+    missing = sum(not w.said for w in real)
+    if missing and outputs:  # the table shows it, a file of subtitles does not
+        print(f"ciada: {missing} of {len(real)} words were not found in the recording and are left out or have no times", file=sys.stderr)
     try:
         if args.json:
             sys.stdout.write(plain_data(result))

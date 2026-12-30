@@ -174,6 +174,7 @@ class Alignment:
 
 
 # what ends a word although no space is written: a zero-width space, a long dash, dots of omission
+_TAGS = re.compile(r"</?(?:i|b|u|s|em|strong|ruby|rt)>|</?(?:font|span|c|v)(?:[ .][^<>]*)?>|\{\\[^{}]*\}", re.IGNORECASE)  # how subtitles mark letters: <i>, {\an8}
 _BREAKS = re.compile("[\u200b\ufeff]|(?<=\\w)(?:[\u2014\u2015\u2026]|\\.{3,}|--+)(?=\\w)")
 # letters in another dress: full- and half-width forms, mathematical alphabets, joined letters, Arabic letters by position
 _DRESSED = re.compile("[\ufb00-\ufb06\ufb1d-\ufdff\ufe70-\ufefc\uff01-\uff9f\U0001d400-\U0001d7ff]+")
@@ -197,7 +198,7 @@ def split(text: str, language: str | None = None) -> list[str]:
     run of Latin letters. Japanese is cut into words by pyopenjtalk unless it already is, and Thai
     by pythainlp (`pip install "ciada[th]"`); to cut Thai yourself, give its words as a list.
     """
-    text = _BREAKS.sub(" ", text)
+    text = _BREAKS.sub(" ", _TAGS.sub("", text))
     lettered = lambda t: any(unicodedata.category(c)[0] in "LN" or c in "۽۾" for c in t)  # the two Sindhi signs are words
     code = known(language) if language else ""
     runs = re.findall(r"[\u3040-\u30ff\u3400-\u9fff]+", text) if code == "ja" else []
@@ -330,9 +331,26 @@ def _initials(word: str) -> list[str] | None:
     return _in_sounds(ways[0][0][0], {}) if ways and len(ways[0]) == 1 else None
 
 
-def _letter_name(letter: str) -> list[str] | None:
+_ALIKE = str.maketrans("aceiopxykhmtb", "асеіорхукнмтв")  # Latin letters that a Cyrillic text holds by mistake
+
+
+def _letter_name(letter: str, language: str, own) -> list[str] | None:
+    """A Latin letter that stands alone. Its name is another one in every language that writes with these letters, so there it is left
+    to the recording; the others say the English one: the G of G7."""
+    if _reads_latin(language):
+        return None
+    if language in ("ru", "uk", "be", "bg", "mk", "sr", "kk", "ky", "tg", "mn"):
+        return own(letter.translate(_ALIKE)) if letter.translate(_ALIKE) != letter else None
     names = numbers._spelled(letter, "en")
     return _in_sounds(names[0], {}) if names else None
+
+
+def _read_any(word: str) -> list[str] | None:
+    """A word that the reader of the text cannot read. Without uroman one in another script takes the sounds heard in its place."""
+    try:
+        return simple.read_any(word)
+    except ImportError:
+        return None
 
 
 def _latin(word: str) -> bool:
@@ -344,7 +362,7 @@ def _foreign_ways(word: str) -> list[list[str]]:
     return [w for w in (simple.read_any(word.lower()), _english(word)) if w]
 
 
-def _foreign_name(word: str, own) -> list[str] | None:
+def _foreign_name(word: str, own, language: str) -> list[str] | None:
     """A word the language's reader could not read because it is in Latin letters, most often a name: the
     first of its `_foreign_ways`. A word that mixes the two (a Latin name with an ending in
     the language's own script) is read piece by piece, `own` reading the pieces in its script.
@@ -352,7 +370,7 @@ def _foreign_name(word: str, own) -> list[str] | None:
     w = str(word).lower()
     lettered = lambda c: unicodedata.name(c, "").startswith(("LATIN", "GREEK", "CYRILLIC"))  # in other scripts the marks are no accents: バ is not ハ
     if len(w) == 1 and w.isascii() and w.isalpha():
-        return _letter_name(w)  # the G of G7
+        return _letter_name(w, language, own)
     unaccented = "".join({"ł": "l", "ø": "o", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe"}.get(c, unicodedata.normalize("NFD", c)[0] if lettered(c) else c) for c in w)
     if unaccented != w and own(unaccented):
         return own(unaccented)  # a foreign accent on letters the reader knows
@@ -366,7 +384,7 @@ def _foreign_name(word: str, own) -> list[str] | None:
     out: list[str] = []
     for t in runs:
         if t.isascii():
-            piece = _initials(t) or (_foreign_ways(t)[0] if _latin(t) else None) or (_letter_name(t) if t.isupper() and len(t) == 1 else None)
+            piece = _initials(t) or (_foreign_ways(t)[0] if _latin(t) else None) or (_letter_name(t, language, own) if t.isupper() and len(t) == 1 else None)
         else:
             piece = own(t.lower())
         if not piece:
@@ -431,7 +449,7 @@ def _open(words: Sequence[str], language: str) -> tuple[list, dict]:
     """The sounds of every word, None for one that cannot be read, and the ways to say those that have several:
     word -> its parts, each a list of ways. An item of several words ("Nueva York", a line of subtitles) is read word by word."""
     language = known(language)
-    inside = [str(w).split() or [""] for w in words]
+    inside = [_TAGS.sub("", str(w)).split() or [""] for w in words]
     if any(len(p) > 1 for p in inside):
         flat, flat_ways = _open([w for p in inside for w in p], language)
         sounds, ways, k = [], {}, 0
@@ -442,7 +460,7 @@ def _open(words: Sequence[str], language: str) -> tuple[list, dict]:
             if sounds[-1] is not None and any(i in flat_ways for i in of):
                 ways[n] = [part for i in of for part in flat_ways.get(i, [[flat[i]]])]
         return sounds, ways
-    words = _apostrophes([plain(w) for w in words], language)
+    words = _apostrophes([plain(p[0]) for p in inside], language)
     ways = ways_to_say(words, language)
     sounds = _spell(words, language)
     for k, parts in ways.items():
@@ -460,8 +478,8 @@ def _open(words: Sequence[str], language: str) -> tuple[list, dict]:
     if language in ("tr", "az"):  # the I of IRAK is an ı, that of FIFA an i
         loud = numbers._in_capitals(words)
         for k, w in enumerate(words):
-            other = _CAPITALS.sub(lambda m: m[0].replace("I", "İ"), w)
-            if k not in ways and other != w and sounds[k] and (dotted := _spell([other], language)[0]):
+            other = w.replace("I", "İ")  # Instagram, İstanbul typed with an I
+            if k not in ways and other != w and sounds[k] and (dotted := _spell([other], language)[0]) and dotted != sounds[k]:
                 ways[k] = [[sounds[k]] * (numbers._RATHER if k in loud else 1) + [dotted]]
     return share_silent(sounds, ways), ways
 
@@ -472,12 +490,14 @@ _PARTS = re.compile(r"(?:[/\\+&]|(?<=\w)[-\u2010-\u2015_\u2026](?=\w)|(?<=\w)\.(
 
 
 _CAPITALS = re.compile(r"[^\W\da-zıİğşçöü_]{2,}(?![^\W\dA-Z_])")  # initials, and the initials of FIFA'nın
+_MARK = re.compile("(?<=\\w)[\u2019\u2018\u02bc\u02bb](?=\\w)")
+_JOINT = re.compile("(?<=[\u0600-\u06ff])\u200c")  # می‌خواهم
 _TONED = re.compile(r"(?:[^\W\d]+\d{1,2})+[^\W\d]*")
 
 
 def _apostrophes(words: Sequence[str], language: str) -> list[str]:
-    """With one kind of apostrophe in the languages where it joins two words; elsewhere ʼ is a letter."""
-    return [w.replace("ʼ", "'") for w in words] if language in ("en", "fr", "it", "ca", "es", "pt", "de", "nl") else list(words)
+    """With the one apostrophe that every reader knows, whichever was typed, and without the joints that only shape Arabic letters."""
+    return [_JOINT.sub("", _MARK.sub("'", w)) for w in words]
 
 
 def _spell(words: Sequence[str], language: str) -> list:
@@ -503,11 +523,11 @@ def _spell_whole(words: Sequence[str], language: str) -> list:
     letter model (English); a code none of them knows is read by the any-language reader."""
     if language in RULE_LANGUAGES:
         own = lambda t: sounds_for([t], language)[0]
-        return [s or _foreign_name(w, own) for w, s in zip(words, sounds_for(words, language))]
+        return [s or _foreign_name(w, own, language) for w, s in zip(words, sounds_for(words, language))]
     if language in simple.LANGUAGES:
-        return [simple.read(w, language) or _foreign_name(w, lambda t: simple.read(t, language)) for w in words]
+        return [simple.read(w, language) or _foreign_name(w, lambda t: simple.read(t, language), language) for w in words]
     if language in letters.languages():
-        return [s or simple.read_any(w) for w, s in zip(words, letters.default().read(words, language))]
+        return [s or _read_any(w) for w, s in zip(words, letters.default().read(words, language))]
     lettered = [w for w in words if any(c.isalpha() for c in w)]
     if 2 * sum(bool(_TONED.fullmatch(w)) for w in lettered) > len(lettered) > 1:  # spellings with a number for the tone: nda3 yo2o
         words = [re.sub(r"\d", "", w) if _TONED.fullmatch(w) else w for w in words]
@@ -590,7 +610,9 @@ def align(
     if float(wav.min()) == float(wav.max()):
         raise ValueError("the recording is silent: every sample is the same")
     marks = _only_marks(words, language) if language is not None and not isinstance(text, str) else []
-    if marks and len(marks) < len(words):
+    if words and len(marks) == len(words):
+        raise ValueError("no words to align: the text is only punctuation")
+    if marks:
         rest = [w for k, w in enumerate(words) if k not in set(marks)]
         return _with_marks(align((wav, SAMPLE_RATE), rest, language, check=check), words, marks)
 
@@ -846,9 +868,13 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: 
         spoken = np.flatnonzero(ev.said)
         first, last = _ends([word_sounds[w] for w in spoken])
         middles = (start[first] + end[last]) / 2
-        for (a, b), (i, j) in zip(uncovered, ev.extra):
-            k = int(np.searchsorted(middles, (a + b) / 2))
-            more.append(Extra(a, b, int(spoken[k]) if k < len(spoken) else len(ev.said), [x for x in (symbol(h[0]) for h in ev.heard[i:j]) if x]))
+        between = [int(np.searchsorted(middles, (a + b) / 2)) for a, b in uncovered]
+        uncovered = []
+        for k, room in zip(between, long.widest(ev, [(float(end[last[k - 1]]) if k else -np.inf, float(start[first[k]]) if k < len(spoken) else np.inf) for k in between])):
+            if room:
+                a, b, unit = room
+                uncovered.append((a, b))
+                more.append(Extra(a, b, int(spoken[k]) if k < len(spoken) else len(ev.said), [x for x in map(symbol, unit) if x]))
     for _, found in placed:  # what lies between two pieces may be found from both sides
         more += [x for x in found if all(x.end <= y.start or x.start >= y.end for y in more)]
     more.sort(key=lambda x: x.start)

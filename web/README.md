@@ -12,7 +12,7 @@ result.words[0];   // { text: "¿Dónde", start: 0.41, end: 0.68, sounds: [...] 
 files[".srt"];     // the same as subtitles
 ```
 
-`align` takes a `File`, a `Blob`, an `ArrayBuffer`, an address, or `{ samples, rate }`. It returns times in seconds. `ciada.languages` lists the language codes.
+`align` takes a `File`, a `Blob`, an `ArrayBuffer`, an address, or `{ samples, rate }`. It returns times in seconds. Words of a passage that was not read have `start` and `end` set to `null`. `ciada.languages` lists the language codes.
 
 Pass `{ check: true }` as a fourth argument to look for words that were never said. `ciada.close()` stops the workers.
 

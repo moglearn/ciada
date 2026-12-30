@@ -170,7 +170,7 @@ for word in result.words:
 result.save("clip.srt")
 ```
 
-Times are in seconds. Each word also has its `sounds` and an `end_margin`, which is how far off its end may be.
+Times are in seconds. Each word also has its `sounds` and an `end_margin`, which is how far off its end may be. Where a whole passage of the text was not read, its words have no times: `start` and `end` are `None` and `said` is `False`.
 
 <details>
 <summary>What it prints, and the files it can write</summary>

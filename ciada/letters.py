@@ -99,7 +99,8 @@ class LetterModel:
             taught = code != "en" or "é" not in written or len(written) != len(spelled[k])
             for j, q in enumerate(lp):
                 if not taught and "é" in (written[j], written[j - 1] if j == len(lp) - 1 and written[j] == "e" else ""):
-                    sounds += ["e", "ɪ"] if written[j] == "é" else []  # résumé, fiancée: the accent is there to say it
+                    if written[j] == "é":  # résumé, fiancée: the accent is there to say it, after a consonant that the network left for here (soufflé)
+                        sounds += [x for x in self._outputs[int(q.argmax())] if x[0] not in "aeiouæɑɒɔəɚɛɜɝɪʊʌy"] + ["e", "ɪ"]
                     continue
                 o = int(q.argmax())
                 if o == self._silent and np.exp(q[o]) < self._keep:  # a letter is silent only when the model is fairly sure

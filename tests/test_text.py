@@ -610,7 +610,7 @@ def test_turkish_initials_can_be_said_either_way():
     from ciada.aligner import _open
 
     ways = _open(["Dün", "FIFA", "HIV'den", "Irak"], "tr")[1]
-    assert set(ways) == {1, 2}
+    assert set(ways) == {1, 2, 3} and ways[3][0][0][0] == "ɯ"  # Istanbul and Instagram are often typed so too
     assert ["f", "i", "f", "a"] in ways[1][0] and ["f", "ɯ", "f", "a"] in ways[1][0]
 
 
