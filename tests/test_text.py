@@ -3,7 +3,7 @@ import unicodedata
 import numpy as np
 import pytest
 
-from ciada.aligner import spell
+from ciada.aligner import _open, spell
 from ciada.text import (
     LANGUAGES,
     OTHER_WAYS,
@@ -618,3 +618,11 @@ def test_turkish_initials_can_be_said_either_way():
 def test_any_apostrophe_will_do(mark):
     for words, code in [(["L'été", "qu'il", "l'URSS"], "fr"), (["dell'arte", "l'acqua"], "it"), (["don't", "it's"], "en")]:
         assert spell([w.replace("'", mark) for w in words], code) == spell(words, code)
+
+
+def test_an_item_of_several_words_is_read_word_by_word():
+    for lang, item in (("es", "buenos días"), ("ru", "добрый день"), ("ko", "안녕 하세요"), ("fr", "tout à fait"), ("en", "New York"), ("hy", "բարի լույս")):
+        whole, parts = spell([item], lang)[0], spell(item.split(), lang)
+        assert whole and whole == [x for p in parts for x in p], lang
+    sounds, ways = _open(["unos 50 km", "hola"], "es")
+    assert sounds[0] and 0 in ways and [x for p in ways[0] for x in p[0]] == sounds[0]

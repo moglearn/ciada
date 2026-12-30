@@ -66,7 +66,7 @@ for x in result.extra:
     print(x.start, x.end, x.sounds, x.before)
 ```
 
-A word that was not said can still be missed when it sounds like its neighbor.
+A word that was not said can still be missed when it sounds like its neighbor, and so can a word that was misread as a similar one.
 
 `x.sounds` is what it sounded like, in IPA, and `x.before` is the place in the script, counting words from 0. Extra speech gets its own time, so the words beside it are placed better too. In our practice recordings 9 of 10 pieces with six or more sounds were found, 6 of 10 "um"s and "uh"s, and a third of the words with one or two sounds. A text with nothing missing gave three or four finds in 1,000 words. `check=True` takes a little under twice as long.
 

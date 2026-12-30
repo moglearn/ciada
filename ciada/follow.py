@@ -6,7 +6,8 @@ last word. As for whole recordings (`long`), the sounds of the speech model's qu
 matched to those of the text. Here the text may stop anywhere, for the rest may still come, and
 between two words, or before the first and after the last, any number of sounds may be left out at
 one fixed price. So a few misheard sounds stay part of their words, and a stretch of other speech
-does not.
+does not. Words of the text may be left out at such a price too, because readers skip some, and
+where both happen in one place a word was read another way than it was written.
 """
 
 from __future__ import annotations
@@ -21,7 +22,9 @@ UNLIKE = -1.0  # what two sounds that have nothing in common are worth; the same
 FEATURE = 1.0  # what one feature between them takes off
 MISSED = 1.0  # price of a sound that only one side has
 ASIDE = 4.0  # price of a stretch of other speech, however long
+LEFT_OUT, FAR = 6.0, 0.1  # price of words of the text that were not read, and for each sound of them: readers seldom skip far ahead
 AFTER_ALL = 1.5  # the same once the text is over: there is nothing left that the sounds could belong to
+ANOTHER_WAY = 2  # sounds heard for each one written, up to which speech in the place of words left out is those words
 FOUND = 4.0  # what the words after such a stretch must be worth before it is taken for one
 
 
@@ -29,12 +32,15 @@ class Followed(NamedTuple):
     word: list[int]  # for each sound heard the word it was matched to, -1 if to none
     worth: list[float]  # for each word: what the match of its sounds is worth
     asides: list[tuple[int, int, int]]  # (first, end, word): sounds first to end are not in the text, which goes on with this word
+    left_out: list[tuple[int, int]]  # (first, end): these words were not read, or read another way
     reached: int  # words begun
 
 
 def follow(heard: Sequence[int], words: Sequence[Sequence[int]], table: np.ndarray, whole: bool = True) -> Followed:
     """heard: the units of the sounds heard. words: those of each word still to come.
     whole: whether these are all the words that are left, so that the text can be over."""
+    if not words:
+        return Followed([-1] * len(heard), [], [], [], 0)
     text = np.array([u for w in words for u in w], int)
     of = [i for i, w in enumerate(words) for _ in w]
     n, K = len(heard), len(text)
@@ -44,16 +50,26 @@ def follow(heard: Sequence[int], words: Sequence[Sequence[int]], table: np.ndarr
     if whole:
         price[K] = AFTER_ALL
     J = MISSED * np.arange(K + 1)
+    ends = np.flatnonzero(edge)
+
+    def passed_over(row: np.ndarray) -> np.ndarray:
+        """The row when sounds of the text are missed one by one, or whole words of it at once."""
+        row = np.maximum.accumulate(row + J) - J
+        row[ends[1:]] = np.maximum(row[ends[1:]], np.maximum.accumulate(row[ends] + FAR * ends)[:-1] - FAR * ends[1:] - LEFT_OUT)
+        return np.maximum.accumulate(row + J) - J
+
     best = np.empty((n + 1, K + 1))  # of the first i sounds heard and the first j of the text
     aside = np.full((n + 1, K + 1), -np.inf)  # ... where sound i is in a stretch of other speech
-    best[0] = -J
+    start = np.full(K + 1, -np.inf)
+    start[0] = 0.0
+    best[0] = passed_over(start)
     for i, u in enumerate(heard, 1):
         like = np.maximum(1.0 - FEATURE * np.abs(table[text] - table[u]).sum(1), UNLIKE)
         aside[i] = np.maximum(aside[i - 1], best[i - 1] - price)
         row = np.maximum(best[i - 1] - MISSED, aside[i])
         row[1:] = np.maximum(row[1:], best[i - 1, :-1] + like)
-        best[i] = np.maximum.accumulate(row + J) - J
-    word, worth, asides = [-1] * n, [0.0] * len(words), []
+        best[i] = passed_over(row)
+    word, worth, asides, left = [-1] * n, [0.0] * len(words), [], []
     i, j = n, int(best[n].argmax())
     reached = of[j - 1] + 1 if j else 0
     while i or j:
@@ -67,6 +83,10 @@ def follow(heard: Sequence[int], words: Sequence[Sequence[int]], table: np.ndarr
         elif j and here <= best[i, j - 1] - MISSED + 1e-9:
             j -= 1
             worth[of[j]] -= MISSED
+        elif edge[j] and j and len(at := ends[(ends < j) & (best[i, ends] - LEFT_OUT - FAR * (j - ends) >= here - 1e-9)]):
+            left.append((i, of[at[-1]], of[j - 1] + 1))
+            j = int(at[-1])
+            worth[of[j]] += here - best[i, j]
         elif i and here <= best[i - 1, j] - MISSED + 1e-9:
             i -= 1
             worth[of[max(j - 1, 0)]] -= MISSED
@@ -74,4 +94,7 @@ def follow(heard: Sequence[int], words: Sequence[Sequence[int]], table: np.ndarr
             i, j = i - 1, j - 1
             word[i] = of[j]
             worth[of[j]] += here - best[i, j]
-    return Followed(word, worth, asides[::-1], reached)
+    sounds = np.cumsum([0] + [len(w) for w in words])
+    for at, w0, w1 in left:  # as much was said as was left out: these words, only not as they are written
+        asides = [(a, b, w) for a, b, w in asides if not (a <= at <= b and w in (w0, w1) and b - a <= ANOTHER_WAY * (sounds[w1] - sounds[w0]) + 3)]
+    return Followed(word, worth, asides[::-1], [x[1:] for x in left[::-1]], reached)

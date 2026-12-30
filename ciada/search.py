@@ -32,6 +32,7 @@ NEAR = 4  # steps (20 ms): weight this close to the chosen time is what `sure` c
 CUT = 1e-24  # a share of the whole weight that is too small to change any number that comes out
 UNSURE = 0.85  # below this mean sureness, sound lengths help place the edges
 HOLD = 0.8  # seconds: a sound that lasts longer has probably swallowed something
+SHUT = -60.0  # what an edge scores where no word may have one
 FREE = 0.01  # what a step in a pause scores at least in the second search
 MOVED = 0.1  # seconds a word must give up at one end before it takes its times from the second search
 LONGEST = 300  # steps (1.5 s) a sound may last when its length counts
@@ -510,6 +511,18 @@ def free(s: Scores, spans: Sequence[tuple[float, float]]) -> Scores:
         here = slice(max(int(a / STEP), 0), max(int(b / STEP), 0))
         pause[here] = np.maximum(pause[here], FREE)
     return s._replace(pause=pause)
+
+
+def without(s: Scores, spans: Sequence[tuple[float, float]]) -> Scores:
+    """The scores for speech that the text does not have in these spans (seconds): the pause is free there and no word begins or ends."""
+    if not len(spans):
+        return s
+    s = free(s, spans)
+    edges = {name: np.array(getattr(s, name), dtype=float) for name in ("change", "to_pause", "from_pause")}
+    for a, b in spans:
+        for x in edges.values():
+            x[:, max(int(a / STEP), 0) : max(int(b / STEP), 0)] = SHUT
+    return s._replace(**edges)
 
 
 def let_go(s: Scores, word: Sequence[int], path: Path) -> tuple[Path, Scores]:

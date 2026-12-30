@@ -1,14 +1,18 @@
 """Speech that is not in the text."""
 
 import json
+from pathlib import Path
 
 import numpy as np
+import pytest
 
+import ciada
 from ciada import Alignment, Word
 from ciada import extra as extras
 from ciada import network, search
 from ciada.__main__ import shown
 from ciada.aligner import Extra, Sound, _count_all, _scorer
+from ciada.audio import load_audio
 from ciada.network import Scores
 from ciada.sounds import units
 
@@ -107,3 +111,25 @@ def test_it_is_written_out():
     assert 'name = "extra"' in r.to_textgrid() and "size = 3" in r.to_textgrid()
     r.extra = []
     assert "extra" not in r.to_textgrid() and "..." not in shown(r)
+
+
+@pytest.mark.parametrize("language", ["en", "ko", "zh"])
+def test_a_short_recording_of_a_text_that_was_not_read_in_full(language):
+    """Under 30 seconds too: the words beside a missing sentence stay where they are, and a text read twice is timed in one reading."""
+    path = Path(__file__).parent.parent / "site/samples"
+    if not path.exists():
+        pytest.skip("not in a checkout")
+    text = json.loads((path / f"{language}.json").read_text(encoding="utf-8"))["text"]
+    wav = load_audio(str(path / f"{language}.mp3"))
+    want = ciada.align(wav, text, language).words
+    a, b = len(want) // 3, 2 * len(want) // 3
+    cut = lambda t: int(t * 16000)
+    pause = np.random.default_rng(1).standard_normal(6400).astype(np.float32) * 10 ** (-70 / 20)
+    part = np.concatenate([wav[: cut(want[a - 1].end)], pause, wav[cut(want[b].start) :]])
+    shift = want[a - 1].end + 0.4 - want[b].start
+    got = ciada.align(part, text, language).words
+    far = [w.text for g, w, s in [(g, w, 0.0) for g, w in zip(got[: a - 1], want)] + [(g, w, shift) for g, w in zip(got[b + 1 :], want[b + 1 :])] if g.start is None or abs(g.start - w.start - s) > 0.1]
+    assert len(far) <= 1, far
+    twice = np.concatenate([wav, pause, wav])
+    starts = [w.start for w in ciada.align(twice, text, language).words if w.start is not None]
+    assert len(starts) >= len(want) - 1 and max(starts) - min(starts) < len(wav) / 16000

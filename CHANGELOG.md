@@ -3,12 +3,14 @@
 ## Not released yet
 
 - Recordings with more than about a minute of silence, noise or other speech that the text does not have: words are no longer placed inside that stretch. In our checks with 70 to 420 seconds of it, half of the words next to it could end up there.
+- Recordings under 30 seconds in which a sentence of the text is missing, or in which the text is read twice: the words that were said keep their places. Before, only longer recordings were checked for this.
+- Seconds of quiet hiss before or after the speech no longer move words or lower their scores.
 - Japanese: a number in digits followed later in the sentence by a number word (10時に東京駅で十分) no longer takes the readings of the words between them.
 - Letters taken apart into their marks, as in file names on a Mac, read like whole ones. Korean text in this form could not be read before.
 - Turkish and Azerbaijani: the capital I is read as ı.
 - Punctuation given as items of a word list ("hello", ",", "world") takes no time. Such an item comes back with `said` false.
 - Browser package: a stereo recording with one side upside down is no longer silent.
-- `Live`: a pause of 15 seconds or more no longer stops the session with an error. A false start, a few words before the text, noise before the first word and talking on after the last one no longer pull words away from where they were said. The usual wait until a word is final went from 0.64 to 0.67 seconds.
+- `Live`: a pause of 15 seconds or more no longer stops the session with an error. A false start, a few words before the text, noise before the first word and talking on after the last one no longer pull words away from where they were said. The usual wait until a word is final went from 0.64 to 0.67 seconds. When the reader leaves out a sentence, the words after it are found again. A prompt of one to three words becomes final in the silence after it, without `finish()`.
 - Japanese: numbers with 万, dates, times and percent signs in a passage are read as one piece, English words are read the way Japanese says them, and no word of a list is lost next to a sign.
 - Passages in capitals: words are read as words and initials as letters, whichever fits the recording.
 - Footnote marks such as [1] right after a word take no time.

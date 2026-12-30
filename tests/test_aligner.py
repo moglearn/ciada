@@ -353,6 +353,33 @@ def test_one_gap():
     assert long.one_gap(a, list("abcde") + list("XYZWQ") + list("fghij")) == (5, 10)
 
 
+def test_a_gap_at_the_end_is_likelier_than_one_that_splits_the_text():
+    a = list("abcdefghij")
+    b = list("abcdefgxxx") + list("QRSTUVWQRSTUVW") + list("hij")  # the last three were misheard, and occur by chance far behind
+    assert long.one_gap(a, b, back=True) == (10, len(b))
+    assert long.one_gap(a[::-1], b[::-1], front=True) == (0, len(b) - 10)
+
+
+@pytest.mark.parametrize("share", [0.25, 0.55])  # misheard: an ordinary voice, and one that is hard to make out
+@pytest.mark.parametrize("before, behind", [(0, 0), (0, 2500), (2500, 0), (1200, 1200)])
+def test_a_short_text_is_matched_where_it_was_said(before, behind, share):
+    rng = np.random.default_rng(before + 1)
+    text = rng.integers(4, 34, 90).tolist()
+    around = [rng.integers(4, 34, n).tolist() for n in (before, behind)]
+    pairs = long.match(around[0] + _often_misheard(rng, text, share) + around[1], text)
+    assert np.mean([i - before == j for i, j in pairs]) > (0.9 if share < 0.5 else 0.8) and len(pairs) > (1 - share) * 0.8 * len(text)
+
+
+@pytest.mark.parametrize("where", ["behind", "before"])
+def test_other_speech_beside_a_short_text_is_found(where):
+    rng = np.random.default_rng(4)
+    words, other = _words(rng, 14), _words(rng, 500)
+    ev = long.Evidence(_rows([u for w in (words + other if where == "behind" else other + words) for u in w]), words)
+    n = sum(map(len, other))
+    assert ev.said.all() and [j - i for i, j in ev.extra] == [n]
+    assert ev.extra[0][1] == len(ev.heard) if where == "behind" else ev.extra[0][0] == 0
+
+
 def test_an_exact_text_raises_no_flags():
     rng = np.random.default_rng(1)
     words = _words(rng, 300)

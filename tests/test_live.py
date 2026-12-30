@@ -106,4 +106,47 @@ def test_follow_tells_other_speech_from_the_text():
     got = follow(flat(text) + other, text, table)
     assert got.asides == [(19, 19 + len(other), 4)]
     assert follow(other, text, table).worth == [0, 0, 0, 0]
-    assert follow([], text, table) == ([], [0, 0, 0, 0], [], 0)
+    assert follow([], text, table) == ([], [0, 0, 0, 0], [], [], 0)
+    assert follow([1, 2], [], table) == ([-1, -1], [], [], [], 0)
+
+
+def test_follow_goes_on_after_words_that_were_not_read():
+    ids = lambda words: [[u for s in w for u in units(s)] for w in words]
+    said, skipped, more = ids(["mundo", "kanta"]), ids(["ʃiʃuʃi", "ʒeʒoʒe"]), ids(["seri", "folka", "petani"])
+    flat = lambda words: [u for w in words for u in w]
+    text, table = said + skipped + more, unit_table()
+    got = follow(flat(said + more), text, table)
+    assert got.left_out == [(2, 4)] and not got.asides and got.reached == 7
+    assert got.word == [i for i, w in enumerate(text) if i not in (2, 3) for _ in w]
+    # something else of about that length in their place: those words, read another way, and no other speech
+    for other in ("bubabubabu", "mamɔmamɔmamɔma"):
+        got = follow(flat(said) + flat(ids([other])) + flat(more), text, table)
+        assert not got.asides and got.reached == 7 and got.word[-len(flat(more)) :] == [i for i in (4, 5, 6) for _ in text[i]]
+    # one sound more or less is no reason to leave a word out
+    got = follow(flat(said)[1:] + flat(skipped + more), text, table)
+    assert not got.left_out and not got.asides
+
+
+@pytest.mark.parametrize("language", ["en", "es"])
+def test_live_goes_on_after_a_sentence_that_was_not_read(language):
+    wav, text, want = sample(language)
+    a, b = len(want) // 3, 2 * len(want) // 3
+    cut = lambda w: int(w * 16000)
+    # the words between a and b are cut out of the audio
+    short = np.concatenate([wav[: cut(want[a - 1].end)], hiss(0.4, -70), wav[cut(want[b].start) :]])
+    shift = want[a - 1].end + 0.4 - want[b].start
+    got = live(short, text, language)
+    assert len(got) == len(want)
+    close(got[b + 2 :], want[b + 2 :], shift)
+
+
+@pytest.mark.parametrize("language", ["en", "es"])
+def test_a_short_prompt_becomes_final_in_the_silence_after_it(language):
+    wav, _, want = sample(language)
+    k = max(range(len(want) - 1), key=lambda i: want[i + 1].start - want[i].end)  # words before the longest pause
+    words = [w.text for w in want[max(k - 1, 0) : k + 1]]
+    cut = wav[max(0, int((want[max(k - 1, 0)].start - 0.05) * 16000)) : int((want[k].end + 0.05) * 16000)]
+    a = ciada.Live(words, language)
+    audio = np.concatenate([hiss(0.3, -70), cut, hiss(4.5, -70)])
+    got = [w for i in range(0, len(audio), 1600) for w in a.feed(audio[i : i + 1600])]
+    assert [w.text for w in got] == words  # without finish()

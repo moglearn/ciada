@@ -47,6 +47,8 @@ FIT = -7.0  # worst fit, per sound, of a word's sounds to the quick read of its 
 SHARE = 0.4  # ... or this share of what a few sounds are worth when each of them is heard as written
 DOUBT = 1.2  # a word waits while the sounds after it fit the text worse than this
 SILENT = 1.0  # seconds without a sound after which a word waits no longer
+SILENT_LONG = 3.0  # ... and after which speech about as long as the text is taken for it
+FAINT = 0.15  # ... and may be worth as little as this for each sound heard (other speech: less in 98 of 100)
 LONG = 60  # sounds without a final word after which none does: this voice is just hard to make out
 LEAD_IN = 1.0  # seconds before the first sound of the text that are searched too
 _STEP = int(speech.STEP * SAMPLE_RATE)  # samples per mel step
@@ -259,23 +261,36 @@ class Live:
             part.append(w)
             n += len(w)
         quick = _QuickRead(lp[skip:])
-        said = quick.follow(part, self._at - lead + len(part) == len(self._sounds))
-        if last and not lead and max(said.word, default=-1) < 0:  # nothing that was heard is in the text
-            return []
         enough = lambda words: min(FOUND, SHARE * sum(map(len, words)))  # what words must be worth to be taken for the text
+        newest = (len(mel) - speech.ROW_STEPS * skip) * speech.STEP
+        quiet = newest - quick.voiced[-1] if len(quick.voiced) else np.inf  # seconds since the last sound
+        silent = quiet > SILENT
+        # as much was said as is left of the text, and then nothing: that was the text, however it was heard
+        whole = self._at - lead + len(part) == len(self._sounds)
+        all_ = whole and (last or quiet > (SILENT if lead else SILENT_LONG)) and 0.5 * n <= len(quick.heard) <= 2 * n + 3 and (lead or not self._at)
+        said = quick.follow(part, whole)
+        if last and not lead and max(said.word, default=-1) < 0 and not all_:  # nothing that was heard is in the text
+            return []
+
+        def is_text(worth: float) -> bool:
+            """Whether what was matched to the words left is the text. At the end, or once it has been silent for a while, nothing
+            more will be learned, and a fair share of what was heard is enough."""
+            return worth >= enough(self._sounds[self._at :]) or (last or silent) and worth > FAINT * len(quick.heard) or all_
+
         if not lead:  # in a long silence or noise before the first word the search finds places for it
             begins = next((v for v, w in zip(quick.voiced, said.word) if w >= 0), 0.0)
             if begins > 2 * LEAD_IN:
-                self._go_on_from(skip + int((float(begins) - LEAD_IN) / speech.FRAME))
+                if is_text(sum(said.worth)):
+                    self._go_on_from(skip + int((float(begins) - LEAD_IN) / speech.FRAME))
                 return []
         stop, over = len(lp), False  # over: other speech follows, so what comes before it is complete
         if said.asides:
             first, end, w = said.asides[0]
             if w <= lead:  # speech that is not in the text, before the next word of it
-                if sum(said.worth[w:]) >= enough(self._sounds[self._at :]):
+                if is_text(sum(said.worth[w:])):
                     self._go_on_from(skip + quick.between(end))
                 return []  # and nothing of the text after it yet, or not surely
-            before, after = sum(said.worth[lead:w]), sum(said.worth[w:]) >= enough(self._sounds[self._at :])
+            before, after = sum(said.worth[lead:w]), is_text(sum(said.worth[w:]))
             if after and before < 0:  # the words before that speech were not said there: they stand at its end, with what follows
                 self._go_on_from(skip + quick.between(max(end - 2 * sum(map(len, part[lead:w])), first)))
                 return []
@@ -287,18 +302,16 @@ class Live:
         flat, word = search.flat(part)
         heard = self._net.listen(mel[speech.ROW_STEPS * skip : speech.ROW_STEPS * stop], layers[skip:stop], lp[skip:stop])
         scores = self._net.pairs(heard, flat, word)
-        whole = search.decode(scores, word) if over else None
-        got = search.Partial(whole.start, whole.end, np.ones(n), np.ones(n), np.ones(n)) if whole else search.decode_open(scores, word)
+        closed = search.decode(scores, word) if over else None
+        got = search.Partial(closed.start, closed.end, np.ones(n), np.ones(n), np.ones(n)) if closed else search.decode_open(scores, word)
         if got is None:
             return []
         zero = self._first / SAMPLE_RATE + skip * speech.FRAME  # time of the stretch's first step
-        newest = (len(mel) - speech.ROW_STEPS * skip) * speech.STEP
         out, k, floor = [], len(part[0]) if lead else 0, self._floor
         if lead and not (got.ended[k - 1] > 0.5):
             return []
         # Words the search has finished, and whether the quick read backs each one.
         # A word without that backing waits for a later word that has it.
-        silent = newest - quick.voiced[-1] > SILENT if len(quick.voiced) else True
         unsure = not (last or over or len(quick.heard) > LONG)  # there may be other speech that is still too short to tell
         ripe, backed, at = [], 0, k
         for i, sounds in enumerate(part[lead:], lead):
@@ -311,8 +324,8 @@ class Live:
             fits = last or over or quick.backs(sounds, got.start[at], got.end[j])  # once the audio is over nothing more will be learned
             if fits and unsure:
                 so_far, rest = sum(said.worth[lead + backed : i + 1]), sum(said.worth[i + 1 :])
-                begun = lead or so_far + rest >= enough(self._sounds[self._at :]) or silent and so_far >= enough(part[: i + 1])
-                fits = so_far > 0 and rest > -DOUBT and begun
+                begun = lead or is_text(so_far + rest)
+                fits = so_far > 0 and rest > -DOUBT and begun or all_
             if fits:
                 backed = len(ripe)
             at = j + 1

@@ -79,7 +79,7 @@ _STOPS = tuple("pbtdkɡg")  # sounds that begin with a silent closure
 @dataclass
 class Alignment:
     """words: every word of the text, in order. uncovered: (start, end) of speech the text does not
-    have, reported for recordings longer than 30 s. duration: seconds of audio.
+    have, reported when whole passages are looked for (see `align`). duration: seconds of audio.
     fit: how well the text and the recording belong together: about 6 for clear speech and its own
         words, under 2.5 for nearly all other words (see `check.fit`). A wrong text of a few words can get more.
     warning: set when the text and the recording do not seem to belong together; the times are then
@@ -428,7 +428,20 @@ def _reads_latin(code: str) -> bool:
 
 
 def _open(words: Sequence[str], language: str) -> tuple[list, dict]:
+    """The sounds of every word, None for one that cannot be read, and the ways to say those that have several:
+    word -> its parts, each a list of ways. An item of several words ("Nueva York", a line of subtitles) is read word by word."""
     language = known(language)
+    inside = [str(w).split() or [""] for w in words]
+    if any(len(p) > 1 for p in inside):
+        flat, flat_ways = _open([w for p in inside for w in p], language)
+        sounds, ways, k = [], {}, 0
+        for n, p in enumerate(inside):
+            of = range(k, k + len(p))
+            k += len(p)
+            sounds.append(None if any(flat[i] is None for i in of) else [s for i in of for s in flat[i]])
+            if sounds[-1] is not None and any(i in flat_ways for i in of):
+                ways[n] = [part for i in of for part in flat_ways.get(i, [[flat[i]]])]
+        return sounds, ways
     words = _apostrophes([plain(w) for w in words], language)
     ways = ways_to_say(words, language)
     sounds = _spell(words, language)
@@ -558,8 +571,8 @@ def align(
         language; `text` is then only used to label the words).
     check: also look for single words of the text that were never said, and for speech that the text
         does not have, such as "um" or a word said twice (`extra` in the result). Takes a little under twice as long.
-        Recordings longer than 30 s are always checked for whole passages of either kind; there
-        `check` adds the short pieces of extra speech.
+        Whole passages of either kind are always looked for: in recordings longer than 30 s, and in
+        shorter ones when far more or fewer sounds are heard than the text has.
     sample_rate: the rate of a bare array of samples (16 kHz when not given).
     """
     wav = load_audio(audio, sample_rate)
@@ -594,7 +607,7 @@ def align(
             prepared = beside.submit(_prepare, wav, words, language)
             lp, layers = speech.default()(wav)
             mel, spelled = prepared.result()
-    a, b = _speech_only(lp, len(wav))
+    a, b = _speech_only(lp, len(wav), mel)
     if b - a < len(wav):
         wav = wav[a:b]
         del lp, layers, mel
@@ -648,6 +661,9 @@ class _Found(NamedTuple):
     extra: Sequence[Extra] = ()
 
 
+MORE, LESS, AT_LEAST = 0.5, 0.15, 15  # a short recording is looked through for whole passages that only it or only the text has when so many more or fewer sounds are heard than the text has: this share of them, and this many
+
+
 def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check: bool) -> _Found:
     """One search over the whole recording."""
     net = network.default()
@@ -655,6 +671,10 @@ def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check:
     score = _scorer(net, heard)
     if vowels:
         word_sounds = _add_vowels(words, word_sounds, vowels, lp, score)
+    n = sum(map(len, word_sounds))
+    many = len(long.heard(lp))
+    if many - n >= max(MORE * n, AT_LEAST) or n - many >= max(LESS * n, AT_LEAST) and many >= AT_LEAST:
+        return _align_long(words, word_sounds, None, mel, layers, lp, check)
     said, path = np.ones(len(words), bool), None
     if check:
         said, path = checks.unsaid(score, word_sounds)
@@ -712,7 +732,7 @@ def _with_extra(score, heard: network.Heard, lp, word_sounds, path: search.Path,
         for x in reversed(found):
             more.insert(x.place, x.sounds)
             mark.insert(x.place, True)
-        new, _ = _search(lambda s, w: search.free(score(s, w), spans), more, lengths=lengths)
+        new, _ = _search(lambda s, w: search.without(score(s, w), spans), more, lengths=lengths)
         if new is None:
             break
         texts, put_in, path = more, mark, new
@@ -781,9 +801,9 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: 
         texts = [before] * front + [word_sounds[w] for w in ws] + [after] * behind
         sounds = [x for w in texts for x in w]
         own, count, at = slice(len(before), len(sounds) - len(after)), len(sounds) - len(before) - len(after), r0 * speech.FRAME
-        heard, spans = hear(r0, r1), [(a - at + INSIDE, b - at - INSIDE) for a, b in uncovered]
+        heard, spans = hear(r0, r1), [(a - at, b - at) for a, b in closed]
         score = _scorer(net, heard)
-        path, total = _search(lambda s, w: search.free(score(s, w), spans), texts, lengths=False)
+        path, total = _search(lambda s, w: search.without(score(s, w), spans), texts, lengths=False)
         if path is None:  # no room for the words: spread them evenly and give no margins
             edges, unknown = np.linspace(f0, f1, count + 1) * speech.FRAME, np.full(count, np.nan)
             return search.Path(edges[:-1], edges[1:], unknown, unknown, unknown, 0.0), []
@@ -796,6 +816,8 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: 
         return search.Path(path.start[own] + at, path.end[own] + at, path.sure[own], path.start_spread[own], path.end_spread[own], total * count / len(sounds)), more
 
     uncovered = ev.uncovered()
+    # where no word is said: a little inside each passage, and up to the end of the recording when nothing else was heard there
+    closed = [(a + INSIDE if i else 0.0, b - INSIDE if j < len(ev.heard) else len(lp) * speech.FRAME + 1.0) for (a, b), (i, j) in zip(uncovered, ev.extra)]
     good = ev.matched >= MATCHED
     silenced = lp
     if check and uncovered:  # these passages are known already
@@ -854,15 +876,26 @@ def _finished(words: list[Word], uncovered: Sequence[tuple[float, float]], durat
 
 KEPT = 1.0  # seconds of silence kept before the first and after the last sound heard
 WORTH = 4.0  # seconds of silence at the ends that are worth taking off
+SURE, LOUDER, ALONE = 0.5, 1.0, 25  # a sound heard at the ends is real when the speech model is this sure of it, when it is this much louder (natural log) than the quiet of the recording, or when it is one of three within so many rows on either side
 
 
-def _speech_only(lp: np.ndarray, n: int) -> tuple[int, int]:
+def _speech_only(lp: np.ndarray, n: int, mel: np.ndarray | None = None) -> tuple[int, int]:
     """Samples from which to which there is speech, when `n` samples have a long silence at the ends.
 
-    With many seconds of silence beside them, words are placed less exactly."""
-    heard = np.flatnonzero(lp.argmax(axis=1) >= speech.FIRST_SOUND)
+    With many seconds of silence beside them, words are placed less exactly, and the text seems to fit less well.
+    mel: the bands before leveling. With them a sound that the speech model imagined in a hiss does not count: it is unsure
+    of it, there are no others around it, and it is no louder than the hiss."""
+    best = lp.argmax(axis=1)
+    heard = np.flatnonzero(best >= speech.FIRST_SOUND)
     if not len(heard):
         return 0, n
+    if mel is not None:
+        loud = mel.mean(axis=1)
+        steps = np.minimum(heard[:, None] * speech.ROW_STEPS + np.arange(1, 14), len(loud) - 1)  # those around the middle of the row
+        begins = heard[np.diff(best[heard], prepend=-1).astype(bool) | (np.diff(heard, prepend=-9) > 1)]  # one row for every sound
+        others = np.searchsorted(begins, heard + ALONE, "right") - np.searchsorted(begins, heard - ALONE)
+        real = (lp[heard, best[heard]] >= np.log(SURE)) | (loud[steps].max(axis=1) >= np.percentile(loud, 20) + LOUDER) | (others >= 3)
+        heard = heard[real] if real.any() else heard
     row, keep = speech.ROW_SAMPLES, int(KEPT / speech.FRAME)
     a, b = max(0, int(heard[0]) - keep) * row, min(n, (int(heard[-1]) + keep + 2) * row)
     return (a, b) if n - (b - a) >= WORTH * SAMPLE_RATE else (0, n)

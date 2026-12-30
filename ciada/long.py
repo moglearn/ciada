@@ -44,6 +44,10 @@ SMALL_TABLE = 8_000_000  # a stretch whose table has up to this many cells is ma
 FULL_TABLE = 25_000_000  # largest gap matched by a full table
 KEEP_LINE = -2.8  # taking a passage out may cost the model at most this much per sound
 DENSE_SPAN, DENSE = 31, 0.35  # a solid match has at least this share matched in the sounds around it
+JUMP = 20  # what passing over a long stretch costs the match, as much as so many differences
+FEW = 0.3  # under this share of the shorter side matched, a match counts double
+CLOSE = 40  # sounds between two solid matches that say how many sounds are heard for a written one
+USUAL_PACE = 1.08
 WIDEN = 150  # rows (3 s): the furthest a piece reaches for the word next to it
 MAX_ROWS = 3000  # 60 s: the most audio one exact search is given, which bounds memory
 FEW_WORDS = 5  # a piece with a few words in a long stretch may be this many times as long, as its table stays small
@@ -104,14 +108,60 @@ def _pairs(a, b) -> list[tuple[int, int]]:
     return out[::-1]
 
 
-def one_gap(a, b) -> tuple[int, int]:
-    """a is b with one stretch left out: the stretch [start, end) of b whose removal makes the rest fit a best."""
-    front = _table(a, b)
-    back = _table(a[::-1], b[::-1])[::-1, ::-1]
-    best_front = np.minimum.accumulate(front, axis=1)
-    cost = best_front + back
+def _said_in(a, b, front: bool = True, back: bool = True, earns: int = 1) -> list[tuple[int, int]]:
+    """Equal items of a and b where the same thing was said, when either side may have long passages that the other lacks.
+
+    A plain edit distance only counts what fits, wherever it lies: a sentence with minutes of other speech beside it would
+    be strewn over all of it, a few chance sounds here and a few there. So a match earns something and a difference costs 1, but a
+    stretch that is passed over costs JUMP at the most, and nothing at an end of the recording or the text (front, back)."""
+    n, m = len(a), len(b)
+    if not n or not m:
+        return []
+    bb, J = np.asarray(b), np.arange(m + 1)
+    D = np.zeros((n + 1, m + 1), np.int32)
+    if not front:
+        D[0], D[:, 0] = np.minimum(J, JUMP), np.minimum(np.arange(n + 1), JUMP)
+    jump = np.full(m + 1, JUMP)  # what passing over items of a costs in each column
+    if back:
+        jump[-1] = 0
+    least = D[0].copy()
+    for i in range(1, n + 1):
+        row = D[i]
+        row[1:] = np.minimum(D[i - 1, :-1] + 1 - (1 + earns) * (bb == a[i - 1]), np.minimum(D[i - 1, 1:] + 1, least[1:] + jump[1:]))
+        row[:] = np.minimum.accumulate(row - J) + J
+        row[1:] = np.minimum(row[1:], np.minimum.accumulate(row)[:-1] + (0 if back and i == n else JUMP))
+        np.minimum(least, row, out=least)
+    i, j, out = n, m, []
+    while i > 0 and j > 0:
+        here = D[i, j]
+        if a[i - 1] == b[j - 1] and here == D[i - 1, j - 1] - earns:
+            out.append((i - 1, j - 1))
+            i, j = i - 1, j - 1
+        elif a[i - 1] != b[j - 1] and here == D[i - 1, j - 1] + 1:
+            i, j = i - 1, j - 1
+        elif here == D[i - 1, j] + 1:
+            i -= 1
+        elif here == D[i, j - 1] + 1:
+            j -= 1
+        else:
+            from_a = np.flatnonzero(D[:i, j] + jump[j] == here)
+            if len(from_a):
+                i = int(from_a[-1])
+            else:
+                j = int(np.flatnonzero(D[i, :j] + (0 if back and i == n else JUMP) == here)[-1])
+    return out[::-1]
+
+
+def one_gap(a, b, front: bool = False, back: bool = False) -> tuple[int, int]:
+    """a is b with one stretch left out: the stretch [start, end) of b whose removal makes the rest fit a best.
+    front, back: whether b begins or ends there. A stretch at such an end is likelier than one that splits a in two."""
+    fore, rear = _table(a, b), _table(a[::-1], b[::-1])[::-1, ::-1]
+    best_front = np.minimum.accumulate(fore, axis=1)
+    cost = (best_front + rear).astype(float)
+    cost[0] -= front * JUMP / 2
+    cost[-1, -1] -= back * JUMP / 2
     i, end = np.unravel_index(int(cost.argmin()), cost.shape)
-    start = int(np.flatnonzero(front[i, : end + 1] == best_front[i, end])[-1])
+    start = int(np.flatnonzero(fore[i, : end + 1] == best_front[i, end])[-1])
     return start, int(end)
 
 
@@ -212,12 +262,13 @@ def _in_order(a: Sequence[int], b: Sequence[int]) -> list[tuple[int, int]]:
 
 
 def _fill(a: Sequence[int], b: Sequence[int], anchors: list[tuple[int, int]], n: int, rest: Callable) -> list[tuple[int, int]]:
-    """The pairs in the anchors, which are runs of n items, and those that `rest` finds between them."""
+    """The pairs in the anchors, which are runs of n items, and those that `rest(a, b, front, back)` finds between them;
+    front, back: whether these are the ends of the whole."""
     out, i0, j0 = [], 0, 0
     for i, j in [*anchors, (len(a), len(b))]:
         if i < i0 or j < j0:  # overlaps the one before
             continue
-        out += [(i0 + x, j0 + y) for x, y in rest(a[i0:i], b[j0:j])]
+        out += [(i0 + x, j0 + y) for x, y in rest(a[i0:i], b[j0:j], i0 == j0 == 0, i == len(a) and j == len(b))]
         if i < len(a):
             out += [(i + t, j + t) for t in range(n)]
         i0, j0 = i + n, j + n
@@ -231,11 +282,17 @@ def match(a: Sequence[int], b: Sequence[int]) -> list[tuple[int, int]]:
     everything between it and the next good one.
     """
 
-    def exact(a, b):
-        return _pairs(a, b) if len(a) * len(b) <= FULL_TABLE else []
+    def exact(a, b, front, back):
+        if len(a) * len(b) > FULL_TABLE:
+            return []
+        found = _said_in(a, b, front, back)
+        # of a voice that is hard to make out less than half may match, and passing over everything is then the cheapest
+        return found if len(found) >= FEW * min(len(a), len(b)) else _said_in(a, b, front, back, earns=2)
 
-    def by_order(a, b):
-        return exact(a, b) if len(a) * len(b) <= SMALL_TABLE else _fill(a, b, _in_order(a, b), SHORT_RUN, exact)
+    def by_order(a, b, front=True, back=True):
+        if len(a) * len(b) <= SMALL_TABLE:
+            return exact(a, b, front, back)
+        return _fill(a, b, _in_order(a, b), SHORT_RUN, lambda x, y, f, k: exact(x, y, f and front, k and back))
 
     return by_order(a, b) if len(a) * len(b) <= SMALL_TABLE else _fill(a, b, _once(a, b), RUN, by_order)
 
@@ -330,7 +387,7 @@ class _Matches:
     """The sounds heard (a) matched to those of the text (b).
 
     pairs: (place in a, place in b) of each match, mi and mj the same as arrays. solid: which of them can be trusted.
-    pace: heard sounds per written sound."""
+    pace: heard sounds per written sound, where both sides have the same."""
 
     def __init__(self, a: list[int], b: list[int], table: np.ndarray | None):
         if table is not None:
@@ -343,7 +400,6 @@ class _Matches:
             P = match(a, b)
         self.a, self.b, self.pairs = a, b, P
         self.mi, self.mj = np.array([i for i, _ in P], int), np.array([j for _, j in P], int)
-        self.pace = max(len(a), 1) / max(len(b), 1)
         # A match counts as solid when it sits in a run of three and most of what is around it, on
         # both sides, is matched too. Where one side has a long stretch the other lacks, the few
         # sounds of the short side always find partners somewhere in it, some of them in runs.
@@ -351,6 +407,15 @@ class _Matches:
         in_run = [any((i + k, j + k) in have and (i + n, j + n) in have for k, n in ((-1, 1), (1, 2), (-1, -2))) for i, j in P]
         dense = [self._dense(len(side), at)[at] >= DENSE for side, at in ((a, self.mi), (b, self.mj))]
         self.solid = np.array(in_run, bool) & dense[0] & dense[1]
+        self.pace = self._pace()
+
+    def _pace(self) -> float:
+        """Counted between solid matches close to each other. Over everything it would be wrong as soon as one side has a
+        passage that the other lacks, which is what it is there to find."""
+        at = np.flatnonzero(self.solid)
+        i, j = np.diff(self.mi[at]), np.diff(self.mj[at])
+        close = (i <= CLOSE) & (j <= CLOSE)
+        return float((i[close].sum() + USUAL_PACE * CLOSE) / (j[close].sum() + CLOSE))
 
     @staticmethod
     def _dense(n: int, at: np.ndarray) -> np.ndarray:
@@ -451,7 +516,7 @@ class Evidence:
             if surplus < MIN_SOUNDS:
                 continue
             if (jR - jL) * (iR - iL) <= FULL_TABLE:
-                g0, g1 = one_gap(m.b[jL + 1 : jR], m.a[iL + 1 : iR])
+                g0, g1 = one_gap(m.b[jL + 1 : jR], m.a[iL + 1 : iR], iL < 0, iR == na)
                 s, e = iL + 1 + g0, iL + 1 + g1
             else:
                 s, e = _cheapest(surplus, np.ones(na), hit, iL + 1, iR)

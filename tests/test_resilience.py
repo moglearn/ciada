@@ -201,6 +201,17 @@ def test_silence_does_not_make_a_text_fit():
     assert search.spoken(s, path) == pytest.approx(70.0 - 0.2 * 300)
 
 
+def test_no_word_begins_or_ends_in_speech_the_text_lacks():
+    steps = 400
+    s = Scores(np.zeros((3, steps), np.float32), np.zeros((4, steps), np.float32), np.zeros((3, steps), np.float32), np.full(steps, -1.0, np.float32))
+    t = search.without(s, [(0.5, 1.5)])
+    for name in ("change", "to_pause", "from_pause"):
+        x = getattr(t, name)
+        assert (x[:, 100:300] == search.SHUT).all() and (x[:, :100] == 0).all() and (x[:, 300:] == 0).all()
+    assert (t.pause[100:300] == search.FREE).all() and (getattr(s, "change") == 0).all()  # the scores that were given stay as they are
+    assert search.without(s, []) is s
+
+
 def test_two_words_with_nothing_between_them_stay_together():
     T, word = 200, [0, 1]
     s = Scores(np.full((2, T), -8.0), np.full((3, T), -8.0), np.full((2, T), -8.0), np.full(T, -0.3))
@@ -414,6 +425,26 @@ def test_long_silence_at_the_ends_is_taken_off_and_the_times_moved_back():
     word = Word("a", 1.0, 1.5, sounds=[Sound("a", 1.0, 1.5)])
     r = aligner._finished([word], [(2.0, 3.0)], 44.0, 19.0, 10.0, lp)
     assert (r.words[0].start, r.words[0].sounds[0].end, r.uncovered) == (20.0, 20.5, [(21.0, 22.0)])
+
+
+def test_sounds_imagined_in_a_hiss_do_not_count_as_speech():
+    lp = _heard(range(100, 200), 2200)  # 44 s, speech from 2 to 4 s
+    mel = np.random.default_rng(0).normal(3, 0.1, (8800, 40)).astype(np.float32)
+    mel[400:800] += 5
+    whole, cut = 44 * 16000, aligner._speech_only(lp, 44 * 16000, mel)
+    assert cut[1] < 5.1 * 16000
+    unsure = _heard([700, 1500, 2100], 2200, 0.4)
+    lp[[700, 1500, 2100]] = unsure[[700, 1500, 2100]]
+    assert aligner._speech_only(lp, whole)[1] > 40 * 16000 and aligner._speech_only(lp, whole, mel) == cut
+    for change in ("sure", "loud", "several"):  # but a lone word far behind is one
+        p, m = lp.copy(), mel.copy()
+        if change == "sure":
+            p[2100] = _heard([0], 1, 0.6)[0]
+        elif change == "loud":
+            m[8400:8412] += 2
+        else:
+            p[[2085, 2115]] = unsure[2100]
+        assert aligner._speech_only(p, whole, m)[1] > 42 * 16000, change
 
 
 def test_a_text_that_does_not_fit_gets_a_warning():
