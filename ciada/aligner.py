@@ -26,7 +26,6 @@ from .text.marks import half_width, with_marks
 MOST_SOUNDS = 50  # sounds a second: twice the fastest speech
 FAST = 20  # sounds a second: read speech has 8 to 15
 TOO_SHORT = "the recording is too short for this text"
-INSIDE = 0.5  # seconds: this far inside speech that the text does not have, no word of the text is said
 AROUND = 50  # rows (1 s) of audio on either side of a piece that the networks also hear
 LONG = 30.0  # seconds; a longer recording is lined up roughly first and searched in pieces
 MATCHED = 0.3  # share of the text's sounds that the quick read must have before short pieces of extra speech are looked for
@@ -778,13 +777,16 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: 
 
     heard_last = functools.lru_cache(maxsize=1)(hear)  # many texts are tried on one stretch in a row
 
-    def fit(f0: int, f1: int, part) -> float | None:
-        """How well these words fit that stretch; None when they do not fit in."""
+    def fit(f0: int, f1: int, part, over: Sequence[tuple[int, int]] = (), shut: Sequence[tuple[int, int]] = ()) -> float | None:
+        """How well these words fit that stretch; None when they do not fit in (see `long.refine`)."""
         sounds, word = search.flat(part)
         if not sounds:
             return None
         at = f0 * speech.FRAME
-        total = search.total(search.shortened(net.pairs(heard_last(f0, f1), sounds, word), [(a - at, b - at) for a, b in quiet]), word)
+        scores = net.pairs(heard_last(f0, f1), sounds, word)
+        seconds = lambda rows: [((a - f0) * speech.FRAME, (b - f0) * speech.FRAME) for a, b in rows]
+        scores = search.without(search.free(scores, seconds(over)) if over else scores, seconds(shut))
+        total = search.total(search.shortened(scores, [(a - at, b - at) for a, b in quiet]), word)
         return total if total > search.NEG / 2 else None
 
     ev = _line_up(lp, word_sounds)
@@ -824,7 +826,7 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: 
 
     uncovered = ev.uncovered()
     # where no word is said: a little inside each passage, and up to the end of the recording when nothing else was heard there
-    closed = [(a + INSIDE if i else 0.0, b - INSIDE if j < len(ev.heard) else len(lp) * speech.FRAME + 1.0) for (a, b), (i, j) in zip(uncovered, ev.extra)]
+    closed = [(a + long.INSIDE * speech.FRAME if i else 0.0, b - long.INSIDE * speech.FRAME if j < len(ev.heard) else len(lp) * speech.FRAME + 1.0) for (a, b), (i, j) in zip(uncovered, ev.extra)]
     good = ev.matched >= MATCHED
     silenced = lp
     if check and uncovered:  # these passages are known already
@@ -902,6 +904,7 @@ def _really_heard(lp: np.ndarray, mel: np.ndarray | None = None) -> np.ndarray:
 
 
 PAUSE, QUIETER = 1.0, 2.0  # seconds without a sound that are no silence yet, and how much quieter than the sounds (natural log) one is: loud noise can hide speech
+UNEVEN, OFTEN, SHORTEST = 1.5, 0.25, 0.3  # soft speech goes up and down: so much louder than the quiet around it (natural log), in this share of a second. A silence is at least so many seconds
 
 
 def _silences(lp: np.ndarray, mel: np.ndarray) -> list[tuple[float, float]]:
@@ -913,7 +916,17 @@ def _silences(lp: np.ndarray, mel: np.ndarray) -> list[tuple[float, float]]:
     level = np.median(loud[np.minimum(heard * speech.ROW_STEPS + 7, len(loud) - 1)]) - QUIETER
     at = np.concatenate([[0.0], heard * speech.FRAME + speech.FIRST_FRAME, [len(loud) * speech.STEP]])
     gaps = [(at[k] + PAUSE / 2, at[k + 1] - PAUSE / 2) for k in np.flatnonzero(np.diff(at) > PAUSE)]
-    return [(a, b) for a, b in gaps if np.median(loud[int(a / speech.STEP) : int(b / speech.STEP) + 1]) < level]
+    out = []
+    for a, b in gaps:
+        inside = loud[int(a / speech.STEP) : int(b / speech.STEP) + 1]
+        if np.median(inside) >= level:
+            continue
+        up = inside >= np.percentile(inside, 20) + UNEVEN
+        second = round(1 / speech.STEP) // 2 * 2 + 1
+        even = np.convolve(np.pad(up.astype(float), second // 2, "edge"), np.ones(second) / second, "valid") < OFTEN
+        edges = np.flatnonzero(np.diff(np.concatenate([[False], even, [False]]))) * speech.STEP
+        out += [(max(a, a + p), min(b, a + q)) for p, q in zip(edges[::2], edges[1::2]) if q - p >= SHORTEST]
+    return out
 
 
 def _speech_only(lp: np.ndarray, n: int, mel: np.ndarray | None = None) -> tuple[int, int]:

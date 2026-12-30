@@ -129,6 +129,117 @@ def test_only_what_is_long_and_quiet_and_without_sounds_is_a_silence():
     assert not aligner._silences(np.where(np.arange(60) == 0, -0.01, -9.0) * np.ones((400, 1)), loud)
 
 
+def test_soft_speech_next_to_a_pause_is_not_cut_away_as_silence():
+    lp = np.where(np.arange(60) == 0, -0.01, -9.0) * np.ones((600, 1))
+    said = np.r_[0:80, 520:600]
+    lp[said[::4], 9], lp[said[::4], 0] = -0.01, -9.0
+    loud = np.full((2400, 40), -12.0, np.float32)  # the pause is most of the gap ...
+    loud[:320] = loud[2080:] = 0.0
+    loud[1400:2080] = np.where(np.arange(680) % 60 < 25, -5.0, -11.0)[:, None]  # ... and somebody speaks softly before the next sound that was made out
+    spans = aligner._silences(lp, loud)
+    assert spans and spans[0][0] < 2.4 and max(b for _, b in spans) < 7.3
+    loud[1400:2080] = -12.0
+    loud[1500:1510] = 0.0  # a knock is no speech
+    (a, b), = aligner._silences(lp, loud)
+    assert a < 2.4 and b > 9.5
+
+
+def _best(rows, text, bounds):
+    """What `long.passed_over` looks for, worked out the slow way: every state of every row in a dictionary."""
+    e, symbols = rows - rows.max(axis=1, keepdims=True), [0] + [x for u in text for x in (u, 0)]
+    places = {("start", 0): 0.0}
+    for t in range(len(e) + 1):
+        now = dict(places)
+        for (kind, k), v in places.items():
+            for a in bounds:
+                if (kind == "start" and a == 0) or (kind == "in" and k in (2 * a, 2 * a - 1)):
+                    for b in (b for b in bounds if b >= a):
+                        now["out", b] = max(now.get(("out", b), -1e18), v - long.PASSED - long.A_SOUND * (b - a))
+        if t == len(e):
+            return max(v for (kind, k), v in now.items() if (kind, k) == ("out", len(text)) or kind == "in" and k >= len(symbols) - 2)
+        places = {}
+        for (kind, k), v in now.items():
+            if kind == "out":
+                places[kind, k] = max(places.get((kind, k), -1e18), v)
+            to = [0, 1] if kind == "start" else [2 * k, 2 * k + 1] if kind == "out" else [k, k + 1] + ([k + 2] if k % 2 and k + 2 < len(symbols) and symbols[k] != symbols[k + 2] else [])
+            for q in (q for q in to if q < len(symbols)):
+                places["in", q] = max(places.get(("in", q), -1e18), v + e[t][symbols[q]])
+
+
+def test_words_passed_over_are_the_best_choice(monkeypatch):
+    monkeypatch.setattr(long, "PASSED", 3.0)
+    monkeypatch.setattr(long, "A_SOUND", 1.5)
+    rng, found = np.random.default_rng(0), 0
+    for _ in range(150):
+        text = list(rng.integers(1, 4, rng.integers(1, 9)))
+        rows = np.log(rng.dirichlet(np.full(4, 0.5), rng.integers(2 * len(text), 2 * len(text) + 8)) + 1e-6)
+        bounds = sorted({0, len(text), *rng.integers(0, len(text) + 1, 3).tolist()})
+        leaps = long.passed_over(rows, text, bounds)
+        found += bool(leaps)
+        cost, row, at = 0.0, 0, 0  # the same path, one stretch of text after the other
+        for r0, r1, a, b in [*leaps, (len(rows), len(rows), len(bounds) - 1, None)]:
+            if r0 > row:
+                cost += _best_without(rows, text[at : bounds[a]], row, r0)
+            if b is not None:
+                cost -= long.PASSED + long.A_SOUND * (bounds[b] - bounds[a])
+                row, at = r1, bounds[b]
+        assert cost == pytest.approx(_best(rows, text, bounds), abs=1e-6)
+    assert found > 50
+
+
+def _best_without(rows, text, r0, r1):
+    e, symbols = (rows - rows.max(axis=1, keepdims=True))[r0:r1], [0] + [x for u in text for x in (u, 0)]
+    x = np.full(len(symbols), -1e9)
+    for t in range(len(e)):
+        ways = lambda k: [x[k]] + [x[k - 1]] * (k > 0) + ([x[k - 2]] if k % 2 and k > 2 and symbols[k] != symbols[k - 2] else [])
+        x = np.array([(0.0 if k < 2 else -1e9) if t == 0 else max(ways(k)) for k in range(len(symbols))]) + e[t][symbols]
+    return max(x[-2:])
+
+
+def _spoken(words, width=80):
+    rows = np.full((4 * sum(map(len, words)), width), -9.0)
+    for k, u in enumerate(u for w in words for u in w):
+        rows[4 * k : 4 * k + 2, u] = rows[4 * k + 2 : 4 * k + 4, 0] = 0.0
+    return rows
+
+
+@pytest.mark.parametrize("others", [70, 100, 300])  # sounds heard in place of 100 written ones
+@pytest.mark.parametrize("place", ["inside", "end"])
+def test_other_speech_in_place_of_unread_words(others, place):
+    """As many sounds are heard as are written there, or more, so counting them does not show that the words are missing."""
+    rng = np.random.default_rng(others)
+    words = lambda n: [list(rng.integers(4, 60, 5)) for _ in range(n)]
+    before, unread, after = words(40), words(20), words(40) if place == "inside" else []
+    speech = [list(rng.integers(4, 60, 5)) for _ in range(others // 5)]
+    ev = long.Evidence(_spoken(before + speech + after), before + unread + after)
+    want = [True] * 40 + [False] * 20 + [True] * len(after)
+    assert sum(a != b for a, b in zip(ev.said, want)) <= 2
+    (a, b), = ev.extra
+    assert abs(a - 200) <= 8 and abs(b - 200 - others) <= 8
+    assert long.Evidence(_spoken(before + unread + after), before + unread + after).said.all()
+
+
+def test_a_skip_and_other_speech_with_a_few_read_words_between_them():
+    rng = np.random.default_rng(3)
+    words = lambda n: [list(rng.integers(4, 60, 5)) for _ in range(n)]
+    before, unread, few, after = words(40), words(20), words(8), words(40)
+    ev = long.Evidence(_spoken(before + few + words(40) + after), before + unread + few + after)
+    assert [w for w in range(108) if not ev.said[w]] == list(range(40, 60))
+    assert len(ev.extra) == 1
+
+
+def test_speech_is_not_reported_where_the_words_were_said_after_all():
+    """In loud noise the quick read makes up sounds. The exact model has the last word."""
+    rng = np.random.default_rng(4)
+    words = [list(rng.integers(4, 60, 5)) for _ in range(60)]
+    text = [["x"] * 5 for _ in words]
+    for price, reported in ((0.0, 1), (500.0, 0)):
+        ev = long.Evidence(_spoken(words[:30] + [list(rng.integers(4, 60, 5)) for _ in range(20)] + words[30:]), words)
+        assert len(ev.extra) == 1 and ev.said.all()
+        long.refine(ev, text, lambda f0, f1, part, over=(), shut=(): 1000.0 - price * bool(shut))
+        assert len(ev.extra) == reported
+
+
 def test_refine_finds_both_ends_of_a_passage():
     """The line-up can be wrong at one end and right at the other, so sliding the passage is not enough."""
     rng = np.random.default_rng(6)

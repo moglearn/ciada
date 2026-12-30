@@ -5,6 +5,10 @@
 - A smaller package: 12.8 MB to download instead of 18, and 15 MB of models instead of 21. Word times are the same to the millisecond on 200 recordings in ten languages, clean and in noise. The spelling model, which reads names and new words, is now kept in 8 bits: it agrees with its dictionary on 83.62 % of 20,000 words, where it was 83.66 %.
 - Recordings with more than about a minute of silence, noise or other speech that the text does not have: words are no longer placed inside that stretch. In our checks with 70 to 420 seconds of it, half of the words next to it could end up there.
 - Sentences of the text that were not read get no times, however long the quiet or the other speech in their place lasts, and in short recordings and `Live` too. Before, a skipped sentence could be laid into a pause of ten seconds or more, and `Live` gave its words times in whatever was said next.
+- Somebody else talking in place of sentences that were not read: those sentences get no times, and `uncovered` lists the other speech. Before, the two canceled out, and the words were laid over whatever was said there. In a 25-minute recording with eight such places, 496 words got a time that they should not have; now 4 do. In loud noise many are still missed.
+- Loud noise is no longer taken for speech that the text does not have, which pushed the words said there to its edges.
+- A soft voice next to a long pause is no longer cut away with it.
+- Recordings of some minutes in very loud noise: words no longer pile up at one point.
 - Right results on Intel servers of 2023 and later (those with AMX) with onnxruntime 1.22 to 1.24, which is what Python 3.10 installs. These versions work out one layer of the speech model wrong there, so some words were misplaced in longer recordings.
 - One sentence out of a long recording: `uncovered` lists the speech around it. It was empty when there was much more of that than of the text.
 - Recordings under 30 seconds in which a sentence of the text is missing, or in which the text is read twice: the words that were said keep their places. Before, only longer recordings were checked for this.

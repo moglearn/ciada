@@ -43,6 +43,12 @@ RUN, SHORT_RUN = 8, 3  # sounds in a run that occurs once on each side, and in o
 BACKED, NEAR = 4, 300  # an anchor counts when so many others lie within so many sounds of it on both sides
 SMALL_TABLE = 8_000_000  # a stretch whose table has up to this many cells is matched exactly
 FULL_TABLE = 25_000_000  # largest gap matched by a full table
+PASSED, A_SOUND = 30.0, 3.0  # what it costs to pass over words while something else is heard: at once, and for every sound of theirs. As a log probability against the best that was heard
+CLEARLY = -0.5  # ... which has to be heard this clearly (mean log probability of the best): in noise nothing matches well
+LARGEST = 6_000_000  # rows times sounds of such a search
+EDGE_WORDS, EDGE_ROWS, EDGE_WORTH = 4, 150, 0.6  # each end of such a passage may move by so many words, heard with so many rows (3 s) of the other speech. A sound is kept when it fits so well, as a share of what the sounds beside it are worth
+INSIDE = 25  # rows (0.5 s): this far inside speech that the text does not have, no word of the text is said
+MISSED, MISSED_AT_ONCE = 8.0, 40.0  # speech is not reported when keeping the words out of it would cost the model so much per second, and so much in all: they were said there
 KEEP_LINE = -2.8  # taking a passage out may cost the model at most this much per sound
 PER_SOUND, OF_WORTH = 5.0, 0.5  # what a sound taken out counts for when two places for the passage are compared: so much, or this share of what the sounds beside the passage are worth, which is less where the voice is hard to make out
 DENSE_SPAN, DENSE = 31, 0.35  # a solid match has at least this share matched in the sounds around it
@@ -77,6 +83,64 @@ def _around(x: np.ndarray, n: int) -> np.ndarray:
     c = np.concatenate([[0.0], np.cumsum(x)])
     t = np.arange(len(x))
     return c[np.minimum(t + n // 2 + 1, len(x))] - c[np.maximum(t - n // 2, 0)]
+
+
+def passed_over(log_probs: np.ndarray, text: Sequence[int], bounds: Sequence[int]) -> list[tuple[int, int, int, int]]:
+    """Words that were not said while something else was: [(first row, end row, first bound, end bound)].
+
+    The units of the text are laid over the rows. At a word's end (`bounds`: the places in the text where a word may begin or
+    end) the path may leave the text, pass over any rows for nothing, and go on at the same word or at a later one."""
+    text, bounds = np.asarray(text, int), np.asarray(bounds, int)
+    rows, K, B = len(log_probs), 2 * len(text) + 1, len(bounds)
+    symbols = np.zeros(K, int)  # a pause, a sound, a pause, a sound, ... a pause
+    symbols[1::2] = text
+    e = (log_probs - log_probs.max(axis=1, keepdims=True))[:, symbols].astype(float)
+    leap = np.zeros(K, bool)  # from one sound straight to the next
+    leap[3::2] = text[1:] != text[:-1]
+    never, price = -1e9, A_SOUND * bounds
+    x, off = np.full(K, never), np.full(B, never)  # the best path in each place of the text, and outside it, to go on at each bound
+    how, left, by = np.zeros((rows, K), np.int8), np.full((rows + 1, B), -1, np.int32), np.zeros((rows + 1, B), bool)
+    pause, sound, first = 2 * bounds, np.maximum(2 * bounds - 1, 0), np.minimum(2 * bounds + 1, K - 1)
+    for t in range(rows + 1):
+        by[t] = x[sound] > x[pause]
+        done = np.maximum(x[pause], x[sound]) if t else np.where(bounds == 0, 0.0, never)
+        gain = done + price
+        best = np.maximum.accumulate(gain)
+        since = np.maximum.accumulate(np.where(gain >= best, np.arange(B), 0))
+        out = best - price - PASSED
+        left[t] = np.where(out > off, since, -1)
+        off = np.maximum(off, out)
+        if t == rows:
+            break
+        y = x.copy()
+        if t == 0:
+            y[:2] = 0.0
+        for n, z in ((1, np.append(never, x[:-1])), (2, np.where(leap, np.concatenate([[never, never], x])[:K], never))):
+            how[t, z > y] = n
+            y = np.maximum(y, z)
+        for k in (pause, first):
+            better = off > y[k]
+            how[t, k[better]] = 3
+            y[k[better]] = off[better]
+        x = y + e[t]
+    k = K - 1 if x[K - 1] >= x[K - 2] else K - 2
+    b = B - 1 if bounds[-1] == len(text) and off[-1] > x[k] else -1  # -1: in the text
+    found, t = [], rows
+    while t > 0 or b >= 0:
+        if b < 0:
+            t -= 1
+            n = int(how[t, k])
+            if n < 3:
+                k -= n
+                continue
+            b = int(np.searchsorted(bounds, k // 2))
+        end = t
+        while left[t, b] < 0:
+            t -= 1
+        a = int(left[t, b])
+        found.append((t, end, a, b))
+        k, b = int(sound[a] if by[t, a] else pause[a]), -1
+    return found[::-1]
 
 
 def _table(a, b) -> np.ndarray:
@@ -395,6 +459,7 @@ class _Matches:
         if table is not None:
             other = written_differently(a, b, table)
             b = [other.get(x, x) for x in b]
+        self.text = b
         P = match(a, b)
         merged = same_sound(a, b, P)
         if any(k != v for k, v in merged.items()):
@@ -441,6 +506,8 @@ class Evidence:
 
     said: one bool per word. blocks: [(first word, end word)] of passages never said.
     extra: [(first, end)] in `heard` of speech the text does not cover.
+    settled: blocks found while other speech was heard clearly in their place, and where that is in `heard`. The exact model only
+    places their ends: it lays words over any speech, so it would keep them all.
     first, last: for each word, the first and last row matched to it (None when nothing solid matched).
 
     table: one row of features per unit (`sounds` has it); with it, symbols the text and the
@@ -456,7 +523,9 @@ class Evidence:
         self._units = m.b
         self.matched = len(m.pairs) / max(len(m.b), 1)
         self.said = np.ones(len(word_units), bool)
-        self.blocks = self._never_said(m)
+        self.settled: dict[tuple[int, int], tuple[int, int]] = {}
+        self._instead: list[tuple[int, int]] = []  # what was heard in place of those
+        self.blocks = self._never_said(m, log_probs)
         for i, j in self.blocks:
             self.said[i:j] = False
         self.extra = self._not_covered(m)
@@ -476,7 +545,7 @@ class Evidence:
                 if self.first[w] is None:
                     self.first[w] = self.heard[i][1]
 
-    def _never_said(self, m: _Matches) -> list[tuple[int, int]]:
+    def _never_said(self, m: _Matches, log_probs: np.ndarray) -> list[tuple[int, int]]:
         """Passages of the text, as (first word, end word), that nothing heard belongs to."""
         begin, of_word, nw, nb = self._begin, self._of_word, len(self.said), len(m.b)
         size = np.maximum(np.diff(begin), 1).astype(float)
@@ -485,6 +554,11 @@ class Evidence:
         for i, j in _stretches(_around(hit, 5) / _around(size, 5) < UNMATCHED_WORDS, hit / size < UNMATCHED_WORD):
             (iL, jL), (iR, jR) = m.around(begin[i], begin[j], m.mj)
             surplus = (jR - jL - 1) - (iR - iL - 1) / m.pace
+            if min(jR - jL, iR - iL) > MIN_SOUNDS and (not blocks or begin[blocks[-1][1]] <= jL + 1):
+                other = self._something_else(m, log_probs, iL, jL, iR, jR)
+                if other:
+                    blocks += other
+                    continue
             if surplus < MIN_SOUNDS:
                 continue
             if (jR - jL) * (iR - iL) <= FULL_TABLE:
@@ -504,12 +578,35 @@ class Evidence:
                 blocks.append((s, e))
         return blocks
 
+    def _something_else(self, m: _Matches, log_probs: np.ndarray, iL: int, jL: int, iR: int, jR: int) -> list[tuple[int, int]]:
+        """Words between two solid matches that were not said while something else was, as (first word, end word)."""
+        r0, r1 = self.heard[iL][2] + 1 if iL >= 0 else 0, self.heard[iR][1] if iR < len(m.a) else self.rows
+        words = np.flatnonzero((self._begin > jL) & (self._begin <= jR))
+        if r1 <= r0 or not len(words) or (r1 - r0) * (jR - jL) > LARGEST:
+            return []
+        found, clear = [], log_probs[r0:r1].max(axis=1)
+        for t0, t1, a, b in passed_over(log_probs[r0:r1], m.text[jL + 1 : jR], self._begin[words] - jL - 1):
+            inside = [i for i in range(iL + 1, iR) if t0 <= self.heard[i][1] - r0 < t1]
+            s, e = int(words[a]), int(words[b])
+            if self._begin[e] - self._begin[s] < MIN_SOUNDS:
+                continue
+            if len(inside) < MIN_SOUNDS:  # hardly anything was heard there
+                found.append((s, e))
+                continue
+            if clear[t0:t1].mean() < CLEARLY:
+                continue
+            found.append((s, e))
+            self.settled[s, e] = (inside[0], inside[-1] + 1)
+            if (self.heard[inside[-1]][2] - self.heard[inside[0]][1]) * FRAME >= MIN_EXTRA:
+                self._instead.append((inside[0], inside[-1] + 1))
+        return found
+
     def _not_covered(self, m: _Matches) -> list[tuple[int, int]]:
         """Stretches of what was heard, as (first, end), that the text does not have."""
         extra: list[tuple[int, int]] = []
-        na, nb = len(m.a), len(m.b)
+        na, nb = len(m.a), sum(int(self._begin[w + 1] - self._begin[w]) for w in np.flatnonzero(self.said))
         if not na or len(m.pairs) < WEAK * nb:
-            return extra
+            return self._instead
         hit = np.zeros(na)
         hit[m.mi] = 1
         stretches = _stretches(_around(hit, HEARD_SPAN) / HEARD_SPAN < UNMATCHED_HEARD, hit < 0.5)
@@ -539,7 +636,7 @@ class Evidence:
                 continue
             if not extra or s >= extra[-1][1]:
                 extra.append((s, e))
-        return extra
+        return sorted(self._instead + [x for x in extra if all(x[1] <= i or x[0] >= j for i, j in self._instead)])
 
     def cut_row(self, w: int) -> int | None:
         """A row between word w - 1 and word w, or None when the matches do not give one."""
@@ -558,13 +655,64 @@ class Evidence:
         return [(FRAME * H[a][1] + FIRST_FRAME, FRAME * H[b - 1][2] + FIRST_FRAME) for a, b in self.extra]
 
 
-Score = Callable[[int, int, Sequence[Sequence[str]]], float | None]
+Score = Callable[..., "float | None"]
+
+
+def _ends_of(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, s: int, e: int, before: int, after: int, context: int) -> tuple[int, int]:
+    """Where a passage ends on either side that was not said while something else was: the words at its ends are tried one by one."""
+    i, j = ev.settled[s, e]
+    r0, r1 = ev.heard[i][1], ev.heard[j - 1][2] + 1
+    sounds = lambda a, b: sum(map(len, word_sounds[a:b]))
+    lo, hi = max(s - context, before), min(e + context, after)
+    while lo > before and ev.cut_row(lo) is None:
+        lo -= 1
+    while hi < after and ev.cut_row(hi) is None:
+        hi += 1
+
+    def best(places: Iterable[int], f0: int, f1: int, over: tuple[int, int], words: Callable[[int], tuple[int, int]], now: int) -> int:
+        if f1 - f0 > MAX_ROWS or f1 <= f0:
+            return now
+        fit = {x: score(f0, f1, word_sounds[slice(*words(x))], [over]) for x in places if sounds(*words(x))}
+        if fit.get(now) is None:
+            return now
+        line = EDGE_WORTH * max(fit[now] / sounds(*words(now)), 0.0)
+        return max((x for x in fit if fit[x] is not None), key=lambda x: fit[x] - line * sounds(*words(x)))
+
+    f0, f1 = ev.cut_row(lo), ev.cut_row(hi)
+    if lo < s and f0 is not None:
+        end = min(r0 + EDGE_ROWS, r1)
+        s = best(range(max(s - EDGE_WORDS, lo + 1), min(s + EDGE_WORDS, e - 1) + 1), f0, end, (max(r0 - EDGE_ROWS, f0), end), lambda x: (lo, x), s)
+    if hi > e and f1 is not None:
+        start = max(r1 - EDGE_ROWS, r0)
+        e = best(range(max(e - EDGE_WORDS, s + 1), min(e + EDGE_WORDS, hi - 1) + 1), start, f1, (start, min(r1 + EDGE_ROWS, f1)), lambda x: (x, hi), e)
+    return s, e
+
+
+def _said_there(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, extra: tuple[int, int], context: int) -> bool:
+    """Whether the words of the text were said in speech that looked as if the text did not have it: loud noise makes up sounds."""
+    a, b = ev.heard[extra[0]][1], ev.heard[extra[1] - 1][2] + 1
+    known = [w for w in range(len(ev.said)) if ev.said[w] and ev.first[w] is not None]
+    lo = max((w for w in known if ev.last[w] <= a), default=0)
+    hi = min((w + 1 for w in known if ev.first[w] >= b), default=len(ev.said))
+    lo, hi = max(lo - context // 2, 0), min(hi + context // 2, len(ev.said))
+    while lo > 0 and ev.cut_row(lo) is None:
+        lo -= 1
+    while hi < len(ev.said) and ev.cut_row(hi) is None:
+        hi += 1
+    f0, f1 = ev.cut_row(lo), ev.cut_row(hi)
+    words = [word_sounds[w] for w in range(lo, hi) if ev.said[w]]
+    inside = (max(a + INSIDE, f0), min(b - INSIDE, f1))
+    if f1 - f0 > MAX_ROWS or inside[0] >= inside[1] or not any(words):
+        return False
+    there, elsewhere = score(f0, f1, words, over=[inside]), score(f0, f1, words, shut=[inside])
+    return there is not None and (elsewhere is None or there - elsewhere >= max(MISSED * (b - a) * FRAME, MISSED_AT_ONCE))
 
 
 def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, reach: int = 10, context: int = 12, keep_line: float = KEEP_LINE, at_once: int = 1) -> None:
     """Let the exact model place each never-said passage, or overrule it.
 
-    score(first row, end row, sounds per word): how well those words fit that stretch of audio, None when they do not fit in.
+    score(first row, end row, sounds per word, over=[(first row, end row)], shut=[...]): how well those words fit that stretch of
+    audio, None when they do not fit in. `over`: rows where silence costs nothing. `shut`: the same, and no word begins or ends there.
     The passage is slid up to `reach` words either way, left where the rest fits best for the sounds taken out, and then
     each end may still move, a word at a time. If taking it out costs more than `keep_line` per sound even there, it was
     said after all.
@@ -575,6 +723,16 @@ def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, rea
     for n, (s, e) in enumerate(ev.blocks):
         before = ev.blocks[n - 1][1] if n else 0
         after = ev.blocks[n + 1][0] if n + 1 < len(ev.blocks) else nw
+        if (s, e) in ev.settled:
+            ev.blocks[n] = at = _ends_of(ev, word_sounds, score, s, e, before, after, context)
+            said[s:e], said[at[0] : at[1]] = True, False
+            i, j = ev.settled[s, e]
+            if (i, j) in ev.extra:  # it does not reach over words given back at the ends: about as many sounds are heard as written
+                i1, j1 = i + int(ev._begin[max(at[0], s)] - ev._begin[s]), j - int(ev._begin[e] - ev._begin[min(at[1], e)])
+                if i1 < j1:
+                    ev.extra[ev.extra.index((i, j))] = i1, j1
+                    ev.settled[at] = i1, j1
+            continue
         lo, hi = max(0, s - context, before), min(nw, e + context, after)
         while lo > 0 and ev.cut_row(lo) is None:
             lo -= 1
@@ -586,7 +744,9 @@ def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, rea
         if f1 - f0 > MAX_ROWS:  # too little matched around it to give the model a bounded stretch
             continue
 
-        tried = functools.partial(score, f0, f1)
+        others = [(max(ev.heard[i][1] + INSIDE, f0), min(ev.heard[j - 1][2] + 1 - INSIDE, f1)) for i, j in ev.extra]
+        others = [(a, b) for a, b in others if a < b]
+        tried = functools.partial(score, f0, f1, shut=others) if others else functools.partial(score, f0, f1)
         everything = tried(word_sounds[lo:hi])  # first and alone, so that the audio is listened to once
         shifts = range(-min(reach, max(s - lo - 1, 0)), min(reach, max(hi - e - 1, 0)) + 1)  # 0 is always among them, also where the passage touches an end of the text
         with ThreadPoolExecutor(at_once) as pool:
@@ -618,6 +778,7 @@ def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, rea
     for w in range(nw):
         if not said[w]:
             ev.first[w] = ev.last[w] = None
+    ev.extra = [x for x in ev.extra if x in ev.settled.values() or not _said_there(ev, word_sounds, score, x, context)]
 
 
 def pieces(ev: Evidence, aim: float = 15.0, shortest: float = 8.0, longest: float = 24.0) -> list[tuple[int, int, list[int]]]:

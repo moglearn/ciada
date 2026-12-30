@@ -599,12 +599,23 @@ def with_lengths(s: Scores, word: Sequence[int], sounds: Sequence[str], path: Pa
     first = [k == 0 or word[k] != word[k - 1] for k in range(K)] + [True]
     silent = np.concatenate([[0.0], np.cumsum(np.broadcast_to(s.pause, T), dtype=float)])
 
+    # Over a long recording the scores spread by thousands, far more than one exponent holds. So the sum is taken
+    # block by block, each measured from its own best score: a block is as long as the longest sound, 1.5 s.
+    n = T // LONGEST + 1
+
     def last(e, g):  # entering at t - d and lasting d steps, summed over d
-        top = e.max()
-        x = np.convolve(np.exp(np.maximum(e - top, -650)), g)[: T + 1]
-        o = never.copy()
-        o[1:] = np.log(np.maximum(x[:-1], 1e-290)) + top
-        return o
+        x = np.full(n * LONGEST, NEG)
+        x[: T + 1] = e
+        x = x.reshape(n, LONGEST)
+        top = x.max(axis=1)
+        some = np.flatnonzero(top > NEG / 2)
+        o = np.full((n + 1, 2, LONGEST), NEG)  # [the block it ends in, entered in the block before or in the same]
+        if len(some):
+            shifted = np.lib.stride_tricks.sliding_window_view(np.concatenate([np.zeros(LONGEST - 1), g, np.zeros(LONGEST)]), LONGEST)[:, ::-1]
+            with np.errstate(divide="ignore"):
+                y = np.log(np.exp(x[some] - top[some, None]) @ shifted.T) + top[some, None]
+            o[some, 1], o[some + 1, 0] = y[:, :LONGEST], y[:, LONGEST:]
+        return np.append(NEG, np.maximum(la(o[:, 0], o[:, 1]), NEG).ravel()[:T])
 
     a_in, a_out = np.full((2, K, T + 1), NEG)
     a_pause = np.full((K + 1, T + 1), NEG)

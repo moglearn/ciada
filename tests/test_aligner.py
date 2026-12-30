@@ -173,6 +173,19 @@ def test_steps_with_no_weight_to_speak_of_may_be_left_out():
             assert np.allclose(x, y, rtol=1e-12, atol=1e-11) and np.array_equal(y, z)
 
 
+def test_lengths_are_weighed_right_however_far_the_scores_spread():
+    """A long loud pause costs thousands, and one exponent holds about 700: what lies behind it must not all look alike."""
+    changes, word = [20, 40, 60, 80, 1680, 1700, 1720, 1740], [0, 0, 0, 0, 1, 1, 1, 1]
+    s = _scores(1800, changes, word)
+    s.to_pause[4, 100] = 10.0  # the first word ends here, and nobody speaks for 7.9 seconds
+    for x in (s.change, s.to_pause, s.from_pause):
+        x[x < 0] = -9000.0  # nowhere else does anything change
+    s.pause[100:1680] = -5.0
+    q = search.with_lengths(s, word, ["a"] * 8, search.decode(s, word))  # the plain search holds the last sound instead, but none lasts so long
+    assert np.allclose(q.start, np.array(changes) * STEP, atol=0.02)
+    assert np.allclose(q.end, np.array([40, 60, 80, 100, 1700, 1720, 1740, 1780]) * STEP, atol=0.02)
+
+
 def test_long_silences_do_not_overflow_the_search():
     word = [0, 0, 1, 1, 2]
     at = [100, 160, 6000, 6100, 11900]
