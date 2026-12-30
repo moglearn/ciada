@@ -12,6 +12,16 @@ Or run it once without installing, with [uv](https://docs.astral.sh/uv/):
 uvx ciada clip.wav "what was said" en
 ```
 
+## Step by step
+
+[Word timestamps for a transcript](https://ciada.dev/guides/word-timestamps/)
+
+[A transcript as SRT subtitles](https://ciada.dev/guides/transcript-to-srt/)
+
+[A Praat TextGrid from audio and text](https://ciada.dev/guides/praat-textgrid/)
+
+[Moving from the Montreal Forced Aligner](https://ciada.dev/guides/mfa-alternative/)
+
 ## From a terminal
 
 ```sh

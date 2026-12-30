@@ -316,7 +316,7 @@ def demo() -> None:
 <p class="note">Aligning live downloads about 32 MB the first time. For a language that is not listed, choose “Another language”. Japanese, Thai and Cantonese require the Python package.</p>
 </section>
 <script type="module" src="demo.js"></script>"""
-    page("demo/", "Ciada demo: align a recording in your browser", "Align a recording with its transcript in the browser. Runs locally, with nothing uploaded.", body, '<link rel="preload" href="../samples/en.json" as="fetch" crossorigin>\n')
+    page("demo/", "Forced alignment online: Ciada in your browser", "Align a recording with its transcript online, word by word. Free, and it runs in your browser, so nothing is uploaded.", body, '<link rel="preload" href="../samples/en.json" as="fetch" crossorigin>\n')
 
 
 def benchmarks() -> None:
@@ -377,25 +377,55 @@ def languages() -> None:
     page("languages/", "Ciada languages: one model for every language", f"Ciada aligns any written language with one {SIZE_MB} MB model and no dictionary: {u['ciada']}% of word edges within 25 ms on seven languages outside its training data, and {len(NAMES)} supported languages.", body)
 
 
+def text(t: str) -> str:
+    """One paragraph of Markdown"""
+    t = re.sub(r"`([^`]+)`", r"<code>\1</code>", esc(t))
+    return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', t)
+
+
+def blocks(md: str) -> str:
+    parts = re.split(r"```\w*\n(.*?)```", md, flags=re.S)
+    return "".join(f"<pre>{esc(p.rstrip())}</pre>" if i % 2 else "".join(f"<p>{text(q)}</p>" for q in p.strip().split("\n\n") if q) for i, p in enumerate(parts))
+
+
+def rows(sections: list) -> str:
+    return "".join(f"<div><h2 id=\"{re.sub(r'[^a-z0-9]+', '-', h.lower()).strip('-')}\">{text(h)}</h2><div>{blocks(b)}</div></div>\n" for h, b in sections)
+
+
 def docs() -> None:
     """docs/GUIDE.md as a page: one row for each of its headings"""
-    def text(t: str) -> str:
-        t = re.sub(r"`([^`]+)`", r"<code>\1</code>", esc(t))
-        return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', t)
-
-    def blocks(md: str) -> str:
-        parts = re.split(r"```\w*\n(.*?)```", md, flags=re.S)
-        return "".join(f"<pre>{esc(p.rstrip())}</pre>" if i % 2 else "".join(f"<p>{text(q)}</p>" for q in p.strip().split("\n\n") if q) for i, p in enumerate(parts))
-
     first, *rest = (ROOT / "docs/GUIDE.md").read_text(encoding="utf-8").split("\n## ")
     _, lead, install = first.split("\n\n", 2)
-    rows = "".join(f"<div><h2 id=\"{re.sub(r'[^a-z0-9]+', '-', h.lower()).strip('-')}\">{text(h)}</h2><div>{blocks(b)}</div></div>\n" for h, b in [("Install", install)] + [r.split("\n", 1) for r in rest])
     body = f"""
 <section style="margin-bottom:96px"><h1>Docs</h1>
 <p class="lead">{text(lead)}</p>
 <div class="rows">
-{rows}</div></section>"""
+{rows([("Install", install)] + [r.split("\n", 1) for r in rest])}</div></section>"""
     page("docs/", "Ciada docs", "Install Ciada and align a recording in any language from a terminal, from Python or in a web page.", body)
+
+
+# docs/guides/NAME.md, the title a search shows, and the line under it
+GUIDES = (("word-timestamps", "Word timestamps for a transcript you already have", "Get the start and end of every word from a recording and its text. Free and open source, in Python, a terminal or the browser."),
+          ("transcript-to-srt", "Turn a transcript into SRT subtitles", "Make an SRT or WebVTT file from a script and its recording. Free and open source, and it runs on your computer or in the browser."),
+          ("praat-textgrid", "Make a Praat TextGrid from audio and text", "Mark every word and sound of a recording in a Praat TextGrid, in more than 1,000 languages and without a dictionary."),
+          ("mfa-alternative", "An alternative to the Montreal Forced Aligner", "Ciada and MFA compared: accuracy, noise, speed, memory, installation, and when MFA is the better choice."))
+
+
+def guides() -> None:
+    for name, title, desc in GUIDES:
+        first, *rest = (ROOT / f"docs/guides/{name}.md").read_text(encoding="utf-8").split("\n## ")
+        head, lead, *more = first.strip().split("\n\n", 2)
+        extra = f'<div style="margin:0 0 72px">{versus()}</div>' if more and more[0].strip() == "<!-- comparison -->" else ""
+        others = "".join(f'<li><a href="../{n}/">{t}</a></li>' for n, t, _ in GUIDES if n != name)
+        body = f"""
+<section class="guide"><h1>{esc(head[2:])}</h1>
+<p class="lead">{text(lead)}</p>
+<div class="pills"><a class="pill dark" href="../../demo/">Try it in your browser</a><a class="pill light" href="{GITHUB}">{GH}GitHub</a></div>
+{extra}<div class="rows">
+{rows([r.split("\n", 1) for r in rest])}<div><h2>More guides</h2><div><ul>{others}</ul></div></div>
+</div></section>"""
+        ld = {"@context": "https://schema.org", "@type": "TechArticle", "headline": title, "description": desc, "url": f"{URL}guides/{name}/", "about": "Ciada"}
+        page(f"guides/{name}/", title if name == "mfa-alternative" else f"{title} | Ciada", desc, body, f'<script type="application/ld+json">{json.dumps(ld)}</script>\n')
 
 
 def missing() -> None:
@@ -417,15 +447,21 @@ def engine(wheel: str) -> None:
     shutil.copy(wheel, out / name)
 
 
+def addresses() -> None:
+    """What goes with the pages: robots.txt, the site map and the headers"""
+    every = ["", *(k + "/" for k, _ in PAGES), *(f"guides/{n}/" for n, _, _ in GUIDES)]
+    (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {URL}sitemap.xml\n")
+    (SITE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(f"<url><loc>{URL}{p}</loc></url>" for p in every) + "</urlset>\n")
+    # every page is isolated as the demo has to be: a browser starts a new process between a page that is and one that is not
+    (SITE / "_headers").write_text("/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n/engine/*\n  Cross-Origin-Resource-Policy: same-origin\n"
+        + "".join(f"/{p}\n  Cache-Control: public, max-age=300\n" for p in every)
+        + "".join(f"/assets/{n}\n  Cache-Control: public, max-age=604800\n" for n in ("logo-light.svg", "pronunciada-field.jpg", "through-github.jpg", "through-pronunciada.jpg")))
+
+
 if __name__ == "__main__":
-    for build in (home, demo, benchmarks, languages, docs, missing):
+    for build in (home, demo, benchmarks, languages, docs, guides, missing):
         build()
     if "--wheel" in sys.argv:
         engine(sys.argv[sys.argv.index("--wheel") + 1])
-    (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {URL}sitemap.xml\n")
-    (SITE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(f"<url><loc>{URL}{p}</loc></url>" for p in ["", *(k + "/" for k, _ in PAGES)]) + "</urlset>\n")
-    # every page is isolated as the demo has to be: a browser starts a new process between a page that is and one that is not
-    (SITE / "_headers").write_text("/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n/engine/*\n  Cross-Origin-Resource-Policy: same-origin\n"
-        + "".join(f"/{p}\n  Cache-Control: public, max-age=300\n" for p in ["", *(k + "/" for k, _ in PAGES)])
-        + "".join(f"/assets/{n}\n  Cache-Control: public, max-age=604800\n" for n in ("logo-light.svg", "pronunciada-field.jpg", "through-github.jpg", "through-pronunciada.jpg")))
+    addresses()
     print("site built")

@@ -265,6 +265,13 @@ td.n,th.n{text-align:right}
 td.n+td:not(.n),th.n+th:not(.n){padding-left:24px}
 .scroll{overflow-x:auto}
 
+/* guides */
+.guide{margin-bottom:96px}
+.guide h1{font-size:min(64px,calc((100vw - 40px)/10));max-width:19ch}
+.guide>.pills{margin:0 0 64px}
+.guide ul{margin:0;padding:0;list-style:none}
+.guide li{margin:0 0 10px}
+
 /* demo */
 .demo{margin:-34px 0 64px}
 .demo h1{font-size:min(60px,calc((100vw - 40px)/11));max-width:none;margin:0 0 14px}

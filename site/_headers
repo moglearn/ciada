@@ -13,6 +13,14 @@
   Cache-Control: public, max-age=300
 /docs/
   Cache-Control: public, max-age=300
+/guides/word-timestamps/
+  Cache-Control: public, max-age=300
+/guides/transcript-to-srt/
+  Cache-Control: public, max-age=300
+/guides/praat-textgrid/
+  Cache-Control: public, max-age=300
+/guides/mfa-alternative/
+  Cache-Control: public, max-age=300
 /assets/logo-light.svg
   Cache-Control: public, max-age=604800
 /assets/pronunciada-field.jpg
