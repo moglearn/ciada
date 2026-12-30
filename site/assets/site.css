@@ -419,19 +419,4 @@ footer p{margin:0;max-width:110ch}
   .read small{font-size:12.5px}
   pre{padding:20px;font-size:12.5px;line-height:21px}
 }
-/* motion: the lines over the hero's figures, the charts as a reader comes to them, and one page into the next */
-@media (prefers-reduced-motion:no-preference){
-  @view-transition{navigation:auto}
-  ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
-  .hero .figs li::before{transform-origin:0 0;animation:draw .9s cubic-bezier(.2,.7,.1,1) both;animation-delay:calc(var(--n,0)*70ms)}
-  .hero .figs li:nth-child(2){--n:1}.hero .figs li:nth-child(3){--n:2}.hero .figs li:nth-child(4){--n:3}.hero .figs li:nth-child(5){--n:4}
-  .drawn i,.drawn .ln,.drawn .v,.drawn .nm,.drawn .pt{transition:transform .9s cubic-bezier(.2,.7,.1,1),stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1),opacity .4s ease .45s}
-  .rates.drawn i,.dr.drawn .gap{transform-origin:0 0}
-  .rates.wait i,.dr.wait .gap{transform:scaleX(0)}
-  .dr.wait .dot.own,.dr.wait .v.own,.slope.wait .pt,.slope.wait .v,.slope.wait .nm{opacity:0}
-  .slope.drawn .ln{stroke-dasharray:1}
-  .slope.wait .ln{stroke-dashoffset:1}
-}
-@keyframes draw{from{transform:scaleX(0)}}
-@media print{.wait *{transform:none!important;opacity:1!important;stroke-dashoffset:0!important}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
