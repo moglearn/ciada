@@ -24,7 +24,7 @@ import bisect
 import collections
 import functools
 from concurrent.futures import ThreadPoolExecutor
-from typing import Callable, Sequence
+from typing import Callable, Iterable, Sequence
 
 import numpy as np
 
@@ -38,11 +38,13 @@ LONG_EXTRA = 10.0  # seconds it must last where that share is under WEAK
 UNMATCHED_WORDS, UNMATCHED_WORD = 0.3, 0.2  # a stretch of the text is looked at where less than this share is matched over five words, and in the words at its ends
 UNMATCHED_HEARD, HEARD_SPAN = 0.25, 21  # a stretch of what was heard, where less than this share is matched over so many sounds
 BESIDE = 300  # sounds on either side that tell how well the voice is recognized
+FOREIGN = 36  # ... but not those in other unmatched stretches of so many sounds
 RUN, SHORT_RUN = 8, 3  # sounds in a run that occurs once on each side, and in one that need not
 BACKED, NEAR = 4, 300  # an anchor counts when so many others lie within so many sounds of it on both sides
 SMALL_TABLE = 8_000_000  # a stretch whose table has up to this many cells is matched exactly
 FULL_TABLE = 25_000_000  # largest gap matched by a full table
 KEEP_LINE = -2.8  # taking a passage out may cost the model at most this much per sound
+PER_SOUND, OF_WORTH = 5.0, 0.5  # what a sound taken out counts for when two places for the passage are compared: so much, or this share of what the sounds beside the passage are worth, which is less where the voice is hard to make out
 DENSE_SPAN, DENSE = 31, 0.35  # a solid match has at least this share matched in the sounds around it
 JUMP = 20  # what passing over a long stretch costs the match, as much as so many differences
 FEW = 0.3  # under this share of the shorter side matched, a match counts double
@@ -510,7 +512,11 @@ class Evidence:
             return extra
         hit = np.zeros(na)
         hit[m.mi] = 1
-        for i, j in _stretches(_around(hit, HEARD_SPAN) / HEARD_SPAN < UNMATCHED_HEARD, hit < 0.5):
+        stretches = _stretches(_around(hit, HEARD_SPAN) / HEARD_SPAN < UNMATCHED_HEARD, hit < 0.5)
+        elsewhere = np.zeros(na, bool)  # more of the same: it tells nothing about the voice that reads the text
+        for i, j in stretches:
+            elsewhere[i:j] = j - i >= FOREIGN
+        for i, j in stretches:
             (iL, jL), (iR, jR) = m.around(i, j, m.mi)
             surplus = (iR - iL - 1) - (jR - jL - 1) * m.pace
             if surplus < MIN_SOUNDS:
@@ -524,7 +530,8 @@ class Evidence:
                 continue
             # What is matched outside the two anchors says how well this voice is recognized at
             # all. Inside them the count is no guide: a short text spreads over a long stretch.
-            beside = np.concatenate([hit[max(0, iL - BESIDE) : iL + 1], hit[iR : iR + BESIDE]])
+            around = np.r_[max(0, iL - BESIDE) : iL + 1, iR : min(iR + BESIDE, na)]
+            beside = hit[around[~elsewhere[around]]]
             nearby = beside.mean() if len(beside) else 1.0
             seconds = (self.heard[e - 1][2] - self.heard[s][1]) * FRAME
             # a poorly recognized voice leaves short unmatched stretches of its own
@@ -558,11 +565,13 @@ def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, rea
     """Let the exact model place each never-said passage, or overrule it.
 
     score(first row, end row, sounds per word): how well those words fit that stretch of audio, None when they do not fit in.
-    The passage is slid up to `reach` words either way and left where the rest fits best. If
-    taking it out costs more than `keep_line` per sound even there, it was said after all.
+    The passage is slid up to `reach` words either way, left where the rest fits best for the sounds taken out, and then
+    each end may still move, a word at a time. If taking it out costs more than `keep_line` per sound even there, it was
+    said after all.
     at_once: positions tried at the same time.
     """
     said, nw = ev.said, len(ev.said)
+    sounds = lambda a, b: sum(map(len, word_sounds[a:b]))
     for n, (s, e) in enumerate(ev.blocks):
         before = ev.blocks[n - 1][1] if n else 0
         after = ev.blocks[n + 1][0] if n + 1 < len(ev.blocks) else nw
@@ -581,17 +590,31 @@ def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, rea
         everything = tried(word_sounds[lo:hi])  # first and alone, so that the audio is listened to once
         shifts = range(-min(reach, max(s - lo - 1, 0)), min(reach, max(hi - e - 1, 0)) + 1)  # 0 is always among them, also where the passage touches an end of the text
         with ThreadPoolExecutor(at_once) as pool:
-            got = pool.map(tried, [list(word_sounds[lo : s + d]) + list(word_sounds[e + d : hi]) for d in shifts])
-            fit = {d: z for d, z in zip(shifts, got) if z is not None}
-        if not fit:
-            continue
-        d = max(fit, key=fit.get)
-        taken = max(sum(len(w) for w in word_sounds[s + d : e + d]), 1)
-        cost = None if everything is None else (fit[d] - everything) / taken
+            fit: dict[tuple[int, int], float | None] = {}
+
+            def fits(places: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
+                new = [x for x in places if x not in fit]
+                fit.update(zip(new, pool.map(tried, [list(word_sounds[lo:a]) + list(word_sounds[b:hi]) for a, b in new])))
+                return [x for x in places if fit[x] is not None]
+
+            slid = fits([(s + d, e + d) for d in shifts])
+            if not slid:
+                continue
+            worth = max(fit[x] / max(sounds(lo, x[0]) + sounds(x[1], hi), 1) for x in slid)
+            price = min(PER_SOUND, OF_WORTH * max(worth, 0.0))
+            gain = lambda x: fit[x] + price * sounds(*x)
+            at = max(slid, key=gain)
+            for _ in range(reach):
+                a, b = at
+                near = [(a, b), (a - 1, b), (a + 1, b), (a, b - 1), (a, b + 1)]
+                at = max(fits([(x, y) for x, y in near if min(lo + 1, a) <= x < y <= max(hi - 1, b)]), key=gain)
+                if at == (a, b):
+                    break
+        cost = None if everything is None else (fit[at] - everything) / max(sounds(*at), 1)
         said[s:e] = True
         if cost is None or cost >= keep_line:
-            said[s + d : e + d] = False
-            ev.blocks[n] = (s + d, e + d)
+            said[at[0] : at[1]] = False
+            ev.blocks[n] = at
     for w in range(nw):
         if not said[w]:
             ev.first[w] = ev.last[w] = None

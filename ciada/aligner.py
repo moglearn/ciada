@@ -572,8 +572,7 @@ def align(
         language; `text` is then only used to label the words).
     check: also look for single words of the text that were never said, and for speech that the text
         does not have, such as "um" or a word said twice (`extra` in the result). Takes a little under twice as long.
-        Whole passages of either kind are always looked for: in recordings longer than 30 s, and in
-        shorter ones when far more or fewer sounds are heard than the text has.
+        Whole passages of either kind are always looked for.
     sample_rate: the rate of a bare array of samples (16 kHz when not given).
     """
     wav = load_audio(audio, sample_rate)
@@ -620,6 +619,7 @@ def align(
         mel = speech.raw_mel(wav)
     seconds = len(wav) / SAMPLE_RATE  # without the silence taken off the ends
     del wav  # the networks have what they need, and an hour of samples is 230 MB
+    quiet = _silences(lp, mel)
     mel = speech.level(mel, on=speech.active(mel, lp))
     if language is not None:
         word_sounds = read(words, language, lp, spelled)
@@ -628,9 +628,9 @@ def align(
     if duration <= LONG:
         if sum(len(w) for w in word_sounds) > seconds * MOST_SOUNDS:
             raise ValueError(TOO_SHORT)
-        found = _align_short(words, word_sounds, vowels, mel, layers, lp, check)
+        found = _align_short(words, word_sounds, vowels, mel, layers, lp, check, quiet)
     else:
-        found = _align_long(words, word_sounds, vowels, mel, layers, lp, check)
+        found = _align_long(words, word_sounds, vowels, mel, layers, lp, check, quiet)
     return _finished(_build(words, found, seconds), found.uncovered, duration, a / SAMPLE_RATE, found.total, lp, found.extra)
 
 
@@ -666,20 +666,18 @@ class _Found(NamedTuple):
     extra: Sequence[Extra] = ()
 
 
-MORE, LESS, AT_LEAST = 0.5, 0.15, 15  # a short recording is looked through for whole passages that only it or only the text has when so many more or fewer sounds are heard than the text has: this share of them, and this many
-
-
-def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check: bool) -> _Found:
+def _align_short(words, word_sounds, vowels: str | None, mel, layers, lp, check: bool, quiet) -> _Found:
     """One search over the whole recording."""
     net = network.default()
     heard = net.listen(mel, layers, lp)
     score = _scorer(net, heard)
     if vowels:
         word_sounds = _add_vowels(words, word_sounds, vowels, lp, score)
-    n = sum(map(len, word_sounds))
-    many = len(long.heard(lp))
-    if many - n >= max(MORE * n, AT_LEAST) or n - many >= max(LESS * n, AT_LEAST) and many >= AT_LEAST:
-        return _align_long(words, word_sounds, None, mel, layers, lp, check)
+    ev = _line_up(lp, word_sounds)
+    if ev.blocks or ev.extra:  # whole passages that only the text or only the recording has
+        found = _align_long(words, word_sounds, None, mel, layers, lp, check, quiet)
+        if found.uncovered or not found.said.all():
+            return found
     said, path = np.ones(len(words), bool), None
     if check:
         said, path = checks.unsaid(score, word_sounds)
@@ -764,7 +762,11 @@ def _count_all(more: list[Extra], said: np.ndarray) -> None:
         x.before = int(here[x.before])
 
 
-def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: bool) -> _Found:
+def _line_up(lp: np.ndarray, word_sounds) -> long.Evidence:
+    return long.Evidence(lp, [[u for s in w for u in units(s)] for w in word_sounds], unit_table())
+
+
+def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: bool, quiet) -> _Found:
     """The text lined up with the whole recording roughly, then searched piece by piece (see `long`)."""
     net = network.default()
 
@@ -776,23 +778,23 @@ def _align_long(words, word_sounds, vowels: str | None, mel, layers, lp, check: 
 
     heard_last = functools.lru_cache(maxsize=1)(hear)  # many texts are tried on one stretch in a row
 
-    def line_up() -> long.Evidence:
-        return long.Evidence(lp, [[u for s in w for u in units(s)] for w in word_sounds], unit_table())
-
     def fit(f0: int, f1: int, part) -> float | None:
         """How well these words fit that stretch; None when they do not fit in."""
         sounds, word = search.flat(part)
-        total = search.total(net.pairs(heard_last(f0, f1), sounds, word), word) if sounds else search.NEG
+        if not sounds:
+            return None
+        at = f0 * speech.FRAME
+        total = search.total(search.shortened(net.pairs(heard_last(f0, f1), sounds, word), [(a - at, b - at) for a, b in quiet]), word)
         return total if total > search.NEG / 2 else None
 
-    ev = line_up()
+    ev = _line_up(lp, word_sounds)
     if vowels:  # these first: without them the text looks shorter than the speech
         word_sounds = list(word_sounds)
         for f0, f1, ws in long.pieces(ev):
             score = lambda s, w: net.pairs(heard_last(f0, f1), s, w)
             for w, full in zip(ws, _add_vowels([words[w] for w in ws], [word_sounds[w] for w in ws], vowels, lp[f0:f1], score)):
                 word_sounds[w] = full
-        ev = line_up()
+        ev = _line_up(lp, word_sounds)
     long.refine(ev, word_sounds, fit, at_once=_at_once())
     if sum(len(w) for w, here in zip(word_sounds, ev.said) if here) > len(lp) * speech.FRAME * MOST_SOUNDS:
         raise ValueError(TOO_SHORT)
@@ -884,23 +886,44 @@ WORTH = 4.0  # seconds of silence at the ends that are worth taking off
 SURE, LOUDER, ALONE = 0.5, 1.0, 25  # a sound heard at the ends is real when the speech model is this sure of it, when it is this much louder (natural log) than the quiet of the recording, or when it is one of three within so many rows on either side
 
 
+def _really_heard(lp: np.ndarray, mel: np.ndarray | None = None) -> np.ndarray:
+    """Rows in which a sound was heard. mel: the bands before leveling. With them a sound that the speech model imagined in a
+    hiss does not count: it is unsure of it, there are no others around it, and it is no louder than the hiss."""
+    best = lp.argmax(axis=1)
+    heard = np.flatnonzero(best >= speech.FIRST_SOUND)
+    if mel is None or not len(heard):
+        return heard
+    loud = mel.mean(axis=1)
+    steps = np.minimum(heard[:, None] * speech.ROW_STEPS + np.arange(1, 14), len(loud) - 1)  # those around the middle of the row
+    begins = heard[np.diff(best[heard], prepend=-1).astype(bool) | (np.diff(heard, prepend=-9) > 1)]  # one row for every sound
+    others = np.searchsorted(begins, heard + ALONE, "right") - np.searchsorted(begins, heard - ALONE)
+    real = (lp[heard, best[heard]] >= np.log(SURE)) | (loud[steps].max(axis=1) >= np.percentile(loud, 20) + LOUDER) | (others >= 3)
+    return heard[real] if real.any() else heard
+
+
+PAUSE, QUIETER = 1.0, 2.0  # seconds without a sound that are no silence yet, and how much quieter than the sounds (natural log) one is: loud noise can hide speech
+
+
+def _silences(lp: np.ndarray, mel: np.ndarray) -> list[tuple[float, float]]:
+    """(start, end) in seconds of the inside of every long silence. mel: the bands before leveling."""
+    heard = _really_heard(lp, mel)
+    if not len(heard):
+        return []
+    loud = mel.mean(axis=1)
+    level = np.median(loud[np.minimum(heard * speech.ROW_STEPS + 7, len(loud) - 1)]) - QUIETER
+    at = np.concatenate([[0.0], heard * speech.FRAME + speech.FIRST_FRAME, [len(loud) * speech.STEP]])
+    gaps = [(at[k] + PAUSE / 2, at[k + 1] - PAUSE / 2) for k in np.flatnonzero(np.diff(at) > PAUSE)]
+    return [(a, b) for a, b in gaps if np.median(loud[int(a / speech.STEP) : int(b / speech.STEP) + 1]) < level]
+
+
 def _speech_only(lp: np.ndarray, n: int, mel: np.ndarray | None = None) -> tuple[int, int]:
     """Samples from which to which there is speech, when `n` samples have a long silence at the ends.
 
     With many seconds of silence beside them, words are placed less exactly, and the text seems to fit less well.
-    mel: the bands before leveling. With them a sound that the speech model imagined in a hiss does not count: it is unsure
-    of it, there are no others around it, and it is no louder than the hiss."""
-    best = lp.argmax(axis=1)
-    heard = np.flatnonzero(best >= speech.FIRST_SOUND)
+    mel: the bands before leveling, see `_really_heard`."""
+    heard = _really_heard(lp, mel)
     if not len(heard):
         return 0, n
-    if mel is not None:
-        loud = mel.mean(axis=1)
-        steps = np.minimum(heard[:, None] * speech.ROW_STEPS + np.arange(1, 14), len(loud) - 1)  # those around the middle of the row
-        begins = heard[np.diff(best[heard], prepend=-1).astype(bool) | (np.diff(heard, prepend=-9) > 1)]  # one row for every sound
-        others = np.searchsorted(begins, heard + ALONE, "right") - np.searchsorted(begins, heard - ALONE)
-        real = (lp[heard, best[heard]] >= np.log(SURE)) | (loud[steps].max(axis=1) >= np.percentile(loud, 20) + LOUDER) | (others >= 3)
-        heard = heard[real] if real.any() else heard
     row, keep = speech.ROW_SAMPLES, int(KEPT / speech.FRAME)
     a, b = max(0, int(heard[0]) - keep) * row, min(n, (int(heard[-1]) + keep + 2) * row)
     return (a, b) if n - (b - a) >= WORTH * SAMPLE_RATE else (0, n)

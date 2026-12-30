@@ -106,8 +106,8 @@ def test_follow_tells_other_speech_from_the_text():
     got = follow(flat(text) + other, text, table)
     assert got.asides == [(19, 19 + len(other), 4)]
     assert follow(other, text, table).worth == [0, 0, 0, 0]
-    assert follow([], text, table) == ([], [0, 0, 0, 0], [], [], 0)
-    assert follow([1, 2], [], table) == ([-1, -1], [], [], [], 0)
+    assert follow([], text, table) == ([], [0, 0, 0, 0], [], [], [], 0)
+    assert follow([1, 2], [], table) == ([-1, -1], [], [], [], [], 0)
 
 
 def test_follow_goes_on_after_words_that_were_not_read():

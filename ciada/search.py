@@ -525,6 +525,19 @@ def without(s: Scores, spans: Sequence[tuple[float, float]]) -> Scores:
     return s._replace(**edges)
 
 
+def shortened(s: Scores, spans: Sequence[tuple[float, float]]) -> Scores:
+    """The scores without the steps in these spans (seconds).
+
+    `total` adds up every way to lay the words down. In twenty seconds of silence there are so many for words that were
+    never said that together they look likely."""
+    keep = np.ones(s.change.shape[1], bool)
+    for a, b in spans:
+        keep[max(int(a / STEP), 0) : max(int(b / STEP), 0)] = False
+    if keep.all():
+        return s
+    return Scores(*(x[..., keep] for x in (s.change, s.to_pause, s.from_pause, np.broadcast_to(s.pause, len(keep)))))
+
+
 def let_go(s: Scores, word: Sequence[int], path: Path) -> tuple[Path, Scores]:
     """Search again where a sound may have swallowed a noise.
 
