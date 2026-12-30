@@ -108,7 +108,7 @@ def chart(name: str, w: int) -> None:
 
     def row(who, a, b):
         return (f'<div class="r"><div class="w">{who}</div><div class="l"><i class="g" style="left:{at(a):.2f}%;width:{at(b) - at(a):.2f}%"></i>'
-                f'<i class="d" style="left:{at(a):.2f}%"></i><i class="d o" style="left:{at(b):.2f}%"></i><b class="m" style="right:calc({100 - at(a):.2f}% + 16px)">{a}</b><b style="left:calc({at(b):.2f}% + 16px)">{b}</b></div></div>')
+                f'<b class="m" style="right:calc({100 - at(a):.2f}% + 12px)">{a}</b><b style="left:calc({at(b):.2f}% + 12px)">{b}</b></div></div>')
 
     rows = "".join(row(r["language"], r["mfa"], r["ciada"]) for r in SETS)
     grid = "grid-template-columns:1fr;gap:2px;padding:9px 0" if slim else "grid-template-columns:260px 1fr;gap:20px;height:42px"
@@ -116,9 +116,9 @@ def chart(name: str, w: int) -> None:
                 f'<div class="k"><div><b>{AVG["ciada"]}%</b><i class="o"></i>Ciada</div><div><b>{AVG["mfa"]}%</b><i></i>Montreal Forced Aligner</div></div>{rows}</div>',
                 f"body{{background:none}}.c{{width:{w}px;padding:{edge(w) - 4}px {edge(w)}px {edge(w) - 8}px;{CARD};color:#000}}{head(w)}"
                 f".k{{display:grid;grid-template-columns:1fr 1fr;gap:{28 if slim else 32}px;margin:36px 0 {22 if slim else 30}px}}.k div{{border-top:1px solid #000;padding-top:18px;font:400 {21 if slim else 18}px/1.5 Inter;letter-spacing:{-.02 if slim else 0}em;white-space:nowrap}}"
-                ".k b{display:block;font:400 48px/52px Geist;letter-spacing:-.045em;margin:0 0 6px -.04em}.k i{display:inline-block;width:12px;height:12px;border-radius:6px;background:#a5a39b;margin-right:9px}.k i.o{background:#000}"
+                ".k b{display:block;font:400 48px/52px Geist;letter-spacing:-.045em;margin:0 0 6px -.04em}.k i{display:inline-block;width:3px;height:18px;background:#8b8980;margin-right:11px;vertical-align:-3px}.k i.o{background:#000}"
                 f".r{{display:grid;{grid};align-items:center}}.w{{font:400 {21 if slim else 19}px/28px Inter}}.l b{{font-size:{21 if slim else 18}px!important}}"
-                ".l{position:relative;height:28px}.l i{position:absolute;top:14px}.d{width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:7px;background:#a5a39b}.d.o{background:#000}.g{height:6px;margin-top:-3px;background:%s}" % SUN +
+                ".l{position:relative;height:28px}.g{position:absolute;top:4px;height:20px;box-sizing:border-box;border:solid #8b8980;border-width:0 3px;border-right-color:#000;background:%s}" % SUN +
                 ".l b{position:absolute;top:1px;font:500 18px/26px Inter;font-variant-numeric:tabular-nums}.l b.m{font-weight:400;color:#56585a}")
     render(page, OUT / name, w, height_of(page, w), transparent=True)
 
@@ -218,7 +218,7 @@ if __name__ == "__main__":
     jobs = [
         (hero, "cover.svg", False), (hero, "cover-compact.svg", True),
         (card, "site/assets/preview.jpg"),
-        (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
+        (chart, "ahead.png", 1000), (chart, "ahead-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
         (wall, "names.png", 1000, 20, 76, 54), (wall, "names-compact.png", 620, 22, 58, 40),
         (light, "speed.png", 1000), (light, "speed-compact.png", 520),

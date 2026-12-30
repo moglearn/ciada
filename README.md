@@ -35,8 +35,8 @@ Ciada next to the Montreal Forced Aligner (MFA), the field's standard, and three
 
 <p>
 <picture>
-  <source media="(max-width: 610px)" srcset="docs/assets/accuracy-compact.png">
-  <img src="docs/assets/accuracy.png" width="100%" alt="Ahead in all ten languages. Word edges within 25 ms of the reference: Ciada 82.4%, Montreal Forced Aligner 72.1%. Mandarin 91.3 and 80.3. Korean 87.6 and 76.3. German 86.5 and 73.4. French 86.4 and 81.7. Swedish 82.9 and 70.2. Dutch 82.6 and 65.2. Brazilian Portuguese 81.0 and 74.3. Thai 78.9 and 71.6. English 76.7 and 68.2. Italian 69.9 and 59.9.">
+  <source media="(max-width: 610px)" srcset="docs/assets/ahead-compact.png">
+  <img src="docs/assets/ahead.png" width="100%" alt="Ahead in all ten languages. Word edges within 25 ms of the reference: Ciada 82.4%, Montreal Forced Aligner 72.1%. Mandarin 91.3 and 80.3. Korean 87.6 and 76.3. German 86.5 and 73.4. French 86.4 and 81.7. Swedish 82.9 and 70.2. Dutch 82.6 and 65.2. Brazilian Portuguese 81.0 and 74.3. Thai 78.9 and 71.6. English 76.7 and 68.2. Italian 69.9 and 59.9.">
 </picture>
 </p>
 
