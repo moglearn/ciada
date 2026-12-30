@@ -314,7 +314,7 @@ def demo() -> None:
 <div class="view"><div class="scroll" id="words"><table><thead><tr><th>Word</th><th class="n">Start</th><th class="n">End</th><th class="n">Margin</th><th>Sounds</th></tr></thead><tbody></tbody></table></div><pre id="file-text" hidden tabindex="0"></pre><p id="none" hidden>The result will appear here.</p></div>
 <div class="pills save" hidden><button class="pill small light" id="copy" type="button">Copy</button><a class="pill small light" id="save">Download</a></div></div>
 </div>
-<p class="note">Aligning live downloads about 27 MB the first time. For a language that is not listed, choose “Another language”. Japanese, Thai and Cantonese require the Python package.</p>
+<p class="note">Aligning live downloads about 25 MB the first time. For a language that is not listed, choose “Another language”. Japanese, Thai and Cantonese require the Python package.</p>
 </section>
 <script type="module" src="demo.js"></script>"""
     page("demo/", "Forced alignment online: Ciada in your browser", "Align a recording with its transcript online, word by word. Free, and it runs in your browser, so nothing is uploaded.", body, '<link rel="preload" href="../samples/en.json" as="fetch" crossorigin>\n')
