@@ -74,7 +74,7 @@ def slope(slim: bool = False, tall: int = 520) -> str:
     return f'<svg class="slope{" slim" if slim else ""}" viewBox="0 0 {W} {H}" role="img" aria-label="Share of word edges within 25 ms: ' + "; ".join(f'{n} ' + ", ".join(f'{r["name"].lower()} {r[k]}%' for r in rows) for k, n in reversed(who) if k in rows[0]) + f'">{out}</svg>'
 
 
-FILES = (("Ciada, every language", 21), ("Montreal Forced Aligner, English", 93), ("WhisperX, English", 378), ("Meta MMS aligner", 1262), ("Qwen3-ForcedAligner", 1836))  # MB to download: MFA's English model and dictionary, WhisperX's default model
+FILES = (("Ciada, every language", 21), ("MFA, English", 93), ("WhisperX, English", 378), ("Meta MMS aligner", 1262), ("Qwen3-ForcedAligner", 1836))  # MB to download: MFA's English model and dictionary, WhisperX's default model
 
 
 def files() -> str:

@@ -19,7 +19,7 @@ a:hover{text-decoration-color:#000}
 .top .name{flex:none}
 .top .name img{height:21px;display:block}
 .nav{display:flex;gap:28px;margin-left:44px}
-.nav a{font-size:14.5px;line-height:20px;color:var(--soft);text-decoration:none;white-space:nowrap}
+.nav a{font-size:14.5px;line-height:20px;padding:10px 0;color:var(--soft);text-decoration:none;white-space:nowrap}
 .nav a:hover,.nav a[aria-current]{color:#000}
 .nav a[aria-current]{font-weight:500}
 .acts{display:flex;gap:8px;margin-left:auto;flex:none}
@@ -33,11 +33,12 @@ a:hover{text-decoration-color:#000}
 .pill svg{display:block;fill:currentColor}
 .pill:disabled{opacity:.4;cursor:default}
 .pills{display:flex;gap:10px;flex-wrap:wrap}
-.copy::after{content:"Copy";font-size:13px;color:var(--faint)}
+.copy::after{content:"Copy";font-size:13px;color:var(--soft)}
 .copy.done::after{content:"Copied"}
 
 main{max-width:1160px;margin:0 auto;padding:88px 20px 112px}
 section{margin:0 0 132px}
+main [id]{scroll-margin-top:100px}
 h1{font-family:var(--display);font-weight:300;font-size:min(76px,calc((100vw - 40px)/12.2));line-height:1.03;letter-spacing:-.04em;margin:0 0 30px;max-width:16ch;text-wrap:balance}
 h2{font-family:var(--display);font-weight:300;font-size:46px;line-height:50px;letter-spacing:-.03em;margin:0 0 22px;text-wrap:balance;max-width:22ch}
 h3{font-family:var(--display);font-weight:400;font-size:23px;line-height:30px;letter-spacing:-.015em;margin:0 0 10px}
@@ -88,7 +89,7 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .figs li{position:relative;padding:19px 0 0}
 .figs li::before{content:"";position:absolute;inset:0 0 auto;border-top:1px solid #000}
 .figs b{display:block;font:400 46px/1 var(--display);letter-spacing:-.05em;white-space:nowrap}
-.figs span{display:block;margin:12px 0 0;font-size:16px;line-height:23px;max-width:15em}
+.figs span{display:block;margin:12px 0 0;font-size:16px;line-height:23px;max-width:15em;text-wrap:balance}
 .figs li:nth-last-child(n+6):first-child b,.figs li:nth-last-child(n+6):first-child~li b{font-size:46px;line-height:52px}
 .figs .slot{opacity:.5}
 .figs .slot::before{border-top-style:dashed}
@@ -219,7 +220,7 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .rows{border-top:1px solid var(--rule)}
 .rows>div{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:12px 40px;padding:30px 0;border-bottom:1px solid var(--rule)}
 .rows>div>*{min-width:0}
-.rows h3{margin:0}
+.rows h2{font-weight:400;font-size:23px;line-height:30px;letter-spacing:-.015em;margin:0}
 .rows p{margin:0;color:#26292a}
 .rows p+p,.rows p+pre,.rows pre+p,.rows pre+pre{margin-top:16px}
 
@@ -283,6 +284,7 @@ select{height:48px;padding:0 13px;font-size:16px}
 .meter{height:3px;border-radius:3px;background:rgba(0,0,0,.08);overflow:hidden;margin:20px 0 0}
 .meter i{display:block;height:100%;width:0;background:var(--sun);transition:width .2s}
 .samples{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px;align-items:center;font-size:14.5px}
+.samples span{white-space:nowrap}
 .samples button{border:0;background:#f4f2ea;border-radius:99px;font:500 14px/1 var(--sans);padding:11px 15px;cursor:pointer}
 .samples button:hover{background:#ebe7d8}
 .result{margin:28px 0 0}
@@ -306,8 +308,8 @@ footer:has([data-kin]:hover) .kin.long .pro{--o:0}
 footer:has([data-kin]:hover) .kin.long :is(.tl,.nm){transform:none}
 }
 @media (prefers-reduced-motion:reduce){.kin *{transition:none}}
-footer nav{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:14px}
-footer nav a{text-decoration:none;color:var(--soft)}
+footer nav{display:flex;gap:0 22px;flex-wrap:wrap;font-size:14px}
+footer nav a{text-decoration:none;color:var(--soft);padding:6px 0}
 footer nav a:hover{color:#000}
 footer p{margin:0;max-width:110ch}
 
@@ -327,9 +329,9 @@ footer p{margin:0;max-width:110ch}
 @media (max-width:860px){
   .all{columns:2}
   .top .in{height:auto;flex-wrap:wrap;padding:12px 20px 0}
-  .nav{order:3;width:100%;margin:0;gap:24px;overflow-x:auto;padding:13px 0;scrollbar-width:none}
+  .nav{order:3;width:100%;margin:0;gap:24px;overflow-x:auto;padding:3px 0;scrollbar-width:none}
   .outs{grid-template-columns:minmax(0,1fr)}
-  .outs pre{height:400px}
+  .outs pre{height:400px;font-size:13px;line-height:25px}
   .outs .pick{display:flex;overflow-x:auto;gap:6px;scrollbar-width:none}
   .outs .pick button{width:auto;flex:none;padding:10px 15px;border-radius:99px;font-size:14.5px}
   .outs .pick small{display:none!important}
@@ -394,6 +396,10 @@ footer p{margin:0;max-width:110ch}
   .duo i{flex:none;width:11px;height:11px}
   .duo span{font-size:15px;line-height:22px;gap:8px}
   .dr{grid-template-columns:1fr;gap:4px;padding:13px 0}
+  .samples{gap:8px 6px}
+  .samples span{width:100%}
+  .samples button{padding-inline:13px}
+  main [id]{scroll-margin-top:122px}
   .rows>div{grid-template-columns:1fr;padding:24px 0}
   .end{padding:38px 24px;border-radius:20px}
   .panel{padding:20px}

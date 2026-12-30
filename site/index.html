@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffd60a">
 <title>Ciada: pretty good forced alignment</title>
 <meta name="description" content="The most accurate open-source forced aligner across languages. 1,000+ languages, no dictionaries, one 21 MB model.">
 <meta property="og:title" content="Ciada: pretty good forced alignment">
@@ -10,6 +11,10 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ciada.dev/">
 <meta property="og:image" content="https://ciada.dev/assets/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ciada: pretty good forced alignment">
+<meta property="og:site_name" content="Ciada">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://ciada.dev/">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -18,26 +23,26 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&family=Geist+Mono:wght@400..500&family=Inter:opsz,wght@14..32,400..600&display=swap" rel="stylesheet" crossorigin>
-<link rel="stylesheet" href="assets/site.css">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ciada", "url": "https://ciada.dev/", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": "0.2.0", "description": "Open-source forced aligner for 102 languages.", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/ciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": ["https://github.com/moglearn/ciada"]}</script>
+<link rel="stylesheet" href="assets/site.css?v=1cd7625b">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ciada", "url": "https://ciada.dev/", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": "0.2.0", "description": "Open-source forced aligner for more than 1,000 languages, 102 of them built in.", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/ciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": ["https://github.com/moglearn/ciada"]}</script>
 </head>
 <body class="home">
 <header class="top"><div class="in">
-  <a class="name" href="./" aria-label="Ciada, home"><img src="assets/logo-light.svg" alt="Ciada"></a>
+  <a class="name" href="./" aria-label="Ciada, home"><img src="assets/logo-light.svg" alt="Ciada" width="92" height="21"></a>
   <nav class="nav" aria-label="Site"><a href="demo/">Demo</a><a href="benchmarks/">Benchmarks</a><a href="languages/">Languages</a><a href="docs/">Docs</a></nav>
   <div class="acts"><a class="pill small light" href="https://github.com/moglearn/ciada" aria-label="Ciada on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a></div>
 </div></header>
 <main>
 <section class="band sun hero"><div class="in">
 <h1>Pretty good forced alignment</h1>
-<div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a><button class="pill light copy" type="button" data-text="pip install ciada"><code>pip install ciada</code></button></div>
+<div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a><button class="pill light copy" type="button" data-text="pip install ciada" aria-label="Copy pip install ciada"><code>pip install ciada</code></button></div>
 <ul class="figs"><li><b>51%</b><span>fewer errors than MFA on noisy audio</span></li><li><b>1,000+</b><span>languages, 102 built in</span></li><li><b>0</b><span>pronunciation dictionaries needed</span></li><li><b>21 MB</b><span>one model for every language</span></li><li><b>330×</b><span>real time on a laptop CPU</span></li></ul>
 </div></section>
 
 <section class="band"><div class="in">
 <h2>The most accurate <span class="whole">open-source</span> forced aligner</h2>
 <div class="split"><p class="big">Ciada misplaces <b>37% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
-<p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed 82.4% of word edges within 25 milliseconds of the marks, and MFA 72.1%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of 570 of the recordings. <a href="benchmarks/">How it was measured</a></p></div>
+<p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed 82.4% of word edges within 25 milliseconds of the marks, and MFA 72.1%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of 570 of the recordings. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
 <div class="dots">
 <p class="what">Word edges within 25 ms of the reference. The axis starts at 50%.</p>
 <div class="duo"><p><b>82.4%</b><span><i class="own"></i>Ciada</span></p><p><b>72.1%</b><span><i></i>Montreal Forced Aligner 3.4.5</span></p></div>
@@ -48,14 +53,14 @@
 <section class="band"><div class="in">
 <h2>Resilient to noise</h2>
 <div class="split"><p class="big">With people talking in the background, MFA loses 14 points. Ciada loses 4.</p>
-<p>570 recordings in ten languages, with noise 10 dB under the speaker. The figures are the share of word edges within 25 milliseconds. Ciada was trained with these kinds of noise added, and the other two were used as released. <a href="benchmarks/">Every language</a></p></div>
+<p>570 recordings in ten languages, with noise 10 dB below the speaker. The figures are the share of word edges within 25 milliseconds. Ciada was trained with these kinds of noise added, and the other two were used as released. <a href="benchmarks/#noise">Results by language</a></p></div>
 <svg class="slope" viewBox="0 0 1200 520" role="img" aria-label="Share of word edges within 25 ms: Ciada clean 82.2%, people talking 77.8%, hiss 79.4%; Meta MMS aligner clean 41.1%, people talking 40.0%, hiss 40.4%; Montreal Forced Aligner clean 71.8%, people talking 57.4%, hiss 55.4%"><line class="up" x1="10" x2="10" y1="30" y2="470"/><text class="at" x="10" y="504" text-anchor="start">Clean</text><line class="up" x1="470" x2="470" y1="30" y2="470"/><text class="at" x="470" y="504" text-anchor="middle">People talking</text><line class="up" x1="930" x2="930" y1="30" y2="470"/><text class="at" x="930" y="504" text-anchor="middle">Hiss</text><path class="ln" pathLength="1" d="M10.0 140.8L470.0 250.8L930.0 266.0"/><circle class="pt" cx="10.0" cy="140.8" r="6"/><text class="v" x="10.0" y="124.8" text-anchor="start">71.8</text><circle class="pt" cx="470.0" cy="250.8" r="6"/><text class="v" x="470.0" y="234.8" text-anchor="middle">57.4</text><circle class="pt" cx="930.0" cy="266.0" r="6"/><text class="v" x="930.0" y="250.0" text-anchor="end">55.4</text><text class="nm" x="956" y="273.0">Montreal Forced Aligner</text><path class="ln" pathLength="1" d="M10.0 375.2L470.0 383.6L930.0 380.6"/><circle class="pt" cx="10.0" cy="375.2" r="6"/><text class="v" x="10.0" y="359.2" text-anchor="start">41.1</text><circle class="pt" cx="470.0" cy="383.6" r="6"/><text class="v" x="470.0" y="367.6" text-anchor="middle">40.0</text><circle class="pt" cx="930.0" cy="380.6" r="6"/><text class="v" x="930.0" y="364.6" text-anchor="end">40.4</text><text class="nm" x="956" y="387.6">Meta MMS aligner</text><path class="ln own" pathLength="1" d="M10.0 61.4L470.0 95.0L930.0 82.8"/><circle class="pt own" cx="10.0" cy="61.4" r="9"/><text class="v own" x="10.0" y="41.4" text-anchor="start">82.2</text><circle class="pt own" cx="470.0" cy="95.0" r="9"/><text class="v own" x="470.0" y="75.0" text-anchor="middle">77.8</text><circle class="pt own" cx="930.0" cy="82.8" r="9"/><text class="v own" x="930.0" y="62.8" text-anchor="end">79.4</text><text class="nm own" x="956" y="89.8">Ciada</text></svg><svg class="slope slim" viewBox="0 0 420 430" role="img" aria-label="Share of word edges within 25 ms: Ciada clean 82.2%, people talking 77.8%, hiss 79.4%; Meta MMS aligner clean 41.1%, people talking 40.0%, hiss 40.4%; Montreal Forced Aligner clean 71.8%, people talking 57.4%, hiss 55.4%"><line class="up" x1="10" x2="10" y1="20" y2="380"/><text class="at" x="10" y="414" text-anchor="start">Clean</text><line class="up" x1="208" x2="208" y1="20" y2="380"/><text class="at" x="208" y="414" text-anchor="middle">People talking</text><line class="up" x1="406" x2="406" y1="20" y2="380"/><text class="at" x="406" y="414" text-anchor="end">Hiss</text><path class="ln" pathLength="1" d="M10.0 111.6L208.0 200.6L406.0 213.0"/><circle class="pt" cx="10.0" cy="111.6" r="6"/><text class="v" x="10.0" y="95.6" text-anchor="start">71.8</text><circle class="pt" cx="208.0" cy="200.6" r="6"/><text class="v" x="208.0" y="184.6" text-anchor="middle">57.4</text><circle class="pt" cx="406.0" cy="213.0" r="6"/><text class="v" x="406.0" y="197.0" text-anchor="end">55.4</text><text class="nm" x="406" y="243.0" text-anchor="end">Montreal Forced Aligner</text><path class="ln" pathLength="1" d="M10.0 301.4L208.0 308.2L406.0 305.7"/><circle class="pt" cx="10.0" cy="301.4" r="6"/><text class="v" x="10.0" y="285.4" text-anchor="start">41.1</text><circle class="pt" cx="208.0" cy="308.2" r="6"/><text class="v" x="208.0" y="292.2" text-anchor="middle">40.0</text><circle class="pt" cx="406.0" cy="305.7" r="6"/><text class="v" x="406.0" y="289.7" text-anchor="end">40.4</text><text class="nm" x="406" y="335.7" text-anchor="end">Meta MMS aligner</text><path class="ln own" pathLength="1" d="M10.0 47.3L208.0 74.5L406.0 64.6"/><circle class="pt own" cx="10.0" cy="47.3" r="9"/><text class="v own" x="10.0" y="27.3" text-anchor="start">82.2</text><circle class="pt own" cx="208.0" cy="74.5" r="9"/><text class="v own" x="208.0" y="54.5" text-anchor="middle">77.8</text><circle class="pt own" cx="406.0" cy="64.6" r="9"/><text class="v own" x="406.0" y="44.6" text-anchor="end">79.4</text><text class="nm own" x="406" y="94.6" text-anchor="end">Ciada</text></svg>
 </div></section>
 
 <section class="band"><div class="in">
 <h2>Fast, without a GPU</h2>
-<div class="split"><p class="big">Half an hour of speech takes 5.4 seconds on a laptop.</p>
-<p>The figures are times real time on the processor of an Apple M3 Pro laptop. Ciada ran several recordings at once here. One at a time, it reaches 197×. MFA spends most of this short test starting up, so on a large collection the gap to it is about double. <a href="benchmarks/">How it was timed</a></p></div>
+<div class="split"><p class="big">Half an hour of speech takes 5.4&nbsp;seconds on a laptop.</p>
+<p>The figures are times real time on the processor of an Apple M3 Pro laptop. Ciada ran several recordings at once here. One at a time, it reaches 197×. MFA spends most of this short test starting up, so on a large collection the gap to it is about double. <a class="whole" href="benchmarks/#speed">How it was timed</a></p></div>
 <ul class="rates"><li><p><b>330×</b> Ciada</p><i style="width:100.00%"></i></li><li><p><b>45×</b> Montreal Forced Aligner</p><i style="width:13.64%"></i></li><li><p><b>39×</b> WhisperX</p><i style="width:11.82%"></i></li><li><p><b>20×</b> Meta MMS aligner</p><i style="width:6.06%"></i></li><li><p><b>19×</b> Qwen3-ForcedAligner</p><i style="width:5.76%"></i></li></ul>
 </div></section>
 
@@ -71,7 +76,7 @@
 <h2>One 21 MB package, 102 languages</h2>
 <div class="split"><p class="big">Every model is inside the package. It runs offline on an ordinary CPU.</p>
 <p>Size of the models. MFA and WhisperX need another one for each language.</p></div>
-<ul class="rates"><li><p><b>21 MB</b> Ciada, every language</p><i style="width:1.14%"></i></li><li><p><b>93 MB</b> Montreal Forced Aligner, English</p><i style="width:5.07%"></i></li><li><p><b>378 MB</b> WhisperX, English</p><i style="width:20.59%"></i></li><li><p><b>1.26 GB</b> Meta MMS aligner</p><i style="width:68.74%"></i></li><li><p><b>1.84 GB</b> Qwen3-ForcedAligner</p><i style="width:100.00%"></i></li></ul>
+<ul class="rates"><li><p><b>21 MB</b> Ciada, every language</p><i style="width:1.14%"></i></li><li><p><b>93 MB</b> MFA, English</p><i style="width:5.07%"></i></li><li><p><b>378 MB</b> WhisperX, English</p><i style="width:20.59%"></i></li><li><p><b>1.26 GB</b> Meta MMS aligner</p><i style="width:68.74%"></i></li><li><p><b>1.84 GB</b> Qwen3-ForcedAligner</p><i style="width:100.00%"></i></li></ul>
 </div></section>
 
 <section class="band"><div class="in">
@@ -546,7 +551,7 @@ werden.,4.7363,5.0446,0.0094,0.0149,true,v e r d ə n</pre><pre hidden tabindex=
 <a class="to-lo" href="https://github.com/moglearn/ciada" aria-label="Ciada on GitHub"></a><a class="to-up" href="https://pronunciada.dev/" aria-label="Pronunciada"></a></div>
 </div></section>
 
-<section class="band sun last"><div class="in"><h2>Align your first recording</h2><div class="pills"><button class="pill light copy" type="button" data-text="pip install ciada"><code>pip install ciada</code></button><a class="pill dark" href="docs/">Read the docs</a></div></div></section>
+<section class="band sun last"><div class="in"><h2>Align your first recording</h2><div class="pills"><button class="pill light copy" type="button" data-text="pip install ciada" aria-label="Copy pip install ciada"><code>pip install ciada</code></button><a class="pill dark" href="docs/">Read the docs</a></div></div></section>
 <script type="module">
 const p = [...document.querySelectorAll(".outs .pick button")], t = document.querySelectorAll(".outs pre");
 p.forEach((b, i) => b.onclick = () => p.forEach((c, k) => { c.setAttribute("aria-pressed", k === i); t[k].hidden = k !== i; }));

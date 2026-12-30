@@ -5,6 +5,7 @@ site/samples. The navigation links only to pages.
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import re
@@ -24,6 +25,7 @@ NAMES = json.loads((ROOT / "docs/languages.json").read_text(encoding="utf-8"))
 AVG, SETS, SPEED = B["average"], sorted(B["sets"], key=lambda r: -r["ciada"]), B["speed"]
 PAGES = (("demo", "Demo"), ("benchmarks", "Benchmarks"), ("languages", "Languages"), ("docs", "Docs"))
 esc = html.escape
+STYLE = hashlib.sha256((SITE / "assets/site.css").read_bytes()).hexdigest()[:8]  # in its address, so that browsers may keep the file (site/_headers)
 GH = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>'
 COPY = """<script>document.querySelectorAll(".copy").forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.text).then(()=>{b.classList.add("done");setTimeout(()=>b.classList.remove("done"),1600)}).catch(()=>{}))</script>"""
 # A chart below the window waits (.wait in site.css) and is drawn once, when a reader comes to it. Without this script every chart is simply there.
@@ -41,6 +43,7 @@ def page(path: str, title: str, desc: str, body: str, head: str = "", cls: str =
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="{"#ffd60a" if cls == "home" else "#fdfdfb"}">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
 <meta property="og:title" content="{esc(title)}">
@@ -48,6 +51,10 @@ def page(path: str, title: str, desc: str, body: str, head: str = "", cls: str =
 <meta property="og:type" content="website">
 <meta property="og:url" content="{URL}{path}">
 <meta property="og:image" content="{URL}assets/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ciada: {esc(TITLE[0].lower() + TITLE[1:])}">
+<meta property="og:site_name" content="Ciada">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="{URL}{path}">
 <link rel="icon" href="{up}assets/favicon.svg" type="image/svg+xml">
@@ -56,11 +63,11 @@ def page(path: str, title: str, desc: str, body: str, head: str = "", cls: str =
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&family=Geist+Mono:wght@400..500&family=Inter:opsz,wght@14..32,400..600&display=swap" rel="stylesheet" crossorigin>
-<link rel="stylesheet" href="{up}assets/site.css">
+<link rel="stylesheet" href="{up}assets/site.css?v={STYLE}">
 {head}</head>
 <body{f' class="{cls}"' if cls else ""}>
 <header class="top"><div class="in">
-  <a class="name" href="{up or "./"}" aria-label="Ciada, home"><img src="{up}assets/logo-light.svg" alt="Ciada"></a>
+  <a class="name" href="{up or "./"}" aria-label="Ciada, home"><img src="{up}assets/logo-light.svg" alt="Ciada" width="92" height="21"></a>
   <nav class="nav" aria-label="Site">{links}</nav>
   <div class="acts"><a class="pill small light" href="{GITHUB}" aria-label="Ciada on GitHub">{GH}GitHub</a></div>
 </div></header>
@@ -82,7 +89,7 @@ def page(path: str, title: str, desc: str, body: str, head: str = "", cls: str =
 
 
 def install(cls: str = "light") -> str:
-    return f'<button class="pill {cls} copy" type="button" data-text="pip install ciada"><code>pip install ciada</code></button>'
+    return f'<button class="pill {cls} copy" type="button" data-text="pip install ciada" aria-label="Copy pip install ciada"><code>pip install ciada</code></button>'
 
 
 LOW, HIGH = 50, 100
@@ -204,21 +211,21 @@ def home() -> None:
 <section class="band"><div class="in">
 <h2>{BEST.replace('open-source', '<span class="whole">open-source</span>')}</h2>
 <div class="split"><p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
-<p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. <a href="benchmarks/">How it was measured</a></p></div>
+<p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
 {dots(sources=False)}
 </div></section>
 
 {boards()}<section class="band"><div class="in">
 <h2>Resilient to noise</h2>
 <div class="split"><p class="big">With people talking in the background, MFA loses {noise["clean"]["mfa"] - noise["chatter"]["mfa"]:.0f} points. Ciada loses {noise["clean"]["ciada"] - noise["chatter"]["ciada"]:.0f}.</p>
-<p>{B["noise"]["clips"]} recordings in ten languages, with noise 10 dB under the speaker. The figures are the share of word edges within 25 milliseconds. Ciada was trained with these kinds of noise added, and the other two were used as released. <a href="benchmarks/">Every language</a></p></div>
+<p>{B["noise"]["clips"]} recordings in ten languages, with noise 10 dB below the speaker. The figures are the share of word edges within 25 milliseconds. Ciada was trained with these kinds of noise added, and the other two were used as released. <a href="benchmarks/#noise">Results by language</a></p></div>
 {slope()}{slope(True)}
 </div></section>
 
 <section class="band"><div class="in">
 <h2>Fast, without a GPU</h2>
-<div class="split"><p class="big">Half an hour of speech takes {SPEED["rows"][0]["seconds"]} seconds on a laptop.</p>
-<p>The figures are times real time on the processor of an Apple M3 Pro laptop. Ciada ran several recordings at once here. One at a time, it reaches {SPEED["rows"][1]["times"]}×. MFA spends most of this short test starting up, so on a large collection the gap to it is about double. <a href="benchmarks/">How it was timed</a></p></div>
+<div class="split"><p class="big">Half an hour of speech takes {SPEED["rows"][0]["seconds"]}&nbsp;seconds on a laptop.</p>
+<p>The figures are times real time on the processor of an Apple M3 Pro laptop. Ciada ran several recordings at once here. One at a time, it reaches {SPEED["rows"][1]["times"]}×. MFA spends most of this short test starting up, so on a large collection the gap to it is about double. <a class="whole" href="benchmarks/#speed">How it was timed</a></p></div>
 {speed()}</div></section>
 
 <section class="band"><div class="in">
@@ -266,7 +273,7 @@ const p = [...document.querySelectorAll(".outs .pick button")], t = document.que
 p.forEach((b, i) => b.onclick = () => p.forEach((c, k) => {{ c.setAttribute("aria-pressed", k === i); t[k].hidden = k !== i; }}));
 </script>"""
     ld = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ciada", "url": URL, "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": ciada.__version__,
-          "description": "Open-source forced aligner for 102 languages.", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/ciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": [GITHUB]}
+          "description": "Open-source forced aligner for more than 1,000 languages, 102 of them built in.", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/ciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": [GITHUB]}
     page("", f"Ciada: {TITLE[0].lower()}{TITLE[1:]}", "The most accurate open-source forced aligner across languages. 1,000+ languages, no dictionaries, one 21 MB model.", body, f'<script type="application/ld+json">{json.dumps(ld)}</script>\n', "home")
 
 
@@ -303,7 +310,7 @@ def demo() -> None:
 
 
 def benchmarks() -> None:
-    fast = f"""<section><div class="intro"><h2>Speed</h2><p>{esc(SPEED["how"])}</p></div>
+    fast = f"""<section id="speed"><div class="intro"><h2>Speed</h2><p>{esc(SPEED["how"])}</p></div>
 <div class="scroll"><table><thead><tr><th>System</th><th class="n">Time for {SPEED["minutes"]} minutes of speech</th><th class="n">RTFx</th><th class="n">Peak memory of one process</th></tr></thead><tbody>
 {"".join(f'<tr><td>{esc(r["name"])}</td><td class="n">{r["seconds"]} s{r.get("of", "")}</td><td class="n">{r["times"]}×</td><td class="n">{r["memory"]}</td></tr>' for r in SPEED["rows"])}</tbody></table></div></section>"""
     u, by = B["unseen"], {r["key"]: r for r in B["noise"]["rows"]}
@@ -311,7 +318,7 @@ def benchmarks() -> None:
     q, own = B["noise"], (("ciada", "Ciada"), ("mfa", "MFA"), ("mms", "Meta"))
     heads = "".join(f'<th class="n">{esc(r["name"]) + ", " if k == "ciada" else ""}{n}</th>' for r in q["rows"] for k, n in own)
     limits = "".join(f'<tr><td>{n}, {r["name"][0].lower() + r["name"][1:]}</td>{"".join(f'<td class="n">{v}</td>' for v in r["within"][k])}</tr>' for r in q["rows"] for k, n in own)
-    loud = f"""<section><div class="intro"><h2>Resilient to noise</h2><p>In noise, Ciada loses {lost("ciada", "hiss")} to {lost("ciada", "chatter")} points and MFA loses {lost("mfa", "chatter")} to {lost("mfa", "hiss")}. Meta’s aligner is stable, from a clean score of {by["clean"]["mms"]}%. Over both kinds of noise, Ciada misplaces {fewer_in_noise()}% fewer word edges than MFA.</p><p>{esc(q["how"])}</p><p>{esc(q["mms"])}</p></div>
+    loud = f"""<section id="noise"><div class="intro"><h2>Resilient to noise</h2><p>In noise, Ciada loses {lost("ciada", "hiss")} to {lost("ciada", "chatter")} points and MFA loses {lost("mfa", "chatter")} to {lost("mfa", "hiss")}. Meta’s aligner is stable, from a clean score of {by["clean"]["mms"]}%. Over both kinds of noise, Ciada misplaces {fewer_in_noise()}% fewer word edges than MFA.</p><p>{esc(q["how"])}</p><p>{esc(q["mms"])}</p></div>
 <div class="scroll"><table><thead><tr><th>Language</th>{heads}</tr></thead><tbody>
 {"".join(f'<tr><td>{esc(k)}</td>{"".join(f'<td class="n">{v}</td>' for v in vs)}</tr>' for k, vs in q["sets"])}
 <tr><td><b>Average of {q["languages"]}</b></td>{"".join(f'<td class="n"><b>{r[k]}</b></td>' for r in q["rows"] for k, _ in own)}</tr></tbody></table></div>
@@ -326,7 +333,7 @@ def benchmarks() -> None:
 {loud}
 {new}
 {fast}
-<section style="margin-bottom:96px"><div class="intro"><h2>Method</h2>
+<section id="method" style="margin-bottom:96px"><div class="intro"><h2>Method</h2>
 {"".join(f"<p>{esc(t)}</p>" for t in B["method"])}
 <p><a href="{GITHUB}/blob/main/docs/TRAINING-DATA.md">Training data</a> lists the sets that influenced any choices.</p></div></section>"""
     page("benchmarks/", "Ciada benchmarks", f"Ciada places {AVG['ciada']}% of word edges within 25 ms of the reference on ten independently marked sets. The Montreal Forced Aligner places {AVG['mfa']}%.", body)
@@ -350,14 +357,14 @@ def languages() -> None:
 <section><div class="intro"><h2>Unseen languages</h2>
 <p>On seven languages outside its training data, Ciada places {u["ciada"]}% of word edges within 25 milliseconds. Meta’s aligner, a 1.26 GB model for over 1,100 languages, places {u["mms"]:.1f}%.</p></div>
 {dots([{**r, "set": r["where"], "what": ""} for r in u["rows"]], {"ciada": u["ciada"], "mms": u["mms"]}, ("mms", "Meta MMS", "Meta MMS aligner"), 20, 95)}
-<p class="note" style="margin-top:22px">{u["clips"]} field recordings from <a href="https://doreco.huma-num.fr/">DoReCo</a>, with word times corrected by hand. Some settings, such as the sound assigned to each letter, were chosen with these recordings in view, so results on a new language may be slightly lower. Meta’s marks tend to begin late and end early. Within 100 ms, it reaches {u["within"]["mms"][2]}% and Ciada {u["within"]["ciada"][2]:.1f}%.</p></section>
+<p class="note" style="margin-top:22px">{u["clips"]} field recordings from <a href="https://doreco.info/">DoReCo</a>, with word times corrected by hand. Some settings, such as the sound assigned to each letter, were chosen with these recordings in view, so results on a new language may be slightly lower. Meta’s marks tend to begin late and end early. Within 100 ms, it reaches {u["within"]["mms"][2]}% and Ciada {u["within"]["ciada"][2]:.1f}%.</p></section>
 
 <section style="margin-bottom:96px"><div class="intro"><h2>{len(NAMES)} supported languages</h2>
 <p>Ciada includes spelling rules for these languages. A black dot marks the {len(seen)} tested against word edges that people placed or corrected. For the others, only the fit between the reading and real recordings has been checked. <a href="{GITHUB}/blob/main/docs/LANGUAGES.md">Details by language</a></p></div>
 <ul class="all">{items}</ul>
 <div class="intro" style="margin:56px 0 0"><p>{", ".join(f"{esc(NAMES[c][0])} (<code>{more[c]}</code>)" for c in list(more)[:3])} and {esc(NAMES["th"][0])} (<code>{more["th"]}</code>) need an additional package. So do unlisted languages in other scripts (<code>ciada[any]</code>).</p>
 <p>Arabic, Urdu, Persian, Pashto, Sindhi and Hebrew are written without short vowels, so Ciada infers them from the recording. Accuracy is lower where spelling is far from sound, as in Danish, Irish, Welsh and Norwegian.</p></div></section>"""
-    page("languages/", "One model for every language", f"Ciada aligns any written language with one {SIZE_MB} MB model and no dictionary: {u['ciada']}% of word edges within 25 ms on seven languages outside its training data, and {len(NAMES)} supported languages.", body)
+    page("languages/", "Ciada languages: one model for every language", f"Ciada aligns any written language with one {SIZE_MB} MB model and no dictionary: {u['ciada']}% of word edges within 25 ms on seven languages outside its training data, and {len(NAMES)} supported languages.", body)
 
 
 def docs() -> None:
@@ -372,7 +379,7 @@ def docs() -> None:
 
     first, *rest = (ROOT / "docs/GUIDE.md").read_text(encoding="utf-8").split("\n## ")
     _, lead, install = first.split("\n\n", 2)
-    rows = "".join(f"<div><h3>{text(h)}</h3><div>{blocks(b)}</div></div>\n" for h, b in [("Install", install)] + [r.split("\n", 1) for r in rest])
+    rows = "".join(f"<div><h2 id=\"{re.sub(r'[^a-z0-9]+', '-', h.lower()).strip('-')}\">{text(h)}</h2><div>{blocks(b)}</div></div>\n" for h, b in [("Install", install)] + [r.split("\n", 1) for r in rest])
     body = f"""
 <section style="margin-bottom:96px"><h1>Docs</h1>
 <p class="lead">{text(lead)}</p>
@@ -407,5 +414,7 @@ if __name__ == "__main__":
         engine(sys.argv[sys.argv.index("--wheel") + 1])
     (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {URL}sitemap.xml\n")
     (SITE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(f"<url><loc>{URL}{p}</loc></url>" for p in ["", *(k + "/" for k, _ in PAGES)]) + "</urlset>\n")
-    (SITE / "_headers").write_text("/demo/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n/engine/*\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Resource-Policy: same-origin\n")
+    (SITE / "_headers").write_text("/demo/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n/engine/*\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Resource-Policy: same-origin\n"
+        "/assets/site.css\n  Cache-Control: public, max-age=31536000, immutable\n"
+        + "".join(f"/assets/{n}\n  Cache-Control: public, max-age=604800\n" for n in ("logo-light.svg", "pronunciada-field.jpg", "through-github.jpg", "through-pronunciada.jpg")))
     print("site built")

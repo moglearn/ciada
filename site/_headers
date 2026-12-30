@@ -4,3 +4,13 @@
 /engine/*
   Cross-Origin-Embedder-Policy: require-corp
   Cross-Origin-Resource-Policy: same-origin
+/assets/site.css
+  Cache-Control: public, max-age=31536000, immutable
+/assets/logo-light.svg
+  Cache-Control: public, max-age=604800
+/assets/pronunciada-field.jpg
+  Cache-Control: public, max-age=604800
+/assets/through-github.jpg
+  Cache-Control: public, max-age=604800
+/assets/through-pronunciada.jpg
+  Cache-Control: public, max-age=604800
