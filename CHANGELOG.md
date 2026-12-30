@@ -5,7 +5,7 @@
 - A smaller package: 12.8 MB to download instead of 18, and 15 MB of models instead of 21. Word times are the same to the millisecond on 200 recordings in ten languages, clean and in noise. The spelling model, which reads names and new words, is now kept in 8 bits: it agrees with its dictionary on 83.62 % of 20,000 words, where it was 83.66 %.
 - Recordings with more than about a minute of silence, noise or other speech that the text does not have: words are no longer placed inside that stretch. In our checks with 70 to 420 seconds of it, half of the words next to it could end up there.
 - Recordings under 30 seconds in which a sentence of the text is missing, or in which the text is read twice: the words that were said keep their places. Before, only longer recordings were checked for this.
-- Seconds of quiet hiss before or after the speech no longer move words or lower their scores.
+- Seconds of quiet hiss before or after the speech no longer move words or lower their scores. Speech that loud noise hides from the speech model is never taken for such silence.
 - Japanese: a number in digits followed later in the sentence by a number word (10時に東京駅で十分) no longer takes the readings of the words between them.
 - Letters taken apart into their marks, as in file names on a Mac, read like whole ones. Korean text in this form could not be read before.
 - Turkish and Azerbaijani: the capital I is read as ı.

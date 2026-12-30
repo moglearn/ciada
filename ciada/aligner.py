@@ -24,6 +24,7 @@ from .text import OTHER_WAYS, arabic_words, fill_unreadable, insert_vowels, numb
 from .text.marks import half_width, with_marks
 
 MOST_SOUNDS = 50  # sounds a second: twice the fastest speech
+FAST = 20  # sounds a second: read speech has 8 to 15
 TOO_SHORT = "the recording is too short for this text"
 INSIDE = 0.5  # seconds: this far inside speech that the text does not have, no word of the text is said
 AROUND = 50  # rows (1 s) of audio on either side of a piece that the networks also hear
@@ -608,6 +609,10 @@ def align(
             lp, layers = speech.default()(wav)
             mel, spelled = prepared.result()
     a, b = _speech_only(lp, len(wav), mel)
+    if b - a < len(wav):
+        sounds = word_sounds if language is None else read(words, language, lp, spelled)
+        if sum(len(w) for w in sounds) > (b - a) / SAMPLE_RATE * FAST:
+            a, b = 0, len(wav)  # in much noise the speech model may hear one word of twenty: the rest is there all the same
     if b - a < len(wav):
         wav = wav[a:b]
         del lp, layers, mel

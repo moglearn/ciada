@@ -427,6 +427,16 @@ def test_long_silence_at_the_ends_is_taken_off_and_the_times_moved_back():
     assert (r.words[0].start, r.words[0].sounds[0].end, r.uncovered) == (20.0, 20.5, [(21.0, 22.0)])
 
 
+def test_speech_that_noise_hides_from_the_speech_model_is_not_taken_off(monkeypatch):
+    """In loud noise it was sure of one word in the middle only, and the rest of a sentence of 15 seconds was cut off as silence."""
+    wav, seen = _voice(12), []
+    monkeypatch.setattr(aligner, "_speech_only", lambda lp, n, mel=None: seen.append(n) or (32000, 72000))
+    many = ciada.align((wav, 16000), [str(k) for k in range(20)], sounds=[["m", "a", "l", "i"]] * 20)
+    assert many.words[0].start < 2 and many.words[-1].end > 4.5  # 80 sounds do not fit in 2.5 s
+    few = ciada.align((wav, 16000), ["a", "b"], sounds=[["m", "a"], ["l", "i"]])
+    assert few.words[0].start >= 2 and few.words[-1].end <= 4.5 and len(seen) == 2
+
+
 def test_sounds_imagined_in_a_hiss_do_not_count_as_speech():
     lp = _heard(range(100, 200), 2200)  # 44 s, speech from 2 to 4 s
     mel = np.random.default_rng(0).normal(3, 0.1, (8800, 40)).astype(np.float32)
