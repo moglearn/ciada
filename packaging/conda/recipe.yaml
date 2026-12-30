@@ -2,7 +2,7 @@
 schema_version: 1
 
 context:
-  version: "0.2.0"
+  version: "0.3.0"
 
 package:
   name: ciada
@@ -10,7 +10,7 @@ package:
 
 source:
   url: https://files.pythonhosted.org/packages/source/c/ciada/ciada-${{ version }}.tar.gz
-  sha256: b8cdf8604d60851685f59e5276f243c9300ecf14ebea2ec24a55b444f89b6550
+  sha256: 0000000000000000000000000000000000000000000000000000000000000000  # of the file on PyPI, filled in after the release
 
 build:
   number: 0

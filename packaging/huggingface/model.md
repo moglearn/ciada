@@ -8,7 +8,7 @@ language: @CODES@
 
 # Ciada
 
-Pretty good forced alignment. Give Ciada a recording and its transcript, and it finds when every word and every sound starts and ends. It covers 1,000+ languages, 102 of them built in, takes 21 MB in all, and runs offline on a CPU.
+Pretty good forced alignment. Give Ciada a recording and its transcript, and it finds when every word and every sound starts and ends. It covers 1,000+ languages, 102 of them built in, takes 15 MB in all, and runs offline on a CPU.
 
 ```sh
 pip install ciada

@@ -31,7 +31,7 @@ function mixed(channels) {
 }
 
 /** options: wheel, the address of the Ciada package; progress, called with 0 to 1 while it loads. */
-export async function load({ wheel = new URL("./ciada-0.2.0-py3-none-any.whl", import.meta.url).href, progress = () => {} } = {}) {
+export async function load({ wheel = new URL("./ciada-0.3.0-py3-none-any.whl", import.meta.url).href, progress = () => {} } = {}) {
   if (!self.crossOriginIsolated) throw new Error("Ciada needs a page served with Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp");
   const python = new Worker(new URL("./python.js", import.meta.url), { type: "module" });
   const models = new Worker(new URL("./models.js", import.meta.url), { type: "module" });

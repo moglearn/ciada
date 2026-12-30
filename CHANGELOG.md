@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.3.0
 
 - A smaller package: 12.8 MB to download instead of 18, and 15 MB of models instead of 21. Word times are the same to the millisecond on 200 recordings in ten languages, clean and in noise. The spelling model, which reads names and new words, is now kept in 8 bits: it agrees with its dictionary on 83.62 % of 20,000 words, where it was 83.66 %.
 - Recordings with more than about a minute of silence, noise or other speech that the text does not have: words are no longer placed inside that stretch. In our checks with 70 to 420 seconds of it, half of the words next to it could end up there.
