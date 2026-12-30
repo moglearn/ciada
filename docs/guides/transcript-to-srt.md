@@ -47,7 +47,7 @@ The <00:00:01.313>Internet <00:00:01.696>combines <00:00:02.198>elements …
 
 ## When the script and the video differ
 
-In recordings longer than 30 seconds, passages that were never read get no subtitle, and speech that is not in the script is skipped. If the script belongs to another recording, `ciada` says so.
+Sentences that were never read get no subtitle, and speech that is not in the script is skipped. If the script belongs to another recording, `ciada` says so.
 
 ## Many videos
 

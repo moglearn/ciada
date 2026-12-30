@@ -52,7 +52,7 @@ def page(path: str, title: str, desc: str, body: str, head: str = "", cls: str =
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{URL}{path}">
-<meta property="og:image" content="{URL}assets/preview.jpg">
+<meta property="og:image" content="{URL}assets/preview-15.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Ciada: {esc(TITLE[0].lower() + TITLE[1:])}">
@@ -136,7 +136,7 @@ def through(page: str) -> str:
 
 BRIDGE = ("Pronunciada is built on Ciada", "Pronunciada scores pronunciation for language learners. It uses Ciada to find every sound in the recording, and then scores each one.")
 A = json.loads((ROOT / "docs/abilities.json").read_text(encoding="utf-8"))
-SIZE_MB = 21
+SIZE_MB = 15
 BEST = "The most accurate open-source forced aligner"
 TITLE = "Pretty good forced alignment"
 LISTED = ROOT / ("build" if "--draft" in sys.argv else "docs") / "leaderboards.json"  # tables kept by other people; `site.py --draft` reads a local draft
@@ -277,7 +277,7 @@ p.forEach((b, i) => b.onclick = () => p.forEach((c, k) => {{ c.setAttribute("ari
 </script>"""
     ld = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ciada", "url": URL, "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows", "softwareVersion": ciada.__version__,
           "description": "Open-source forced aligner for more than 1,000 languages, 102 of them built in.", "license": "https://www.apache.org/licenses/LICENSE-2.0", "downloadUrl": "https://pypi.org/project/ciada/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": [GITHUB]}
-    page("", f"Ciada: {TITLE[0].lower()}{TITLE[1:]}", "The most accurate open-source forced aligner across languages. 1,000+ languages, no dictionaries, one 21 MB model.", body, GOOGLE + f'<script type="application/ld+json">{json.dumps(ld)}</script>\n', "home")
+    page("", f"Ciada: {TITLE[0].lower()}{TITLE[1:]}", "The most accurate open-source forced aligner across languages. 1,000+ languages, no dictionaries, one 15 MB model.", body, GOOGLE + f'<script type="application/ld+json">{json.dumps(ld)}</script>\n', "home")
 
 
 def shown(a) -> str:
@@ -314,7 +314,7 @@ def demo() -> None:
 <div class="view"><div class="scroll" id="words"><table><thead><tr><th>Word</th><th class="n">Start</th><th class="n">End</th><th class="n">Margin</th><th>Sounds</th></tr></thead><tbody></tbody></table></div><pre id="file-text" hidden tabindex="0"></pre><p id="none" hidden>The result will appear here.</p></div>
 <div class="pills save" hidden><button class="pill small light" id="copy" type="button">Copy</button><a class="pill small light" id="save">Download</a></div></div>
 </div>
-<p class="note">Aligning live downloads about 32 MB the first time. For a language that is not listed, choose “Another language”. Japanese, Thai and Cantonese require the Python package.</p>
+<p class="note">Aligning live downloads about 27 MB the first time. For a language that is not listed, choose “Another language”. Japanese, Thai and Cantonese require the Python package.</p>
 </section>
 <script type="module" src="demo.js"></script>"""
     page("demo/", "Forced alignment online: Ciada in your browser", "Align a recording with its transcript online, word by word. Free, and it runs in your browser, so nothing is uploaded.", body, '<link rel="preload" href="../samples/en.json" as="fetch" crossorigin>\n')

@@ -216,12 +216,12 @@ def icon(size: int, file: str) -> None:
 
 if __name__ == "__main__":
     jobs = [
-        (hero, "cover.svg", False), (hero, "cover-compact.svg", True),
-        (card, "site/assets/preview.jpg"),
+        (hero, "cover-15.svg", False), (hero, "cover-15-compact.svg", True),
+        (card, "site/assets/preview-15.jpg"),
         (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
         (wall, "names.png", 1000, 20, 76, 54), (wall, "names-compact.png", 620, 22, 58, 40),
-        (light, "speed.png", 1000), (light, "speed-compact.png", 520),
+        (light, "speed-15.png", 1000), (light, "speed-15-compact.png", 520),
         (features, "abilities.png", 1000), (features, "abilities-compact.png", 520),
         (pair, "pair.png", 1000, 2.4), (pair, "pair-compact.png", 620, 1.1),
         (icon, 192, "icon-192.png"), (icon, 180, "apple-touch-icon.png"),

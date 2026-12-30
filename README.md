@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://github.com/moglearn/ciada">
     <picture>
-      <source media="(max-width: 610px)" srcset="docs/assets/cover-compact.svg">
-      <img src="docs/assets/cover.svg" width="100%" alt="Ciada. Pretty good forced alignment. 37% fewer misplaced word edges than MFA. 330 times real time on a laptop CPU. 1,000+ languages, 102 built in. 21 MB, one model for every language.">
+      <source media="(max-width: 610px)" srcset="docs/assets/cover-15-compact.svg">
+      <img src="docs/assets/cover-15.svg" width="100%" alt="Ciada. Pretty good forced alignment. 37% fewer misplaced word edges than MFA. 330 times real time on a laptop CPU. 1,000+ languages, 102 built in. 15 MB, one model for every language.">
     </picture>
   </a>
 </p>
@@ -49,8 +49,8 @@ Ciada next to the Montreal Forced Aligner (MFA), the field's standard, and three
 
 <p>
 <picture>
-  <source media="(max-width: 610px)" srcset="docs/assets/speed-compact.png">
-  <img src="docs/assets/speed.png" width="100%" alt="Fast, without a GPU. Times real time on an Apple M3 Pro. Ciada, several recordings at once, 330, Montreal Forced Aligner 45, WhisperX 39, Meta MMS aligner 20, Qwen3-ForcedAligner 19. One small model. Ciada, every language, 21 MB. Montreal Forced Aligner, English, 93 MB. WhisperX, English, 378 MB. Meta MMS aligner 1.26 GB. Qwen3-ForcedAligner 1.84 GB.">
+  <source media="(max-width: 610px)" srcset="docs/assets/speed-15-compact.png">
+  <img src="docs/assets/speed-15.png" width="100%" alt="Fast, without a GPU. Times real time on an Apple M3 Pro. Ciada, several recordings at once, 330, Montreal Forced Aligner 45, WhisperX 39, Meta MMS aligner 20, Qwen3-ForcedAligner 19. One small model. Ciada, every language, 15 MB. Montreal Forced Aligner, English, 93 MB. WhisperX, English, 378 MB. Meta MMS aligner 1.26 GB. Qwen3-ForcedAligner 1.84 GB.">
 </picture>
 </p>
 
@@ -84,7 +84,7 @@ Meta's aligner was trained to recognize words, and it does better when the limit
 
 These are 162 English recordings from FLEURS, timed from launch. About 31 of MFA's 41 seconds go to starting up, so on a large collection the gap narrows to roughly double. The last three were timed on another 162 of these recordings, where Ciada ran at the same rate. They were made with a GPU in mind: on this laptop's, Meta's reached 50 times real time. [How it was timed](docs/BENCHMARKS.md#speed)
 
-Ciada's 21 MB holds everything it needs for all its languages. MFA's 93 MB is its English model and dictionary, and WhisperX's 378 MB its default English model.
+Ciada's 15 MB holds everything it needs for all its languages. MFA's 93 MB is its English model and dictionary, and WhisperX's 378 MB its default English model.
 
 </details>
 
@@ -137,7 +137,7 @@ It also removes room echo, [runs in a web page](docs/GUIDE.md#in-a-web-page) and
 | | |
 | --- | --- |
 | **Long recordings** | An hour took 20 seconds and 1.3 GB of memory on an Apple M3 Pro. Speech that is not in the text is listed in `result.uncovered`. |
-| **Skipped or extra words** | `check=True` marks words that were never said and lists extra speech, such as an "um". A skipped word that sounds like its neighbor can still be missed. |
+| **Skipped or extra words** | `check=True` marks words that were never said, in long recordings too, and lists extra speech, such as an "um". A skipped word that sounds like its neighbor can still be missed. |
 | **Wrong text** | `result.warning` is set when the text and the recording do not belong together. |
 | **Numbers** | "$3.50", "1996" and "km/h" can stay as written, in 29 languages. Japanese numbers are read one way. |
 | **Echo** | Room echo is detected and removed. Echoey recordings take about a third longer. |
@@ -170,7 +170,7 @@ for word in result.words:
 result.save("clip.srt")
 ```
 
-Times are in seconds. Each word also has its `sounds` and an `end_margin`, which is how far off its end may be. Where a whole passage of the text was not read, its words have no times: `start` and `end` are `None` and `said` is `False`.
+Times are in seconds. Each word also has its `sounds` and an `end_margin`, which is how far off its end may be. Where a sentence of the text was not read, its words have no times: `start` and `end` are `None` and `said` is `False`.
 
 <details>
 <summary>What it prints, and the files it can write</summary>

@@ -10,7 +10,7 @@
 <meta property="og:description" content="Install Ciada and align a recording in any language from a terminal, from Python or in a web page.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ciada.dev/docs/">
-<meta property="og:image" content="https://ciada.dev/assets/preview.jpg">
+<meta property="og:image" content="https://ciada.dev/assets/preview-15.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Ciada: pretty good forced alignment">
@@ -48,7 +48,7 @@ for word in result.words:
     for sound in word.sounds:
         print(&quot;   &quot;, sound.ipa, sound.start, sound.end)
 
-result.save(&quot;clip.srt&quot;)</pre><p>Times are in seconds. The margin is how far off an edge may be. In our tests, three edges in four were inside theirs. The audio can also be an array of samples with its rate, <code>(samples, 44100)</code>.</p></div></div>
+result.save(&quot;clip.srt&quot;)</pre><p>Times are in seconds. The margin is how far off an edge may be. In our tests, three edges in four were inside theirs. Where a sentence of the text was not read, its words have no times: <code>start</code> and <code>end</code> are <code>None</code> and <code>said</code> is <code>False</code>. Single skipped words are only looked for with <a href="#checking-the-text"><code>check=True</code></a>. The audio can also be an array of samples with its rate, <code>(samples, 44100)</code>.</p></div></div>
 <div><h2 id="any-other-language">Any other language</h2><div><p>Give its two- or three-letter code. This is Yucatec Maya:</p><pre>ciada clip.wav script.txt yua</pre><p>No training or dictionary is needed. The speech model is the same for every language, and a language without a reader is read letter by letter. If it is not written in Latin letters, install <code>ciada[any]</code> first.</p><p><code>ciada.languages()</code> lists the 102 languages that have a reader.</p></div></div>
 <div><h2 id="checking-the-text">Checking the text</h2><div><pre>result = ciada.align(&quot;clip.wav&quot;, text, &quot;en&quot;, check=True)
 
