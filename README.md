@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://github.com/moglearn/ciada">
     <picture>
-      <source media="(max-width: 610px)" srcset="docs/assets/opening-compact.svg">
-      <img src="docs/assets/opening.svg" width="100%" alt="Ciada. Pretty good forced alignment. 37% fewer misplaced word edges than MFA. 330 times real time on a laptop CPU. 1,000+ languages, 102 built in. 21 MB, one model for every language.">
+      <source media="(max-width: 610px)" srcset="docs/assets/cover-compact.svg">
+      <img src="docs/assets/cover.svg" width="100%" alt="Ciada. Pretty good forced alignment. 37% fewer misplaced word edges than MFA. 330 times real time on a laptop CPU. 1,000+ languages, 102 built in. 21 MB, one model for every language.">
     </picture>
   </a>
 </p>

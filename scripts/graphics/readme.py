@@ -55,15 +55,15 @@ def sign(x: float, y: float, tall: float) -> str:
 
 
 def hero(name: str, slim: bool = False) -> None:
-    """The name, the title from edge to edge, and the four figures on an even grid"""
+    """The name, the title over three of the four columns, and the four figures on an even grid"""
     if slim:
         w, h, pad, gap, tall, across, big, small, tops = 620, 692, 40, 28, 32, 2, 50, 22, (328, 510)
         size, rows = 76, (("Pretty good", 190), ("forced alignment", 262))
     else:
         w, h, pad, gap, tall, across, big, small, tops = 1200, 536, 64, 32, 32, 4, 50, 20, (338,)
         _, wide, upem = logo.outline(TITLE, 400, -.05)
-        size = (w - 2 * pad + 7) * upem / wide  # the letters' own margins take the 10
-        rows = ((TITLE, 258),)
+        size = (w - 2 * pad - (w - 2 * pad + gap) / across + 5) * upem / wide  # it ends where the line of the third figure does
+        rows = ((TITLE, 238),)
     cell = (w - 2 * pad - (across - 1) * gap) / across
     body = sign(pad, pad - 2, tall) + "".join(line(t, pad - size * (.05 if t[0] == "f" else .075), y, size, 400, -.05) for t, y in rows)
     for i, (a, b, c) in enumerate(figures()):
@@ -216,7 +216,7 @@ def icon(size: int, file: str) -> None:
 
 if __name__ == "__main__":
     jobs = [
-        (hero, "opening.svg", False), (hero, "opening-compact.svg", True),
+        (hero, "cover.svg", False), (hero, "cover-compact.svg", True),
         (card, "site/assets/preview.jpg"),
         (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
