@@ -750,8 +750,8 @@ def _with_extra(score, heard: network.Heard, lp, word_sounds, path: search.Path,
 
 def _ends(word_sounds) -> tuple[np.ndarray, np.ndarray]:
     """The place of the first and of the last sound of every word among all sounds."""
-    after = np.cumsum([len(w) for w in word_sounds])
-    return np.concatenate([[0], after[:-1]]), after - 1
+    ends = np.cumsum([0] + [len(w) for w in word_sounds])
+    return ends[:-1], ends[1:] - 1
 
 
 def _count_all(more: list[Extra], said: np.ndarray) -> None:

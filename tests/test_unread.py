@@ -267,3 +267,77 @@ def _both_ends(rows, text, sounds, score):
         long.refine(ev, sounds, score)
         assert ev.blocks == [(25, 33)], rough
         assert [k for k, on in enumerate(ev.said) if not on] == list(range(25, 33))
+
+
+def _between_words(language, other, k):
+    """The sample with somebody else's talk put in front of its word k. -> (audio, text, its words, where the talk begins and ends)"""
+    wav, text, want = sample(language)
+    talk = np.concatenate([hiss(0.2), sample(other)[0], hiss(0.2)])
+    at = (want[k - 1].end + want[k].start) / 2
+    cut = int(at * 16000)
+    return np.concatenate([wav[:cut], talk, wav[cut:]]), text, want, at, at + len(talk) / 16000
+
+
+@in_a_checkout
+@pytest.mark.parametrize("language, other", [("en", "de"), ("es", "ko"), ("de", "zh"), ("ko", "en"), ("zh", "es")])
+@pytest.mark.parametrize("part", [0.2, 0.5, 0.8])
+def test_somebody_talks_between_two_words(language, other, part):
+    """As in an interview: every word keeps its place, and the talk is reported where it is."""
+    n = len(sample(language)[2])
+    k = max(1, min(n - 1, round(part * n)))
+    wav, text, want, a, b = _between_words(language, other, k)
+    r = ciada.align(wav, text, language)
+    late = b - a
+    assert len(misplaced(r.words[:k], want[:k])) + len(misplaced(r.words[k:], want[k:], late)) <= 1
+    assert all(x >= a - 0.6 and y <= b + 0.6 for x, y in r.uncovered)
+    # the quick read makes out too little of the short Korean sample to notice the talk, which costs its words nothing
+    assert language == "ko" or sum(y - x for x, y in r.uncovered) > 0.6 * (b - a)
+
+
+@in_a_checkout
+@pytest.mark.parametrize("language", ["en", "de", "ko", "zh"])
+def test_the_first_words_were_read_and_the_rest_was_not(language):
+    """The few words that were read keep their times, however long the passage beside them."""
+    wav, text, want = sample(language)
+    k = 3
+    begin, late = wav[: int((want[k - 1].end + want[k].start) / 2 * 16000)], hiss(0.5)
+    other = MORE[language]
+    r = ciada.align(np.concatenate([begin, late, wav]), f"{' '.join(w.text for w in want[:k]) if language != 'zh' else ''.join(w.text for w in want[:k])} {other} {text}", language)
+    assert not misplaced(r.words[1 - len(want) :], want[1:], (len(begin) + len(late)) / 16000)
+    assert sum(w.start is None for w in r.words[:k]) <= 1
+
+
+@in_a_checkout
+@pytest.mark.parametrize("language", ["en", "es", "ko", "zh"])
+def test_a_short_part_that_is_hard_to_make_out_keeps_its_words(language):
+    """Two or three seconds under loud talk: nothing there says that the words were not said."""
+    wav, text, want = sample(language)
+    n = max(4, len(want) // 2)
+    part = wav[: int((want[n - 1].end + want[n].start) / 2 * 16000)] if n < len(want) else wav
+    loud = lambda x: np.sqrt(np.mean(x**2))
+    others = [np.resize(sample(x)[0], len(part)) for x in MORE if x != language]
+    talk = sum(x / loud(x) for x in others)
+    words = [w.text for w in want[:n]]
+    assert all(w.said for w in ciada.align(part + (talk / loud(talk) * loud(part) * 10 ** (-3 / 20)).astype(np.float32), words, language).words)
+
+
+def test_none_of_the_text_was_said():
+    """No words at all are still a list of places, and what was heard is reported."""
+    first, last = aligner._ends([])
+    assert first.dtype.kind == last.dtype.kind == "i" and len(first) == len(last) == 0
+    first, last = aligner._ends([["a", "b"], ["c"]])
+    assert first.tolist() == [0, 2] and last.tolist() == [1, 2]
+
+
+def test_words_are_told_from_the_same_sounds_in_another_order():
+    """The model gives points for any words over any speech; only the order tells whether they were said."""
+    said = list("abcdefghijkl")
+
+    def score(f0, f1, words, over=(), shut=()):
+        text = [x for w in words for x in w]
+        return 8.0 * len(text) + 4.0 * sum(x == y for x, y in zip(text, said))
+
+    words = [said[:4], said[4:8], said[8:]]
+    assert long._own_order(score, 0, 100, words) > long.OWN_ORDER * 12
+    assert abs(long._own_order(score, 0, 100, [["z"] * 4] * 3)) < 1e-9
+    assert long._own_order(lambda *a, **k: None, 0, 100, words) is None

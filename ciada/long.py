@@ -47,8 +47,11 @@ PASSED, A_SOUND = 30.0, 3.0  # what it costs to pass over words while something 
 CLEARLY = -0.5  # ... which has to be heard this clearly (mean log probability of the best): in noise nothing matches well
 LARGEST = 6_000_000  # rows times sounds of such a search
 EDGE_WORDS, EDGE_ROWS, EDGE_WORTH = 4, 150, 0.6  # each end of such a passage may move by so many words, heard with so many rows (3 s) of the other speech. A sound is kept when it fits so well, as a share of what the sounds beside it are worth
+FIRST_WORDS = 6  # so many words are tried where such a passage reaches the start or the end of the text
 INSIDE = 25  # rows (0.5 s): this far inside speech that the text does not have, no word of the text is said
-MISSED, MISSED_AT_ONCE = 8.0, 40.0  # speech is not reported when keeping the words out of it would cost the model so much per second, and so much in all: they were said there
+MISSED, MISSED_AT_ONCE = 1.0, 15.0  # speech is not reported when keeping the words out of it would cost the model so much per second, and so much in all: they were said there
+IN_PLACE, MOVED, MOVED_BY, CLOSELY = 10.0, 24, 4, 5  # when that would cost more than this, the speech is looked for up to so many sounds earlier or later, first in steps, with the words kept out of all but so many rows at its ends
+SHUFFLES, OWN_ORDER = 4, 1.8  # words were said after all where they fit so much better per sound than the same sounds in other orders
 KEEP_LINE = -2.8  # taking a passage out may cost the model at most this much per sound
 PER_SOUND, OF_WORTH = 5.0, 0.5  # what a sound taken out counts for when two places for the passage are compared: so much, or this share of what the sounds beside the passage are worth, which is less where the voice is hard to make out
 DENSE_SPAN, DENSE = 31, 0.35  # a solid match has at least this share matched in the sounds around it
@@ -658,6 +661,23 @@ class Evidence:
 Score = Callable[..., "float | None"]
 
 
+def _own_order(score: Score, f0: int, f1: int, words: Sequence[Sequence[str]]) -> float | None:
+    """How much better words fit somewhere in these rows than the same sounds in other orders; None when they do not fit in.
+
+    The model lays any words over any speech, so how well they fit says little by itself. Words that were not said fit about as
+    well as their own sounds in another order. Words that were said fit much better, also where the voice is hard to make out."""
+    sounds, ends = [x for w in words for x in w], np.cumsum([0] + [len(w) for w in words])
+    own = score(f0, f1, [list(w) for w in words], over=[(f0, f1)])
+    if own is None:
+        return None
+    rng, others = np.random.default_rng(0), []
+    for _ in range(SHUFFLES):
+        mixed = [sounds[k] for k in rng.permutation(len(sounds))]
+        others.append(score(f0, f1, [mixed[x:y] for x, y in zip(ends, ends[1:])], over=[(f0, f1)]))
+    others = [x for x in others if x is not None]
+    return own - sum(others) / len(others) if others else None
+
+
 def _ends_of(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, s: int, e: int, before: int, after: int, context: int) -> tuple[int, int]:
     """Where a passage ends on either side that was not said while something else was: the words at its ends are tried one by one."""
     i, j = ev.settled[s, e]
@@ -678,18 +698,41 @@ def _ends_of(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, s
         line = EDGE_WORTH * max(fit[now] / sounds(*words(now)), 0.0)
         return max((x for x in fit if fit[x] is not None), key=lambda x: fit[x] - line * sounds(*words(x)))
 
+    def alone(places: Iterable[int], f0: int, f1: int, words: Callable[[int], tuple[int, int]], now: int) -> int:
+        """The same where the passage reaches the end of the text, and no words beside it tell what a sound of this voice is worth."""
+        if f1 - f0 > MAX_ROWS or f1 <= f0:
+            return now
+        better = {x: _own_order(score, f0, f1, word_sounds[slice(*words(x))]) for x in places if sounds(*words(x))}
+        gain = {x: v - OWN_ORDER * sounds(*words(x)) for x, v in better.items() if v is not None}
+        return max((x for x in gain if gain[x] > 0), key=lambda x: gain[x], default=now)
+
     f0, f1 = ev.cut_row(lo), ev.cut_row(hi)
-    if lo < s and f0 is not None:
+    if s == 0:
+        s = alone(range(1, min(FIRST_WORDS, e - 1) + 1), 0, min(r0 + EDGE_ROWS, r1), lambda x: (0, x), s)
+    elif lo < s and f0 is not None:
         end = min(r0 + EDGE_ROWS, r1)
         s = best(range(max(s - EDGE_WORDS, lo + 1), min(s + EDGE_WORDS, e - 1) + 1), f0, end, (max(r0 - EDGE_ROWS, f0), end), lambda x: (lo, x), s)
-    if hi > e and f1 is not None:
+    if e == len(word_sounds):
+        e = alone(range(max(e - FIRST_WORDS, s + 1), e), max(r1 - EDGE_ROWS, r0), ev.rows, lambda x: (x, len(word_sounds)), e)
+    elif hi > e and f1 is not None:
         start = max(r1 - EDGE_ROWS, r0)
         e = best(range(max(e - EDGE_WORDS, s + 1), min(e + EDGE_WORDS, hi - 1) + 1), start, f1, (start, min(r1 + EDGE_ROWS, f1)), lambda x: (x, hi), e)
     return s, e
 
 
-def _said_there(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, extra: tuple[int, int], context: int) -> bool:
-    """Whether the words of the text were said in speech that looked as if the text did not have it: loud noise makes up sounds."""
+def _said_after_all(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, s: int, e: int) -> bool:
+    """Whether a passage was said although something else seemed to be heard in its place."""
+    i, j = ev.settled[s, e]
+    a, b = ev.cut_row(s), ev.cut_row(e)
+    f0, f1 = ev.heard[i][1], ev.heard[j - 1][2] + 1
+    f0, f1 = f0 if a is None else min(a, f0), f1 if b is None else max(b, f1)
+    better = f1 - f0 <= MAX_ROWS and _own_order(score, f0, f1, word_sounds[s:e])
+    return bool(better) and better >= OWN_ORDER * sum(map(len, word_sounds[s:e]))
+
+
+def _placed(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, extra: tuple[int, int], context: int, first: int, end: int) -> tuple[int, int] | None:
+    """Where in `heard`, from first to end, speech that the text does not have really is, or None when the words of the text were
+    said there: loud noise makes up sounds. The quick read finds how much of it there is, but may place it a second or two off."""
     a, b = ev.heard[extra[0]][1], ev.heard[extra[1] - 1][2] + 1
     known = [w for w in range(len(ev.said)) if ev.said[w] and ev.first[w] is not None]
     lo = max((w for w in known if ev.last[w] <= a), default=0)
@@ -701,11 +744,32 @@ def _said_there(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score
         hi += 1
     f0, f1 = ev.cut_row(lo), ev.cut_row(hi)
     words = [word_sounds[w] for w in range(lo, hi) if ev.said[w]]
-    inside = (max(a + INSIDE, f0), min(b - INSIDE, f1))
-    if f1 - f0 > MAX_ROWS or inside[0] >= inside[1] or not any(words):
-        return False
-    there, elsewhere = score(f0, f1, words, over=[inside]), score(f0, f1, words, shut=[inside])
-    return there is not None and (elsewhere is None or there - elsewhere >= max(MISSED * (b - a) * FRAME, MISSED_AT_ONCE))
+    if f1 - f0 > MAX_ROWS or not any(words):
+        return extra
+    there = score(f0, f1, words, over=[(max(a, f0), min(b, f1))])
+    if there is None:
+        return extra
+
+    @functools.lru_cache(maxsize=None)
+    def cost(d: int, inside: int = INSIDE) -> float:
+        """What it costs to keep the words out of it, all but so many rows at its ends, when it lies d sounds further on."""
+        i, j = extra[0] + d, extra[1] + d
+        if i < first or j > end:
+            return np.inf
+        shut = max(ev.heard[i][1] + inside, f0), min(ev.heard[j - 1][2] + 1 - inside, f1)
+        if shut[0] >= shut[1]:
+            return 0.0 if d == 0 else np.inf
+        elsewhere = score(f0, f1, words, shut=[shut])
+        return np.inf if elsewhere is None else there - elsewhere
+
+    close = functools.partial(cost, inside=CLOSELY)  # to its very ends, or the words could lie half a second inside it
+    at = 0
+    if close(0) > IN_PLACE:
+        at = min(sorted(range(-MOVED, MOVED + 1, MOVED_BY), key=abs), key=close)
+        at = min(sorted(range(at - MOVED_BY + 1, at + MOVED_BY), key=lambda d: abs(d - at)), key=close)
+    if min(cost(at), close(at)) >= max(MISSED * (b - a) * FRAME, MISSED_AT_ONCE):
+        return None
+    return extra[0] + at, extra[1] + at
 
 
 def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, reach: int = 10, context: int = 12, keep_line: float = KEEP_LINE, at_once: int = 1) -> None:
@@ -723,6 +787,11 @@ def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, rea
     for n, (s, e) in enumerate(ev.blocks):
         before = ev.blocks[n - 1][1] if n else 0
         after = ev.blocks[n + 1][0] if n + 1 < len(ev.blocks) else nw
+        if (s, e) in ev.settled and _said_after_all(ev, word_sounds, score, s, e):
+            place = ev.settled.pop((s, e))
+            ev.extra = [x for x in ev.extra if x != place]
+            said[s:e] = True
+            continue
         if (s, e) in ev.settled:
             ev.blocks[n] = at = _ends_of(ev, word_sounds, score, s, e, before, after, context)
             said[s:e], said[at[0] : at[1]] = True, False
@@ -778,7 +847,14 @@ def refine(ev: Evidence, word_sounds: Sequence[Sequence[str]], score: Score, rea
     for w in range(nw):
         if not said[w]:
             ev.first[w] = ev.last[w] = None
-    ev.extra = [x for x in ev.extra if x in ev.settled.values() or not _said_there(ev, word_sounds, score, x, context)]
+    ev.blocks = [x for x in ev.blocks if not said[slice(*x)].all()]
+    kept: list[tuple[int, int]] = []
+    for n, x in enumerate(ev.extra):
+        first, end = kept[-1][1] if kept else 0, ev.extra[n + 1][0] if n + 1 < len(ev.extra) else len(ev.heard)
+        place = x if x in ev.settled.values() else _placed(ev, word_sounds, score, x, context, first, end)
+        if place is not None:
+            kept.append(place)
+    ev.extra = kept
 
 
 def pieces(ev: Evidence, aim: float = 15.0, shortest: float = 8.0, longest: float = 24.0) -> list[tuple[int, int, list[int]]]:
