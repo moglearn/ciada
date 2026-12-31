@@ -200,11 +200,12 @@ The [guide](docs/GUIDE.md) covers the rest. With [uv](https://docs.astral.sh/uv/
 </details>
 
 <details>
-<summary>In a web page, with Docker or in a notebook</summary>
+<summary>In a web page, a voice bot, with Docker or in a notebook</summary>
 
 | | |
 | --- | --- |
 | In a web page | `npm install @moglearn/ciada` ([notes](web/README.md)) |
+| In a [Pipecat](https://github.com/pipecat-ai/pipecat) voice bot | `pip install pipecat-ciada`: word times for voices that have none ([notes](https://github.com/moglearn/pipecat-ciada)) |
 | Docker | `docker run --rm -v "$PWD:/work" ghcr.io/moglearn/ciada clip.wav script.txt en -o clip.srt` |
 | In a notebook | [ciada.ipynb](docs/ciada.ipynb) |
 
