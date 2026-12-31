@@ -10,7 +10,7 @@ package:
 
 source:
   url: https://files.pythonhosted.org/packages/source/c/ciada/ciada-${{ version }}.tar.gz
-  sha256: add76c4792bb12ab84407490f179c0d315a78626e65b852898eec7f5b8c14f34
+  sha256: 82fb4ae3584adfd3661d94604ef5a1cafcbc8d7b75735a5d96e9f21ca0f9d77c
 
 build:
   number: 0
