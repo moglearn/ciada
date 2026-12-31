@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - `Live`: the last word is no longer lost when the audio stops as soon as it is said, as with synthetic voices and recordings that are cut closely. A word broken off early is still reported as not said; one that was half said may now count as said.
 

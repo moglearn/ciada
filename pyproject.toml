@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ciada"
-version = "0.3.0"
+version = "0.3.1"
 description = "Forced alignment without a dictionary: when each word and each sound was said, from a 15 MB model that runs on a CPU"
 readme = "README.md"
 requires-python = ">=3.10"

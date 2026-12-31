@@ -1,6 +1,6 @@
 {
   "name": "@moglearn/ciada",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Forced alignment in the browser, without a dictionary: when each word and each sound was said",
   "type": "module",
   "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
