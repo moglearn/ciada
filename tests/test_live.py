@@ -79,6 +79,29 @@ def test_long_pauses_do_no_harm():
     close(got[5:], want[5:], 15.0)
 
 
+@pytest.mark.parametrize("language", ["en", "es", "de", "ko", "zh"])
+def test_the_last_word_is_kept_when_the_audio_stops_with_it(language):
+    wav, _, want = sample(language)
+    for n in (len(want) // 2, len(want) - 1, len(want)):
+        words = [w.text for w in want[:n]]
+        got = live(wav[: int(want[n - 1].end * 16000)], words, language)
+        assert [w.text for w in got if not w.said] == [], n
+        assert got[-1].end <= want[n - 1].end + 1e-3  # not in the silence that is only heard, not there
+
+
+@pytest.mark.parametrize("language", ["en", "es", "de"])
+def test_a_word_cut_off_at_its_beginning_was_not_said(language):
+    wav, text, want = sample(language)
+    k = max(range(len(want) // 2, len(want)), key=lambda i: want[i].end - want[i].start)  # a long word
+    got = live(wav[: int((want[k].start + 0.06) * 16000)], text, language)
+    assert [w.said for w in got] == [i < k for i in range(len(want))]
+
+
+@pytest.mark.parametrize("seconds", [0.0, 0.01, 0.1, 0.3])
+def test_hardly_any_audio_is_no_error(seconds):
+    assert [w.said for w in live(np.zeros(int(seconds * 16000), np.float32), "there are", "en")] == [False, False]
+
+
 def test_noise_alone_holds_no_words():
     assert not any(w.said for w in live(np.full(48000, 0.01, np.float32), "there are different ways", "en"))
 

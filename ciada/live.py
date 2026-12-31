@@ -51,6 +51,8 @@ SILENT_LONG = 3.0  # ... and after which speech about as long as the text is tak
 FAINT = 0.15  # ... and may be worth as little as this for each sound heard (other speech: less in 98 of 100)
 LIKE = -0.13  # ... and must be worth at least this for each sound with nothing passed over (a reading in loud noise: -0.06 and more, other speech: -0.18 and less, seven languages)
 LONG = 60  # sounds without a final word after which none does: this voice is just hard to make out
+AFTER = 0.3  # seconds of silence the models are given after the last sample: a sound at the very end is only heard with something behind it
+BEGUN = 0.01  # ... which also finds places for sounds that were cut off. A word at the end was said if its last sound began this long before the audio stopped, and if nobody speaks faster than it
 LEAD_IN = 1.0  # seconds before the first sound of the text that are searched too
 _STEP = int(speech.STEP * SAMPLE_RATE)  # samples per mel step
 _LEVEL_STEPS = int(30.0 / speech.STEP)  # loudness is judged over the last 30 s
@@ -208,8 +210,9 @@ class Live:
         self.words += out
         return out
 
-    def _hear(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-        """The speech model's output, its layers and the leveled mel bands of the audio kept, or None while there is too little."""
+    def _hear(self, last: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+        """The speech model's output, its layers and the leveled mel bands of the audio kept, or None while there is too little.
+        last: the audio is over, and silence is heard after it."""
         if self.duration - self._open > IDLE:  # nothing recognized for a long time: do not let the stretch grow
             self._open, self._lead = self.duration - KEPT, False
             self._floor = max(self._floor, self._open)
@@ -218,11 +221,13 @@ class Live:
         if begin > self._first:
             self._audio, self._first = self._audio[begin - self._first :], begin
         wav = self._audio
-        if len(wav) < SAMPLE_RATE // 4:
+        if len(wav) < SAMPLE_RATE // (20 if last else 4):
             return None
         if self._speech is None:
             self._speech, self._net = speech.default(), network.default()
         gain = np.float32(raise_live(wav))
+        if last:
+            wav = np.concatenate([wav, np.zeros(int(AFTER * SAMPLE_RATE), np.float32)])
         lp, layers = self._speech(wav * gain)
         # leveled to all the audio of the last half minute, not just to this stretch
         mel = speech.raw_mel(wav * gain) - 2 * np.log(gain)  # the gain changes as audio comes in, so the kept bands are without it
@@ -251,7 +256,7 @@ class Live:
 
     def _search(self, delay: float, last: bool) -> list[Word]:
         self._last_pass = self._total
-        got = self._hear()
+        got = self._hear(last)
         if got is None:
             return []
         lp, layers, mel = got
@@ -327,6 +332,7 @@ class Live:
         if got is None:
             return []
         zero = self._first / SAMPLE_RATE + skip * speech.FRAME  # time of the stretch's first step
+        over_at = self.duration - zero if last else np.inf  # where the audio stops
         out, k, floor = [], len(part[0]) if lead else 0, self._floor
         if lead and not (got.ended[k - 1] > 0.5):
             return []
@@ -340,6 +346,8 @@ class Live:
                 break
             if not last and got.sure[j] < SURE and got.end[j] > newest - delay - WAIT:
                 break
+            if got.end[j] > over_at - MARGIN and (got.start[j] > over_at - BEGUN or min(got.end[j], over_at) - got.start[at] < len(sounds) / SOUNDS_PER_SECOND):
+                break  # cut off by the end of the audio
             ripe.append((at, j, sounds))
             fits = last or over or quick.backs(sounds, got.start[at], got.end[j])  # once the audio is over nothing more will be learned
             if fits and unsure:
@@ -354,7 +362,7 @@ class Live:
         for i, (k, j, sounds) in zip(kept[lead:], ripe[:backed]):
             out += [Word(t, None, None, said=False) for t in self._text[self._at + len(out) : at + i]]
             start = np.maximum.accumulate(np.maximum(got.start[k : j + 1] + zero, floor))
-            end = np.maximum(np.maximum.accumulate(np.maximum(got.end[k : j + 1] + zero, floor)), start)
+            end = np.maximum(np.maximum.accumulate(np.maximum(np.minimum(got.end[k : j + 1], over_at) + zero, floor)), start)
             start[1:] = np.maximum(start[1:], end[:-1])
             out.append(
                 Word(

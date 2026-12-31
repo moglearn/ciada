@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `Live`: the last word is no longer lost when the audio stops as soon as it is said, as with synthetic voices and recordings that are cut closely. A word broken off early is still reported as not said; one that was half said may now count as said.
+
 ## 0.3.0
 
 - A smaller package: 12.8 MB to download instead of 18, and 15 MB of models instead of 21. Word times are the same to the millisecond on 200 recordings in ten languages, clean and in noise. The spelling model, which reads names and new words, is now kept in 8 bits: it agrees with its dictionary on 83.62 % of 20,000 words, where it was 83.66 %.
