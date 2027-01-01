@@ -129,7 +129,6 @@ def through(page: str) -> str:
 BRIDGE = ("Add pronunciation scoring", "Pronunciada is a 20 MB add-on model for Ciada that grades pronunciation in 35 languages. It picks up from what Ciada heard, and scores every sound, every word and the whole sentence.")
 A = json.loads((ROOT / "docs/abilities.json").read_text(encoding="utf-8"))
 SIZE_MB = 15
-BEST = "The most accurate open-source forced aligner"
 TITLE = "Pretty good forced alignment"
 FA = B["fa_bench"]
 
@@ -196,7 +195,7 @@ def home() -> None:
     picks = "".join(f'<button type="button" aria-pressed="{str(i == 0).lower()}">{n}<small>{esc(s)}</small></button>' for i, (n, s, _) in enumerate(outs))
     pres = "".join(f'<pre{"" if i == 0 else " hidden"} tabindex="0">{esc(t.rstrip())}</pre>' for i, (_, _, t) in enumerate(outs))
     fewer = round(100 * (AVG["ciada"] - AVG["mfa"]) / (100 - AVG["mfa"]))
-    assert noise_twice()
+    assert noise_twice() and len(B["sets"]) == 10 and all(r["ciada"] > r["mfa"] for r in B["sets"])
     noise = {r["key"]: r for r in B["noise"]["rows"]}
     assert noise["chatter"]["ciada"] > noise["clean"]["mfa"]
     h = A["hour"]
@@ -219,9 +218,9 @@ def home() -> None:
 </div></section>
 
 <section class="band"><div class="in">
-<h2>{BEST.replace('open-source', '<span class="whole">open-source</span>')}</h2>
+<h2>Ahead in all ten languages</h2>
 <div class="split"><p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
-<p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. On the English ones, WhisperX’s alignment step placed {B["whisperx"]["rows"][0][2][0]}%, against {B["whisperx"]["rows"][0][1][0]}% for Ciada. In French, Ciada agreed with a trained phonologist on {B["people"]["rows"][0][1][1]}% of word edges, and a second person on {B["people"]["rows"][2][1][1]}%. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
+<p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. On the English ones, WhisperX’s alignment step placed {B["whisperx"]["rows"][0][2][0]}%, against {B["whisperx"]["rows"][0][1][0]}% for Ciada. In French, Ciada agreed with a trained phonologist on {B["people"]["rows"][0][1][1]}% of word edges, and a second person on {B["people"]["rows"][2][1][1]}%. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
 {dots(sources=False)}
 </div></section>
 
