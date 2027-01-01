@@ -8,10 +8,7 @@ docs/benchmarks.json. The hero is an SVG with its letters as outlines.
 from __future__ import annotations
 
 import json
-import math
-import re
 from concurrent.futures import ThreadPoolExecutor
-from functools import lru_cache
 
 import cards
 import logo
@@ -22,6 +19,7 @@ SETS, AVG, SPEED = sorted(B["sets"], key=lambda r: -r["ciada"]), B["average"], B
 OUT = ROOT / "docs/assets"
 SUN = "#ffd60a"
 TITLE = "Pretty good forced alignment"
+ROWS = ("Pretty good", "forced alignment")
 
 
 def html(body: str, css: str) -> str:
@@ -58,7 +56,7 @@ def sign(x: float, y: float, tall: float) -> str:
     return art.replace("<svg ", f'<svg x="{x}" y="{y}" width="{tall * vw / vh:.1f}" height="{tall}" ')
 
 
-def award(x: float, y: float, w: float) -> str:
+def award(x: float, y: float, w: float, date: float = 12.4) -> str:
     """The laurel of the home page, w wide, with its top left corner at x, y"""
     k = w / 211
     z = k * 118 / 102
@@ -68,139 +66,49 @@ def award(x: float, y: float, w: float) -> str:
         return line(text, x + w / 2 - wide * size * k / upem / 2, y + base * k, size * k, weight, tracking)
 
     half = lambda at, flip: f'<g color="#000" transform="translate({at:.1f} {y + z:.1f}) scale({flip * z:.4f} {z:.4f})">{logo.branch()}</g>'
-    return half(x - 2.6 * z, 1) + half(x + w + 2.6 * z, -1) + middle("#1", 55, 52, 400, .01) + middle("FA-Bench", 84, 17.5, 500, -.015) + middle("Dec 31, 2026", 103.5, 12.4)
+    return half(x - 2.6 * z, 1) + half(x + w + 2.6 * z, -1) + middle("#1", 55, 52, 400, .01) + middle("FA-Bench", 84, 17.5, 500, -.015) + middle("Dec 31, 2026", 103.5 + (date - 12.4) * .6, date)
 
 
 def title(rows: tuple, pad: float, top: float, size: float, lead: float = 0) -> str:
     return "".join(line(t, pad - size * (.05 if t[0] == "f" else .075), top + i * lead, size, 400, -.05) for i, t in enumerate(rows))
 
 
-WEIGHT, TIGHT = 500, -.055
-
-
-@lru_cache(None)
-def corners(word: str) -> tuple[list, float, float]:
-    """The outermost points of a word's letters at 1 px, over the baseline -> (points from its left edge, width, left bearing)"""
-    paths, _, upem = logo.outline(word, WEIGHT, TIGHT)
-    at = []
-    for shift, d in re.findall(r'translate\(([-\d.]+) 0\) scale\(1 -1\)" d="([^"]+)"', paths):
-        x = y = 0.0
-        for command, numbers in re.findall(r"([MLHVQCTZ])([^MLHVQCTZ]*)", d):
-            n = [float(v) for v in re.findall(r"-?\d*\.?\d+(?:e-?\d+)?", numbers)]
-            for x, y in [(v, y) for v in n] if command == "H" else [(x, v) for v in n] if command == "V" else zip(n[::2], n[1::2]):
-                at.append(((float(shift) + x) / upem, y / upem))
-    hull = []
-    for points in (sorted(set(at)), sorted(set(at), reverse=True)):
-        side = []
-        for q in points:
-            while len(side) > 1 and (side[-1][0] - side[-2][0]) * (q[1] - side[-2][1]) <= (side[-1][1] - side[-2][1]) * (q[0] - side[-2][0]):
-                side.pop()
-            side.append(q)
-        hull += side[:-1]
-    left = min(x for x, _ in hull)
-    return [(x - left, y) for x, y in hull], max(x for x, _ in hull) - left, left
-
-
-def title_wave(words: list[str], w: float, size: float, margin: float, air: float, gap: float, ends: tuple):
-    """One line of the title, each word in its own half circle, in turn over and under the line. The half circles between the ends are the smallest that leave `air` around
-    the letters; the two at the ends have a radius of `ends` times the size and run off the canvas, and their words start and stop at the margin.
-    -> the room that is left, how far it reaches up and down, and a function that draws it at a height"""
-    tail = -min(y for _, y in corners("Pretty")[0]) * size + 4
-    row = []
-    for i, word in enumerate(words):
-        points, wide, left = corners(word)
-        up, top = i % 2 == 0, max(y for _, y in points)
-        rim = [(x * size, y * size + tail if up else (top - y) * size + gap) for x, y in points]
-        need = lambda c: max(math.hypot(x - c, y) for x, y in rim) + air
-        a, b = 0.0, wide * size
-        while b - a > .05:
-            p, q = a + (b - a) / 3, b - (b - a) / 3
-            a, b = (a, q) if need(p) < need(q) else (p, b)
-        middle, r = a, need(a)
-        if i in (0, len(words) - 1):
-            out, r = -1 if i == 0 else 1, max(r, ends[i > 0] * size)
-            a, b = 0.0, 2 * r
-            while b - a > .05:      # as far out as it can go with the word inside
-                a, b = ((a + b) / 2, b) if need(middle + out * (a + b) / 2) <= r else (a, (a + b) / 2)
-            middle += out * a
-        row.append([word, middle, r, up, wide * size, left * size, top * size])
-    first, last, inner = row[0], row[-1], row[1:-1]
-    room = (w - margin - last[4] + last[1] - last[2]) - (margin + first[1] + first[2]) - sum(2 * q[2] for q in inner)
-    for q in inner:
-        q[2] += room / 2 / len(inner)
-    if not inner:       # the two meet in the middle
-        for q, way in ((first, 1), (last, -1)):
-            q[1] += way * room / 4
-            q[2] += room / 4
-
-    def draw(y: float) -> str:
-        out, x = "", margin + first[1] - first[2]
-        for i, (word, middle, r, up, wide, left, top) in enumerate(row):
-            at = margin if i == 0 else w - margin - wide if i == len(row) - 1 else x + r - middle
-            out += (f'<path d="M{x:.2f} {y}a{r:.2f} {r:.2f} 0 0 {int(up)} {2 * r:.2f} 0z"/>'
-                    f'<g fill="{SUN}">{line(word, at - left, y - tail if up else y + gap + top, size, WEIGHT, TIGHT)}</g>')
-            x += 2 * r
-        return out
-
-    return room, max(q[2] for q in row if q[3]), max(q[2] for q in row if not q[3]), draw
-
-
-def hero(name: str, slim: bool = False) -> None:
-    """The title as the mark, as large as the canvas allows. Two lines on a phone"""
-    words = TITLE.split()
-    w, lines, rest = (620, [words[:2], words[2:]], (24, 6, 10, (2, 2.6))) if slim else (1200, [words], (24, 5, 12, (1.8, 2.6)))
-    size = 40.0
-    while all(title_wave(part, w, size + .5, *rest)[0] >= 0 for part in lines):
-        size += .5
-    if slim:
-        (_, up, down, first), (_, up2, down2, second) = (title_wave(part, w, size, *rest) for part in lines)
-        y = round(96 + up)
-        y2 = round(y + max(up2, down) + 14)
-        h, body = round(y2 + down2 + 36), sign(32, 32, 42) + first(y) + second(y2)
-    else:
-        _, up, down, draw = title_wave(words, w, size, *rest)
-        y = round(56 + up)
-        h = round(y + down + 56)
-        body = draw(y) + sign(64, h - 92, 36)
-    (OUT / name).write_text(poster(w, h, body, f"Ciada. {TITLE}."), encoding="utf-8")
-
-
-def strip(name: str, slim: bool = False) -> None:
-    """The rank and the four figures, in a narrow box under the hero, with the same room between all of them"""
-    rank, when, body = "#1", "FA-Bench, Dec 31, 2026", ""
-
-    def laurel(x: float, y: float, tall: float, size: float) -> str:
-        z, wide = tall / 102, tall * 1.78
-        half = lambda at, flip: f'<g color="#000" transform="translate({at:.1f} {y:.1f}) scale({flip * z:.4f} {z:.4f})">{logo.branch()}</g>'
-        return half(x - 2.6 * z, 1) + half(x + wide + 2.6 * z, -1) + line(rank, x + wide / 2 - span(rank, size, 400, .01) / 2, y + tall / 2 + size * .36, size, 400, .01)
-
-    if slim:
-        w, h, pad, big, small = 620, 440, 40, 56, 22
-        body = laurel(pad, 40, 92, 62) + line("on FA-Bench", pad + 196, 80, 30, 500, -.015) + line("Dec 31, 2026", pad + 197, 116, small)
-        for i, (a, b) in enumerate(figures()):
-            x, y = pad + i % 2 * 284, 226 + i // 2 * 126
-            body += line(a, x - big * .04, y, big, 400, -.045) + line(b, x, y + 38, small)
-    else:
-        w, h, pad, big, small = 1200, 176, 64, 50, 19
-        wide = [span(when, small)] + [max(span(a, big, 400, -.045), span(b, small)) for a, b in figures()]
-        gap, x = (w - 2 * pad - sum(wide)) / (len(wide) - 1), pad
-        body = laurel(x, 30, 66, 46) + line(when, x, 128, small)
-        for (a, b), before in zip(figures(), wide):
-            x += before + gap
-            body += line(a, x - big * .04, 86, big, 400, -.045) + line(b, x, 128, small)
-    label = f"{rank} on {when}. " + " ".join(f"{a} {b}." for a, b in figures())
-    (OUT / name).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{label}"><rect x=".75" y=".75" width="{w - 1.5}" height="{h - 1.5}" rx="28" fill="#fff" stroke="#dedcd3" stroke-width="1.5"/>{body}</svg>\n', encoding="utf-8")
-
-
-def card(name: str) -> None:
-    """The picture other sites show with a link to ciada.dev: the title, the laurel as wide as a figure below it, and four figures"""
-    w, h, pad, gap, size, lead, top, big, small, y = 1200, 630, 64, 32, 112, 110, 256, 54, 21.5, 462
+def cover(w: int, h: int, top: float, y: float, size: float = 112, date: float = 12.4, round_: int = 28) -> str:
+    """The hero of the home page: the name, the title with the laurel beside it, as wide as the last column, and the four figures under lines"""
+    pad, gap, lead, big, small = 64, 32, size * .982, 54, 21.5
     cell = (w - 2 * pad - 3 * gap) / 4
-    body = sign(pad, pad - 2, 38) + title(("Pretty good", "forced alignment"), pad, top, size, lead) + award(w - pad - cell, top + lead / 2 - size * .36 - 68, cell)
+    body = sign(pad, pad - 2, 38) + title(ROWS, pad, top, size, lead) + award(w - pad - cell, top + lead / 2 - size * .36 - 68, cell, date)
     for i, (a, b) in enumerate(figures()):
         x = pad + i * (cell + gap)
         body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="1.25"/>' + line(a, x - big * .04, y + big * 1.3, big, 400, -.045) + line(b, x, y + big * 1.3 + small * 1.85, small)
-    render(html(poster(w, h, body, f"Ciada. {TITLE}.", 0), ""), ROOT / name, w, h, 1)
+    return poster(w, h, body, label(), round_)
+
+
+def label() -> str:
+    return f"Ciada. {TITLE}. #1 on FA-Bench, Dec 31, 2026. " + " ".join(f"{a} {b}." for a, b in figures())
+
+
+def slim_cover() -> str:
+    """The same for a phone: the rank in a row of its own, so that its words stay large enough to read"""
+    w, pad, gap, size, big, small, tall = 620, 40, 28, 77, 56, 23, 92
+    cell, z, wide = (w - 2 * pad - gap) / 2, tall / 102, tall * 1.78
+    body = sign(pad, 38, 42) + title(ROWS, pad, 186, size, 76)
+    half = lambda at, flip: f'<g color="#000" transform="translate({at:.1f} 314) scale({flip * z:.4f} {z:.4f})">{logo.branch()}</g>'
+    body += half(pad - 2.6 * z, 1) + half(pad + wide + 2.6 * z, -1) + line("#1", pad + wide / 2 - span("#1", 62, 400, .01) / 2, 382, 62, 400, .01)
+    body += line("on FA-Bench", pad + 196, 354, 31, 500, -.015) + line("Dec 31, 2026", pad + 197, 391, small)
+    for i, (a, b) in enumerate(figures()):
+        x, y = pad + i % 2 * (cell + gap), 446 + i // 2 * 156
+        body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="2"/>' + line(a, x - big * .04, y + 72, big, 400, -.045) + line(b, x, y + 111, small)
+    return poster(w, 752, body, label())
+
+
+def hero(name: str, slim: bool = False) -> None:
+    (OUT / name).write_text(slim_cover() if slim else cover(1200, 586, 226, 426, date=14), encoding="utf-8")
+
+
+def card(name: str) -> None:
+    """The picture other sites show with a link to ciada.dev"""
+    render(html(cover(1200, 630, 256, 462, round_=0), ""), ROOT / name, 1200, 630, 1)
 
 
 LOW, HIGH = 50, 100
@@ -333,7 +241,7 @@ def icon(size: int, file: str) -> None:
 
 if __name__ == "__main__":
     jobs = [
-        (hero, "title-wave.svg", False), (hero, "title-wave-compact.svg", True), (strip, "figures.svg", False), (strip, "figures-compact.svg", True),
+        (hero, "cover-laurel.svg", False), (hero, "cover-laurel-compact.svg", True),
         (card, "site/assets/preview-laurel.jpg"),
         (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
