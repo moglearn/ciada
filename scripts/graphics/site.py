@@ -216,6 +216,7 @@ def home() -> None:
 <div class="split"><p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
 <p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
 {dots(sources=False)}
+<p class="note">On December 31, 2026, Ciada 0.1.0 ranked first of 23 systems on <a href="https://www.olewave.com/en/leaderboard/fa-bench">FA-Bench</a>, a public leaderboard for word timestamps in English. Newer versions have not been tested there yet. <a class="whole" href="benchmarks/#fa-bench">Scores and a note on tuning</a></p>
 </div></section>
 
 {boards()}<section class="band"><div class="in">
