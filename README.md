@@ -31,7 +31,9 @@ pip install ciada
 
 ## Benchmarks
 
-Ciada next to the Montreal Forced Aligner (MFA), the field's standard, and three newer aligners.
+**First on FA-Bench.** On December 31, 2026, Ciada 0.1.0 ranked first of 23 systems on [FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench), Olewave's public leaderboard for word timestamps in English. It scored 0.792, and the next system 0.770. Newer versions have not been tested there yet. [Scores and a note on tuning](docs/BENCHMARKS.md#fa-bench)
+
+The charts below compare Ciada with the Montreal Forced Aligner (MFA), the field's standard, and three newer aligners.
 
 <p>
 <picture>

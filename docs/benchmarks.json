@@ -365,6 +365,37 @@
     "how": "The test uses 570 recordings from the ten sets above, up to 60 per language, with noise mixed in 10 dB below the speaker. “People talking” is four voices in other languages. “Hiss” is steady pink noise. The clean figures differ slightly from the main results because this is a sample. Ciada was trained with both kinds of noise. MFA’s released models were used unchanged.",
     "mms": "Meta’s aligner is MMS_FA from torchaudio, a 1.26 GB model for over 1,100 languages, run as documented with uroman romanization. It was trained to recognize words, and its marks tend to begin late and end early. Half of its word starts are at least 33 ms late, so the gap narrows at looser limits."
   },
+  "fa_bench": {
+    "how": "[FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench) is a public leaderboard for word timestamps in English, run by Olewave. Olewave ran Ciada 0.1.0 itself on TIMIT and Buckeye recordings, clean and with reverb, noise, music or babble. On December 31, 2026, it ranked first of 23 systems. Newer versions of Ciada have not been tested there yet.",
+    "score": "The score is the word timestamp F1 at 20 ms, from 0 to 1.",
+    "rows": [
+      [
+        "TIMIT, clean",
+        0.799,
+        0.78
+      ],
+      [
+        "TIMIT, noisy",
+        0.788,
+        0.763
+      ],
+      [
+        "Buckeye, clean",
+        0.804,
+        0.792
+      ],
+      [
+        "Buckeye, noisy",
+        0.779,
+        0.744
+      ]
+    ],
+    "mean": [
+      0.792,
+      0.77
+    ],
+    "note": "No TIMIT or Buckeye audio was used in training. Earlier versions of the model were partly chosen by their scores on one speaker of the Buckeye test set, and five models were scored on the Buckeye test speakers during development. The released model and its settings were chosen on the Buckeye development set and on TIMIT training sentences. The leaderboard marks this. It also lists Olewave’s own aligner, Olign, without a rank, at 0.775."
+  },
   "unseen": {
     "clips": 222,
     "edges": 3362,

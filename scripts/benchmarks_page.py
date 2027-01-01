@@ -15,6 +15,8 @@ noise = "\n".join(f"| {n} | " + " | ".join(f"{v:.1f}" for v in row) + " |" for n
 mean = " | ".join(f"**{r['ciada']:.1f}** | **{r['mfa']:.1f}** | **{r['mms']:.1f}**" for r in B["noise"]["rows"])
 within = "\n".join(f"| {n}, {r['name'][0].lower() + r['name'][1:]} | " + " | ".join(f"{v:.1f}" for v in r["within"][k]) + " |" for r in B["noise"]["rows"] for k, n in (("ciada", "Ciada"), ("mfa", "MFA"), ("mms", "Meta MMS")))
 unseen = "\n".join(f"| {n} | " + " | ".join(f"{v:.1f}" for v in B["unseen"]["within"][k]) + " |" for k, n in (("ciada", "Ciada, from spelling"), ("sounds", "Ciada, from linguists’ transcriptions"), ("mms", "Meta MMS")))
+fa = "\n".join(f"| {n} | {c:.3f} | {q:.3f} |" for n, c, q in B["fa_bench"]["rows"])
+fa_mean = B["fa_bench"]["mean"]
 method = "\n\n".join(B["method"])
 speed = "\n".join(f"| {r['name']} | {r['seconds']:.1f} s{r.get('of', '')} | {r['times']}× | {r['memory']} |" for r in B["speed"]["rows"])
 
@@ -43,6 +45,17 @@ The same averages at three limits:
 | | Within 25 ms | 50 ms | 100 ms |
 | --- | ---: | ---: | ---: |
 {within}
+
+## FA-Bench
+
+{B['fa_bench']['how']}
+
+| Word timestamp F1 | Ciada 0.1.0 | Quebec, second place |
+| --- | ---: | ---: |
+{fa}
+| **Average** | **{fa_mean[0]:.3f}** | **{fa_mean[1]:.3f}** |
+
+{B['fa_bench']['score']} {B['fa_bench']['note']}
 
 ## Unseen languages
 

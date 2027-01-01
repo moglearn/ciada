@@ -50,6 +50,20 @@ The same averages at three limits:
 | MFA, hiss | 55.4 | 72.5 | 83.6 |
 | Meta MMS, hiss | 40.4 | 70.4 | 91.5 |
 
+## FA-Bench
+
+[FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench) is a public leaderboard for word timestamps in English, run by Olewave. Olewave ran Ciada 0.1.0 itself on TIMIT and Buckeye recordings, clean and with reverb, noise, music or babble. On December 31, 2026, it ranked first of 23 systems. Newer versions of Ciada have not been tested there yet.
+
+| Word timestamp F1 | Ciada 0.1.0 | Quebec, second place |
+| --- | ---: | ---: |
+| TIMIT, clean | 0.799 | 0.780 |
+| TIMIT, noisy | 0.788 | 0.763 |
+| Buckeye, clean | 0.804 | 0.792 |
+| Buckeye, noisy | 0.779 | 0.744 |
+| **Average** | **0.792** | **0.770** |
+
+The score is the word timestamp F1 at 20 ms, from 0 to 1. No TIMIT or Buckeye audio was used in training. Earlier versions of the model were partly chosen by their scores on one speaker of the Buckeye test set, and five models were scored on the Buckeye test speakers during development. The released model and its settings were chosen on the Buckeye development set and on TIMIT training sentences. The leaderboard marks this. It also lists Olewave’s own aligner, Olign, without a rank, at 0.775.
+
 ## Unseen languages
 
 The test uses 222 DoReCo field recordings in seven languages, with word times corrected by hand: Beja, Nafsan, Yali, Northern Alta, Yucatec Maya, Light Warlpiri and Nisvai. None was in the training data, and Ciada has no spelling rules for them. Some settings, such as the sound assigned to each letter, were chosen with these recordings in view, so results on a new language may be slightly lower.
