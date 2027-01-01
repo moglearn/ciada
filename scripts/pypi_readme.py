@@ -23,8 +23,8 @@ def rewrite(text: str, ref: str = "main") -> str:
     def is_relative(url: str) -> bool:
         return not re.match(r"^(https?:|mailto:|#)", url)
 
-    # PyPI keeps the fallback image and strips the responsive sources.
-    text = re.sub(r'^[ \t]*<source [^>]*srcset="[^"]+"[^>]*>\n', "", text, flags=re.MULTILINE)
+    # PyPI keeps the fallback image, so the sources for phones and dark themes go.
+    text = re.sub(r'^[ \t]*<source [^>]*>\n|<source [^>]*>', "", text, flags=re.MULTILINE)
 
     # HTML images and links
     text = re.sub(r'src="([^"]+)"', lambda m: f'src="{raw}{m.group(1)}"' if is_relative(m.group(1)) else m.group(0), text)

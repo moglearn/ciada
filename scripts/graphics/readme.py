@@ -125,6 +125,24 @@ CARD = "border-radius:28px;background:#fff;border:1px solid #dedcd3"
 GAP = 24                                  # between two boxes, as wide as the gap GitHub leaves under a picture
 
 
+NIGHT = """
+.c{background:#161b22!important;border-color:#2d343d!important;color:#f0f3f6!important}
+h2,.k,.w,.l b,.rates b,.rates li:first-child p,.huge{color:#f0f3f6!important}
+.c>p,.l b.m,.rates p,.huge .dim,.said li,.sure small{color:#9aa4b0!important}
+.k div{border-color:#77818d!important}.k i,.d,.rates li:not(:first-child) i{background:#737d89!important}.k i.o,.d.o,.sure i::after{background:#fff!important}
+.slope .up{stroke:#2d343d!important}.slope .ln:not(.own){stroke:#737d89!important}.slope .pt:not(.own){fill:#737d89!important}
+.slope text{fill:#9aa4b0!important}.slope .v.own,.slope .nm.own{fill:#f0f3f6!important}.slope .pt.own{fill:#fff!important}
+.huge mark,.huge del{color:#000!important}
+"""
+
+
+def draw(page: str, name: str, w: int) -> None:
+    """A picture of white boxes, or of dark ones for GitHub's dark themes when the name says so"""
+    if "-dark" in name:
+        page = page.replace("</style>", NIGHT + "</style>", 1)
+    render(page, OUT / name, w, height_of(page, w), transparent=True)
+
+
 def edge(w: int) -> int:
     """Every text starts where the title of the hero does"""
     return 54 if w > 800 else 40
@@ -154,7 +172,7 @@ def chart(name: str, w: int) -> None:
                 f".r{{display:grid;{grid};align-items:center}}.w{{font:400 {21 if slim else 19}px/28px Inter}}.l b{{font-size:{21 if slim else 18}px!important}}"
                 ".l{position:relative;height:28px}.l i{position:absolute;top:14px}.d{width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:7px;background:#a5a39b}.d.o{background:#000}.g{height:6px;margin-top:-3px;background:%s}" % SUN +
                 ".l b{position:absolute;top:1px;font:500 18px/26px Inter;font-variant-numeric:tabular-nums}.l b.m{font-weight:400;color:#56585a}")
-    render(page, OUT / name, w, height_of(page, w), transparent=True)
+    draw(page, name, w)
 
 
 def sheet(body: str, extra: str) -> str:
@@ -169,7 +187,7 @@ def noise(name: str, w: int) -> None:
                  f".c{{width:{w}px;padding:{edge(w) - 4}px {edge(w)}px {edge(w) - 10}px;{CARD}}}{head(w)}.slope{{margin:34px 0 0 {-12 if slim else -7}px}}"
                  ".slope .ln{stroke-width:2.5}.slope .ln.own{stroke-width:7}.slope text{font-size:23px}.slope .v.own{font-size:33px;font-weight:400}.slope .nm{font-size:21px}.slope .nm.own{font-weight:500}"
                  ".slim{display:block!important}.slope.slim text{font-size:15px}.slope.slim .v.own{font-size:23px}.slope.slim .ln{stroke-width:2}.slope.slim .ln.own{stroke-width:5}")
-    render(page, OUT / name, w, height_of(page, w), transparent=True)
+    draw(page, name, w)
 
 
 def two(w: int) -> str:
@@ -185,7 +203,7 @@ def light(name: str, w: int) -> None:
                  '<div class="c"><h2>One small model</h2><p>Size of the models. MFA and WhisperX need another one for each language.</p>' + cards.files() + "</div></div>",
                  f".two{{{grid}}}.c{{{pad};{CARD}}}{head(w)}.c h2{{font-size:30px;line-height:36px;white-space:nowrap}}.c>p{{font-size:{16 if w > 800 else 18}px;line-height:25px}}"
                  ".rates{gap:16px;margin-top:32px}.rates p{margin:0 0 7px;font-size:17px;line-height:30px;white-space:nowrap}.rates b{font-size:28px;line-height:30px}.rates i{height:8px}")
-    render(page, OUT / name, w, height_of(page, w), transparent=True)
+    draw(page, name, w)
 
 
 FILL = """<script>
@@ -228,7 +246,7 @@ def features(name: str, w: int) -> None:
                  f".two{{{grid}}}.c{{{pad};{CARD}}}{head(w)}.c h2{{font-size:30px;line-height:36px;white-space:nowrap}}.c>p{{font-size:{16 if w > 800 else 18}px;line-height:25px;min-height:50px}}"
                  ".art{padding-top:34px}.huge,.said{font-size:38px!important;line-height:54px!important;letter-spacing:-.04em}.huge .dim{font-size:32px;line-height:54px}.said{margin:0}.play,.said li+li{display:none}"
                  ".huge del{text-decoration-thickness:2px}.wide .huge:has(del){max-width:270px}.sure i{height:22px}.sure i::after{width:2px;margin-left:-1px}.sure small{font-size:18px}")
-    render(page, OUT / name, w, height_of(page, w), transparent=True)
+    draw(page, name, w)
 
 
 def addon(name: str, w: int) -> None:
@@ -252,15 +270,15 @@ def icon(size: int, file: str) -> None:
     render(f"<body style='margin:0'>{logo.tile().replace('<svg ', f'<svg width={size} height={size} style=display:block ').replace('rx=', 'data-r=')}</body>", ROOT / "site/assets" / file, size, size, 1)
 
 
+BOXES = [(chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620), (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
+         (light, "speed-15.png", 1000), (light, "speed-15-compact.png", 520), (features, "abilities.png", 1000), (features, "abilities-compact.png", 520)]
+
 if __name__ == "__main__":
     jobs = [
         (hero, "cover-even.svg", False), (hero, "cover-even-compact.svg", True),
         (card, "site/assets/preview-even.jpg"),
-        (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
-        (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
         (wall, "names.png", 1000, 20, 76, 54), (wall, "names-compact.png", 620, 22, 58, 40),
-        (light, "speed-15.png", 1000), (light, "speed-15-compact.png", 520),
-        (features, "abilities.png", 1000), (features, "abilities-compact.png", 520),
+        *((f, n.replace(".png", "-dark.png"), w) for f, n, w in BOXES), *BOXES,
         (addon, "addon.png", 1200), (addon, "addon-compact.png", 620),
         (icon, 192, "icon-192.png"), (icon, 180, "apple-touch-icon.png"),
     ]
