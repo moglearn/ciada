@@ -90,9 +90,9 @@ def label() -> str:
 
 def slim_cover() -> str:
     """The same for a phone: the rank in a row of its own, so that its words stay large enough to read"""
-    w, pad, gap, size, big, small, tall = 620, 40, 28, 77, 56, 23, 92
+    w, pad, gap, size, big, small, tall = 620, 40, 28, 68, 56, 23, 92
     cell, z, wide = (w - 2 * pad - gap) / 2, tall / 102, tall * 1.78
-    body = sign(pad, 38, 42) + title(ROWS, pad, 186, size, 76)
+    body = sign(pad, 38, 42) + title(ROWS, pad, 180, size, 68)
     half = lambda at, flip: f'<g color="#000" transform="translate({at:.1f} 314) scale({flip * z:.4f} {z:.4f})">{logo.branch()}</g>'
     body += half(pad - 2.6 * z, 1) + half(pad + wide + 2.6 * z, -1) + line("#1", pad + wide / 2 - span("#1", 62, 400, .01) / 2, 382, 62, 400, .01)
     body += line("on FA-Bench", pad + 196, 354, 31, 500, -.015) + line("Dec 31, 2026", pad + 197, 391, small)
@@ -103,7 +103,7 @@ def slim_cover() -> str:
 
 
 def hero(name: str, slim: bool = False) -> None:
-    (OUT / name).write_text(slim_cover() if slim else cover(1200, 586, 226, 426, date=14), encoding="utf-8")
+    (OUT / name).write_text(slim_cover() if slim else cover(1200, 566, 222, 406, 92, 14), encoding="utf-8")
 
 
 def card(name: str) -> None:
