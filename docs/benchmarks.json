@@ -365,8 +365,27 @@
     "how": "The test uses 570 recordings from the ten sets above, up to 60 per language, with noise mixed in 10 dB below the speaker. “People talking” is four voices in other languages. “Hiss” is steady pink noise. The clean figures differ slightly from the main results because this is a sample. Ciada was trained with both kinds of noise. MFA’s released models were used unchanged.",
     "mms": "Meta’s aligner is MMS_FA from torchaudio, a 1.26 GB model for over 1,100 languages, run as documented with uroman romanization. It was trained to recognize words, and its marks tend to begin late and end early. Half of its word starts are at least 33 ms late, so the gap narrows at looser limits."
   },
+  "people": {
+    "how": "[CoRéFO](https://osf.io/8f7x4/) has French Common Voice recordings that two people marked: a linguistics student, and then a trained phonologist on part of them. The test uses the 123 recordings where both wrote the same words, 8 minutes and 2,246 word edges from two speakers. None of them was in Ciada's training data. The figures are the share of word edges that agree within the limit. Both people corrected the same automatic marks, which helps them agree, most of all at 10 ms. This is one language and one pair of people.",
+    "rows": [
+      ["Ciada and the phonologist", [37.9, 82.5, 95.6, 99.2]],
+      ["Ciada and the student", [35.0, 73.3, 93.2, 99.0]],
+      ["The two people", [45.4, 74.2, 93.4, 98.7]]
+    ]
+  },
+  "whisperx": {
+    "how": "WhisperX transcribes with Whisper and then places the words with its own alignment step. That step (version 3.8.6, with its default model for each language) was given the words and run on the English and French recordings of the noise test, 53 and 45 of them. The figures are the share of word edges within the limit. Its word starts tend to come late, by 42 ms in English and 61 ms in French at the median, so the gap narrows at looser limits.",
+    "rows": [
+      ["English, clean", [77.4, 94.3, 99.7], [42.8, 71.2, 94.8]],
+      ["English, people talking", [75.4, 93.4, 99.0], [33.9, 59.7, 81.4]],
+      ["English, hiss", [75.5, 93.9, 99.4], [39.7, 67.6, 90.8]],
+      ["French, clean", [86.1, 94.3, 98.0], [22.1, 48.9, 86.5]],
+      ["French, people talking", [80.2, 90.1, 94.8], [17.0, 38.9, 72.1]],
+      ["French, hiss", [82.4, 91.9, 95.9], [19.1, 44.3, 79.7]]
+    ]
+  },
   "fa_bench": {
-    "how": "[FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench) is a public leaderboard for word timestamps in English, run by Olewave. Ciada ranked #1 of 23 systems on December 31, 2026, and came first among them in each of the four tests. Olewave ran version 0.1.0 itself on TIMIT and Buckeye recordings, clean and with reverb, noise, music or babble. Newer versions have not been tested there yet.",
+    "how": "[FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench) is a public leaderboard for word timestamps in English, run by Olewave. Ciada ranked #1 of 23 systems on December 31, 2026, and came first in each of the four tests. Olewave ran version 0.1.0 itself on TIMIT and Buckeye recordings, clean and with reverb, noise, music or babble. Newer versions have not been tested there yet.",
     "score": "The score is the word timestamp F1 at 20 ms, from 0 to 1.",
     "rows": [
       [
@@ -394,7 +413,7 @@
       0.792,
       0.77
     ],
-    "note": "No TIMIT or Buckeye audio was used in training. Earlier versions of the model were partly chosen by their scores on one speaker of the Buckeye test set, and five models were scored on the Buckeye test speakers during development. The released model and its settings were chosen on the Buckeye development set and on TIMIT training sentences. The leaderboard marks this. Olewave lists its own aligner, Olign, without a rank: at 0.775 that day, and at 0.796 since an update on January 1, 2027. On TIMIT, clean, it was ahead of Ciada that day, with 0.833.",
+    "note": "No TIMIT or Buckeye audio was used in training. Earlier versions of the model were partly chosen by their scores on one speaker of the Buckeye test set, and five models were scored on the Buckeye test speakers during development. The released model and its settings were chosen on the Buckeye development set and on TIMIT training sentences. The leaderboard marks this.",
     "board": [
       [1, "Ciada", 0.792],
       [2, "Quebec", 0.77],
@@ -418,8 +437,7 @@
       [20, "WhisperX", 0.271],
       [21, "TorchAudio", 0.265],
       [22, "stable-ts", 0.251],
-      [23, "NVIDIA NeMo-FA", 0.155],
-      [null, "Olewave Olign v1", 0.775]
+      [23, "NVIDIA NeMo-FA", 0.155]
     ]
   },
   "unseen": {

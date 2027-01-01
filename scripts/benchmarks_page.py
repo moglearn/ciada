@@ -15,6 +15,8 @@ noise = "\n".join(f"| {n} | " + " | ".join(f"{v:.1f}" for v in row) + " |" for n
 mean = " | ".join(f"**{r['ciada']:.1f}** | **{r['mfa']:.1f}** | **{r['mms']:.1f}**" for r in B["noise"]["rows"])
 within = "\n".join(f"| {n}, {r['name'][0].lower() + r['name'][1:]} | " + " | ".join(f"{v:.1f}" for v in r["within"][k]) + " |" for r in B["noise"]["rows"] for k, n in (("ciada", "Ciada"), ("mfa", "MFA"), ("mms", "Meta MMS")))
 unseen = "\n".join(f"| {n} | " + " | ".join(f"{v:.1f}" for v in B["unseen"]["within"][k]) + " |" for k, n in (("ciada", "Ciada, from spelling"), ("sounds", "Ciada, from linguists’ transcriptions"), ("mms", "Meta MMS")))
+people = "\n".join(f"| {n} | " + " | ".join(f"{v:.1f}" for v in r) + " |" for n, r in B["people"]["rows"])
+whisperx = "\n".join(f"| {n} | " + " | ".join(f"{a:.1f} | {b:.1f}" for a, b in zip(c, w)) + " |" for n, c, w in B["whisperx"]["rows"])
 fa = "\n".join(f"| {n} | {c:.3f} | {q:.3f} |" for n, c, q in B["fa_bench"]["rows"])
 fa_mean = B["fa_bench"]["mean"]
 method = "\n\n".join(B["method"])
@@ -45,6 +47,22 @@ The same averages at three limits:
 | | Within 25 ms | 50 ms | 100 ms |
 | --- | ---: | ---: | ---: |
 {within}
+
+## Against people
+
+{B['people']['how']}
+
+| | Within 10 ms | 25 ms | 50 ms | 100 ms |
+| --- | ---: | ---: | ---: | ---: |
+{people}
+
+## WhisperX
+
+{B['whisperx']['how']}
+
+| Recordings | Within 25 ms, Ciada | WhisperX | 50 ms, Ciada | WhisperX | 100 ms, Ciada | WhisperX |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+{whisperx}
 
 ## FA-Bench
 

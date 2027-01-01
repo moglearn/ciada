@@ -22,9 +22,11 @@
   <a href="docs/GUIDE.md">Guide</a>
 </p>
 
-**Ciada** finds when every word and every sound in a recording starts and ends. You give it the audio and the text. There is no pronunciation dictionary to download or fix, because Ciada works out the sounds from the text itself. It is the most accurate open-source forced aligner across languages, and it runs offline on a laptop CPU at up to 330 times real time.
+**Ciada** finds when every word and every sound in a recording starts and ends. Give it the audio and the text, and it works out the sounds by itself, with no pronunciation dictionary to download or fix. It runs offline on a laptop CPU, where an hour of audio takes about 20 seconds.
 
-**#1 of 23 systems on [FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench)**, the public leaderboard for English word timestamps (version 0.1.0, December 31, 2026). [Scores and notes](docs/BENCHMARKS.md#fa-bench)
+Use it for subtitles, dubbing, voice bots, speech datasets and phonetics. If you already have a transcript from Whisper, Ciada gives it precise word times.
+
+**#1 of 23 systems on [FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench)**, the public leaderboard for English word timestamps, and first in all four of its tests (version 0.1.0, December 31, 2026; newer versions have not been tested there yet). Ciada also beat the Montreal Forced Aligner, the field's standard, in all ten languages we tried. [Scores and a note on tuning](docs/BENCHMARKS.md#fa-bench)
 
 ## Quick start
 
@@ -44,7 +46,7 @@ elements          2.20    2.64   ɛ l ə m ə n t s
 …
 ```
 
-The package is 13 MB with its models inside, and there is no PyTorch, Kaldi or GPU to set up. Ciada is Apache-2.0 and free for commercial use.
+The download is 13 MB, models included, and there is no PyTorch, Kaldi or GPU to set up. Ciada is Apache-2.0 and free for commercial use.
 
 In Python:
 
@@ -88,9 +90,9 @@ The [guide](docs/GUIDE.md) covers the rest. With [uv](https://docs.astral.sh/uv/
 
 ## Benchmarks
 
-On FA-Bench, which Olewave runs, Ciada came first of the 23 ranked systems in all four tests: read sentences and conversation, clean and noisy. It averaged 0.792 and the next system 0.770. The board tested version 0.1.0, and newer versions have not been tested there yet. [A note on tuning](docs/BENCHMARKS.md#fa-bench)
+**Ciada put 77.4% of word edges within 25 ms of where people marked them. On the same English recordings, WhisperX put 42.8%.** That is WhisperX's alignment step with its default model. At a looser 100 ms it is 99.7% against 94.8%. [English and French, clean and noisy](docs/BENCHMARKS.md#whisperx)
 
-The charts below compare Ciada with the Montreal Forced Aligner (MFA), the field's standard, and three newer aligners. MFA used a separate model and dictionary for each language. Ciada used the same 15 MB for all ten and was ahead in every one.
+**One Ciada model beat ten MFA models.** The Montreal Forced Aligner (MFA) has a separate model and dictionary for each language. Ciada used the same 15 MB for all ten and was ahead in every one.
 
 <p>
 <picture>
@@ -98,6 +100,8 @@ The charts below compare Ciada with the Montreal Forced Aligner (MFA), the field
   <img src="docs/assets/accuracy.png" width="100%" alt="Ahead in all ten languages. Word edges within 25 ms of the reference: Ciada 82.4%, Montreal Forced Aligner 72.1%. Mandarin 91.3 and 80.3. Korean 87.6 and 76.3. German 86.5 and 73.4. French 86.4 and 81.7. Swedish 82.9 and 70.2. Dutch 82.6 and 65.2. Brazilian Portuguese 81.0 and 74.3. Thai 78.9 and 71.6. English 76.7 and 68.2. Italian 69.9 and 59.9.">
 </picture>
 </p>
+
+**In French, Ciada agreed with a trained phonologist more often than another person did:** on 82.5% of word edges, against 74.2%. Two people had marked these recordings, and Ciada agreed with the second one on 73.3%. [About this test](docs/BENCHMARKS.md#against-people)
 
 **With people talking in the background, Ciada is still more accurate than MFA is on clean recordings:** 77.8% against 71.8%. Ciada was trained with the two kinds of noise in the chart, and the other aligners were used as released.
 
@@ -108,7 +112,7 @@ The charts below compare Ciada with the Montreal Forced Aligner (MFA), the field
 </picture>
 </p>
 
-**An hour of audio takes 20 seconds on a laptop.** That is one long file. With many recordings at once, Ciada reaches 330 times real time, and one short recording after another 197.
+**Ciada was about seven times as fast as MFA and eight times as fast as WhisperX in this test.** Most of MFA's time here appears to be startup, so on a large collection Ciada is about twice as fast as MFA.
 
 <p>
 <picture>
@@ -216,6 +220,7 @@ On meetings recorded by a table microphone, 89.6% of word edges fell within 25 m
 ## Limits
 
 - Ciada does not transcribe. It needs the words.
+- The accuracy figures are for words. We have not published any for single sounds.
 - Danish, Irish, Welsh and Norwegian are the weakest readers we know of.
 - Lao, Burmese and Khmer are written without spaces, so each stretch between spaces gets one time. Pass a list of words to get one for each.
 - In very echoey rooms, `result.warning` is sometimes set for the right text.

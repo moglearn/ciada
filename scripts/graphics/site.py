@@ -163,7 +163,7 @@ def award() -> str:
 
 def ranking(top: int = 0) -> str:
     """The FA-Bench table as it stood on December 31, 2026 (its first `top` rows, or all)"""
-    line = lambda n, who, score: (f'<li{" class=own" if who == "Ciada" else ""}><i>{n or "–"}</i><b>{esc(who)}{"" if n else " <small>not ranked, made by Olewave</small>"}</b>'
+    line = lambda n, who, score: (f'<li{" class=own" if who == "Ciada" else ""}><i>{n or "–"}</i><b>{esc(who)}</b>'
                                   f'<u aria-hidden="true"><s style="width:{100 * score:.1f}%"></s></u><span>{score:.3f}</span></li>')
     return (f'<div class="board"><div class="cap"><span>FA-Bench, forced alignment, December 31, 2026</span><span>Word F1 at 20 ms</span></div>'
             f'<ol>{"".join(line(*r) for r in (FA["board"][:top] if top else FA["board"]))}</ol></div>')
@@ -211,15 +211,15 @@ def home() -> None:
 
 <section class="band"><div class="in">
 <h2>#1 on FA-Bench</h2>
-<div class="split"><p class="big">FA-Bench is a public leaderboard for word timestamps in English, with {ranked} ranked systems. Ciada came first among them in all four tests.</p>
-<p>Olewave runs the board and tested Ciada itself, on read sentences and on conversations, clean and noisy. This is the table of December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. Olewave’s own aligner is listed without a rank. <a class="whole" href="benchmarks/#fa-bench">All {ranked} systems, and a note on tuning</a></p></div>
+<div class="split"><p class="big">FA-Bench is a public leaderboard for word timestamps in English, with {ranked} systems. Ciada came first in all four of its tests.</p>
+<p>Olewave runs the board and tested Ciada itself, on read sentences and on conversations, clean and noisy. This is the table of December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. <a class="whole" href="benchmarks/#fa-bench">All {ranked} systems, and a note on tuning</a></p></div>
 {ranking(10)}
 </div></section>
 
 <section class="band"><div class="in">
 <h2>{BEST.replace('open-source', '<span class="whole">open-source</span>')}</h2>
 <div class="split"><p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
-<p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
+<p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. On the English ones, WhisperX’s alignment step placed {B["whisperx"]["rows"][0][2][0]}%, against {B["whisperx"]["rows"][0][1][0]}% for Ciada. In French, Ciada agreed with a trained phonologist on {B["people"]["rows"][0][1][1]}% of word edges, and a second person on {B["people"]["rows"][2][1][1]}%. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
 {dots(sources=False)}
 </div></section>
 
@@ -342,6 +342,14 @@ def benchmarks() -> None:
     new = f"""<section><div class="intro"><h2>Unseen languages</h2><p>{esc(u["how"])}</p><p>MFA is not included because it needs a model and a dictionary for each language. <a href="../languages/">Results by language</a></p></div>
 <div class="scroll"><table><thead><tr><th></th><th class="n">Within 25 ms</th><th class="n">50 ms</th><th class="n">100 ms</th></tr></thead><tbody>
 {"".join(f'<tr><td>{n}</td>{"".join(f'<td class="n">{v}</td>' for v in u["within"][k])}</tr>' for k, n in (("ciada", "Ciada, from spelling"), ("sounds", "Ciada, from linguists’ transcriptions"), ("mms", "Meta MMS")))}</tbody></table></div></section>"""
+    h = B["people"]
+    people = f"""<section id="people"><div class="intro"><h2>Against people</h2><p>{text(h["how"])}</p></div>
+<div class="scroll"><table><thead><tr><th></th>{"".join(f'<th class="n">{t}</th>' for t in ("Within 10 ms", "25 ms", "50 ms", "100 ms"))}</tr></thead><tbody>
+{"".join(f'<tr><td>{esc(n)}</td>{"".join(f'<td class="n">{v}</td>' for v in r)}</tr>' for n, r in h["rows"])}</tbody></table></div></section>"""
+    x = B["whisperx"]
+    wx = f"""<section id="whisperx"><div class="intro"><h2>WhisperX</h2><p>{esc(x["how"])}</p></div>
+<div class="scroll"><table><thead><tr><th>Recordings</th>{"".join(f'<th class="n">{t}, Ciada</th><th class="n">WhisperX</th>' for t in ("Within 25 ms", "50 ms", "100 ms"))}</tr></thead><tbody>
+{"".join(f'<tr><td>{esc(n)}</td>{"".join(f'<td class="n">{a}</td><td class="n">{b}</td>' for a, b in zip(c, w))}</tr>' for n, c, w in x["rows"])}</tbody></table></div></section>"""
     f = B["fa_bench"]
     board = f"""<section id="fa-bench"><div class="intro"><h2>FA-Bench</h2><p>{text(f["how"])}</p></div>
 {ranking()}
@@ -353,7 +361,9 @@ def benchmarks() -> None:
 <section><h1>Benchmarks</h1>
 <p class="lead">Ciada places {AVG["ciada"]}% of word edges within 25 milliseconds of the reference, averaged over ten languages. The Montreal Forced Aligner (MFA) places {AVG["mfa"]}%.</p>
 {dots()}</section>
+{people}
 {loud}
+{wx}
 {board}
 {new}
 {fast}

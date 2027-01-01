@@ -50,9 +50,32 @@ The same averages at three limits:
 | MFA, hiss | 55.4 | 72.5 | 83.6 |
 | Meta MMS, hiss | 40.4 | 70.4 | 91.5 |
 
+## Against people
+
+[CoRéFO](https://osf.io/8f7x4/) has French Common Voice recordings that two people marked: a linguistics student, and then a trained phonologist on part of them. The test uses the 123 recordings where both wrote the same words, 8 minutes and 2,246 word edges from two speakers. None of them was in Ciada's training data. The figures are the share of word edges that agree within the limit. Both people corrected the same automatic marks, which helps them agree, most of all at 10 ms. This is one language and one pair of people.
+
+| | Within 10 ms | 25 ms | 50 ms | 100 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Ciada and the phonologist | 37.9 | 82.5 | 95.6 | 99.2 |
+| Ciada and the student | 35.0 | 73.3 | 93.2 | 99.0 |
+| The two people | 45.4 | 74.2 | 93.4 | 98.7 |
+
+## WhisperX
+
+WhisperX transcribes with Whisper and then places the words with its own alignment step. That step (version 3.8.6, with its default model for each language) was given the words and run on the English and French recordings of the noise test, 53 and 45 of them. The figures are the share of word edges within the limit. Its word starts tend to come late, by 42 ms in English and 61 ms in French at the median, so the gap narrows at looser limits.
+
+| Recordings | Within 25 ms, Ciada | WhisperX | 50 ms, Ciada | WhisperX | 100 ms, Ciada | WhisperX |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| English, clean | 77.4 | 42.8 | 94.3 | 71.2 | 99.7 | 94.8 |
+| English, people talking | 75.4 | 33.9 | 93.4 | 59.7 | 99.0 | 81.4 |
+| English, hiss | 75.5 | 39.7 | 93.9 | 67.6 | 99.4 | 90.8 |
+| French, clean | 86.1 | 22.1 | 94.3 | 48.9 | 98.0 | 86.5 |
+| French, people talking | 80.2 | 17.0 | 90.1 | 38.9 | 94.8 | 72.1 |
+| French, hiss | 82.4 | 19.1 | 91.9 | 44.3 | 95.9 | 79.7 |
+
 ## FA-Bench
 
-[FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench) is a public leaderboard for word timestamps in English, run by Olewave. Ciada ranked #1 of 23 systems on December 31, 2026, and came first among them in each of the four tests. Olewave ran version 0.1.0 itself on TIMIT and Buckeye recordings, clean and with reverb, noise, music or babble. Newer versions have not been tested there yet.
+[FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench) is a public leaderboard for word timestamps in English, run by Olewave. Ciada ranked #1 of 23 systems on December 31, 2026, and came first in each of the four tests. Olewave ran version 0.1.0 itself on TIMIT and Buckeye recordings, clean and with reverb, noise, music or babble. Newer versions have not been tested there yet.
 
 | Word timestamp F1 | Ciada 0.1.0 | Quebec, second place |
 | --- | ---: | ---: |
@@ -62,7 +85,7 @@ The same averages at three limits:
 | Buckeye, noisy | 0.779 | 0.744 |
 | **Average** | **0.792** | **0.770** |
 
-The score is the word timestamp F1 at 20 ms, from 0 to 1. No TIMIT or Buckeye audio was used in training. Earlier versions of the model were partly chosen by their scores on one speaker of the Buckeye test set, and five models were scored on the Buckeye test speakers during development. The released model and its settings were chosen on the Buckeye development set and on TIMIT training sentences. The leaderboard marks this. Olewave lists its own aligner, Olign, without a rank: at 0.775 that day, and at 0.796 since an update on January 1, 2027. On TIMIT, clean, it was ahead of Ciada that day, with 0.833.
+The score is the word timestamp F1 at 20 ms, from 0 to 1. No TIMIT or Buckeye audio was used in training. Earlier versions of the model were partly chosen by their scores on one speaker of the Buckeye test set, and five models were scored on the Buckeye test speakers during development. The released model and its settings were chosen on the Buckeye development set and on TIMIT training sentences. The leaderboard marks this.
 
 ## Unseen languages
 
