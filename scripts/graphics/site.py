@@ -153,12 +153,22 @@ def award() -> str:
             f'<span><b>#1</b>FA-Bench<small>Dec 31, 2026</small></span>{half(True)}</a>')
 
 
-def ranking(top: int = 0) -> str:
-    """The FA-Bench table as it stood on December 31, 2026 (its first `top` rows, or all)"""
+SHORT = {"Cohere Transcribe 2.0 Nano": "Cohere Nano", "Cohere Transcribe 2.0": "Cohere", "Zyphra FuseAlign": "Zyphra", "Meta MMS-FA": "Meta MMS", "Qwen3-FA": "Qwen3", "ElevenLabs-FA": "ElevenLabs", "NVIDIA NeMo-FA": "NVIDIA"}
+
+
+def field() -> str:
+    """Every system on FA-Bench as one bar, from the first to the last: columns, or lying down on a phone"""
+    top = FA["board"][0][2]
+    bar = lambda n, who, score: f'<li style="--s:{score / top:.4f}" title="{n}. {esc(who)}"{" class=own" if who == "Ciada" else ""}><b>{esc(SHORT.get(who, who))}</b><span>{score:.3f}</span></li>'
+    return f'<ol class="field">{"".join(bar(*r) for r in FA["board"] if r[0])}</ol><p class="under">Word timestamp F1 at 20 ms, the average of the four tests.</p>'
+
+
+def ranking() -> str:
+    """The FA-Bench table as it stood on December 31, 2026"""
     line = lambda n, who, score: (f'<li{" class=own" if who == "Ciada" else ""}><i>{n or "–"}</i><b>{esc(who)}</b>'
                                   f'<u aria-hidden="true"><s style="width:{100 * score:.1f}%"></s></u><span>{score:.3f}</span></li>')
     return (f'<div class="board"><div class="cap"><span>FA-Bench, forced alignment, December 31, 2026</span><span>Word F1 at 20 ms</span></div>'
-            f'<ol>{"".join(line(*r) for r in (FA["board"][:top] if top else FA["board"]))}</ol></div>')
+            f'<ol>{"".join(line(*r) for r in FA["board"])}</ol></div>')
 
 
 def noise_twice() -> bool:
@@ -204,8 +214,8 @@ def home() -> None:
 <section class="band"><div class="in">
 <h2>#1 on FA-Bench</h2>
 <div class="split"><p class="big">FA-Bench is a public leaderboard for word timestamps in English, with {ranked} systems. Ciada came first in all four of its tests.</p>
-<p>Olewave runs the board and tested Ciada itself, on read sentences and on conversations, clean and noisy. This is the table of December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. <a class="whole" href="benchmarks/#fa-bench">All {ranked} systems, and a note on tuning</a></p></div>
-{ranking(10)}
+<p>Olewave runs the board and tested Ciada itself, on read sentences and on conversations, clean and noisy. These are the scores of December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. <a class="whole" href="benchmarks/#fa-bench">The full table and a note on tuning</a></p></div>
+{field()}
 </div></section>
 
 <section class="band"><div class="in">
