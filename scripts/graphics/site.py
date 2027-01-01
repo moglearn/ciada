@@ -111,7 +111,7 @@ def dots(sets=None, avg=None, other=("mfa", "MFA", f"Montreal Forced Aligner {B[
                 f'<span class="v" style="right:calc({100 - at(a):.2f}% + 15px)">{a}</span><span class="v own" style="left:calc({at(b):.2f}% + 15px)">{b}</span></div></div>')
 
     return f"""<div class="dots">
-{f"<h3>{name}</h3>" if name else ""}<p class="what">Word edges within {B["within_ms"]} ms of the reference. The axis starts at {low}%.</p>
+{f"<h3>{name}</h3>" if name else f'<p class="what">Word edges within {B["within_ms"]} ms of the reference. The axis starts at {low}%.</p>'}
 <div class="duo"><p><b>{avg["ciada"]}%</b><span><i class="own"></i>Ciada</span></p><p><b>{avg[other[0]]}%</b><span><i></i>{other[2]}</span></p></div>
 {"".join(row(r) for r in sets)}
 </div>"""
@@ -171,22 +171,33 @@ def ranking() -> str:
             f'<ol>{"".join(line(*r) for r in FA["board"])}</ol></div>')
 
 
-SIDE = {"Montreal Forced Aligner": "MFA", "TorchAudio": "", "WhisperX": "WhisperX<span>, TorchAudio</span>"}     # names beside the dots; WhisperX and TorchAudio share a model and nearly a score
-PLACE = {"Ciada": "own key", "Cohere Transcribe 2.0 Nano": "left", "nyra-FA": "below", "PocketSphinx": "key low", "Montreal Forced Aligner": "key", "WhisperX": "key", "NVIDIA NeMo-FA": "key",
-         "Meta MMS-FA": "key west", "Cohere Transcribe 2.0": "key high", "Qwen3-FA": "key"}       # where the name goes, and on a phone: only the key ones are written
+PLACE = {"Cohere Transcribe 2.0": "key high", "Cohere Transcribe 2.0 Nano": "left", "nyra-FA": "below", "stable-ts": "below", "WhisperX": "key", "NVIDIA NeMo-FA": "key", "Meta MMS-FA": "key", "Qwen3-FA": "key"}       # where a name goes; a phone shows only the key ones
+STACK = {"Ciada": (0, "own key"), "Montreal Forced Aligner": (.014, "key"), "PocketSphinx": (-.005, "key"), "BFA": (-.016, ""), "Fairforth Align": (-.016, ""), "MAPS": (.003, ""), "Meta UnitY2": (0, "")}       # these are all at the left edge, so their names stand in one column, moved by this much
 
 
 def weigh() -> str:
-    """Every aligner on FA-Bench whose files can be downloaded: how large they are, and how well it did"""
-    low, high, top = math.log10(6), math.log10(8000), .85
-    across = lambda mb: f"{100 * (math.log10(mb) - low) / (high - low):.2f}%"
-    up = lambda v: f"{100 * v / top:.2f}%"
-    score = {who: v for _, who, v in FA["board"]}
-    assert all(mb > FA["sizes"]["Ciada"] for who, mb in FA["sizes"].items() if who not in ("Ciada", "PocketSphinx"))
-    dot = lambda who, mb: (f'<li class="{PLACE.get(who, "")}" style="left:{across(mb)};bottom:{up(score[who])}" title="{esc(who)}: {score[who]:.3f}, {mb:.0f} MB">'
-                           f'<b>{SIDE.get(who) if who in SIDE else esc(SHORT.get(who, who))}</b></li>')
-    return (f'<div class="weigh"><p class="up">Word F1 at 20 ms</p><div class="plot">{"".join(f"""<i style="bottom:{up(v)}"><s>{v:.1f}</s></i>""" for v in (0, .2, .4, .6, .8))}'
-            f'{"".join(f"""<u style="left:{across(mb)}">{t}</u>""" for mb, t in ((10, "10 MB"), (100, "100 MB"), (1000, "1 GB")))}<ul>{"".join(dot(*r) for r in sorted(FA["sizes"].items(), key=lambda r: -r[1]))}</ul></div></div>')
+    """Every aligner on FA-Bench whose files can be downloaded: how large they are, and how well it did, both to scale"""
+    wide, top = 4700, .85
+    across, up = (lambda mb: f"{100 * mb / wide:.2f}%"), (lambda v: f"{100 * v / top:.2f}%")
+    score, sizes = {who: v for _, who, v in FA["board"]}, FA["sizes"]
+    assert all(mb > sizes["Ciada"] for who, mb in sizes.items() if who not in ("Ciada", "PocketSphinx"))
+    called = {**SHORT, "Montreal Forced Aligner": "MFA", "TorchAudio": "", "WhisperX": "WhisperX", "Fairforth Align": "Fairforth"}
+    extra = {"WhisperX": "<span>, TorchAudio</span>"}                  # they share a model and nearly a score
+    dot = lambda who, mb: (f'<li class="{"own" if who == "Ciada" else "" if who in STACK else PLACE.get(who, "")}" style="left:{across(mb)};bottom:{up(score[who])}" title="{esc(who)}: {score[who]:.3f}, {mb:.0f} MB">'
+                           + ("" if who in STACK else f"<b>{esc(called.get(who, who))}{extra.get(who, '')}</b>") + "</li>")
+    names = "".join(f'<b class="{c}" style="bottom:{up(score[who] + move)}">{esc(called.get(who, who))}</b>' for who, (move, c) in STACK.items())
+    return (f'<p class="axis">Word F1 at 20 ms</p><div class="plot">{"".join(f"""<i style="bottom:{up(v)}"><s>{v:.1f}</s></i>""" for v in (0, .2, .4, .6, .8))}'
+            f'{"".join(f"""<u style="left:{across(1000 * n)}">{n}{" GB" if n else ""}</u>""" for n in range(5))}<ul>{"".join(dot(*r) for r in sorted(sizes.items(), key=lambda r: -r[1]))}</ul><div class="stack" aria-hidden="true">{names}</div></div>'
+            f'<p class="under">The size of the English model and dictionary. Ciada is shown as version 0.1.0, which was {sizes["Ciada"]:.0f} MB. It is {SIZE_MB} MB now. <a class="whole" href="benchmarks/#fa-bench">About the sizes</a></p>')
+
+
+def standing() -> str:
+    """FA-Bench in two views"""
+    views = (("Accuracy", field()), ("Accuracy and size", weigh()))
+    return ('<div class="views"><div class="tabs" role="tablist">' + "".join(f'<button type="button" role="tab" id="view{i}" aria-controls="panel{i}" aria-selected="{str(not i).lower()}"{" tabindex=-1" if i else ""}>{n}</button>' for i, (n, _) in enumerate(views)) + "</div>"
+            + "".join(f'<div role="tabpanel" id="panel{i}" aria-labelledby="view{i}"{" hidden" if i else ""}>{v}</div>' for i, (_, v) in enumerate(views)) + "</div>"
+            '<script>(()=>{const t=[...document.querySelectorAll(".views [role=tab]")],go=n=>t.forEach((b,i)=>{b.ariaSelected=i==n;b.tabIndex=i==n?0:-1;document.getElementById("panel"+i).hidden=i!=n});'
+            't.forEach((b,i)=>{b.onclick=()=>go(i);b.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){const n=(i+d+t.length)%t.length;go(n);t[n].focus()}}})})()</script>')
 
 
 def noise_twice() -> bool:
@@ -214,6 +225,7 @@ def home() -> None:
     picks = "".join(f'<button type="button" aria-pressed="{str(i == 0).lower()}">{n}<small>{esc(s)}</small></button>' for i, (n, s, _) in enumerate(outs))
     pres = "".join(f'<pre{"" if i == 0 else " hidden"} tabindex="0">{esc(t.rstrip())}</pre>' for i, (_, _, t) in enumerate(outs))
     fewer = round(100 * (AVG["ciada"] - AVG["mfa"]) / (100 - AVG["mfa"]))
+    assert B["unseen"]["ciada"] >= 2 * B["unseen"]["mms"] and AVG["ciada"] - B["unseen"]["ciada"] < 2
     assert noise_twice() and len(B["sets"]) == 10 and all(r["ciada"] > r["mfa"] for r in B["sets"])
     noise = {r["key"]: r for r in B["noise"]["rows"]}
     assert noise["chatter"]["ciada"] > noise["clean"]["mfa"]
@@ -233,15 +245,16 @@ def home() -> None:
 <h2>#1 on FA-Bench</h2>
 <div class="split"><p class="big">FA-Bench is a public leaderboard for word timestamps in English, with {ranked} systems. Ciada came first in all four of its tests.</p>
 <p>Olewave runs the board and tested Ciada itself, on read sentences and on conversations, clean and noisy. These are the scores of December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. <a class="whole" href="benchmarks/#fa-bench">The full table and a note on tuning</a></p></div>
-{field()}
+{standing()}
 </div></section>
 
 <section class="band"><div class="in">
-<h2>Accurate across languages</h2>
-<div class="split"><p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
-<p>The first chart covers ten languages, using recordings that don’t name MFA as the source of their marks. The second covers seven that were not in Ciada’s training data. It has no rules for spelling them, though some settings were chosen with those recordings in view. In French, Ciada agreed with a trained phonologist on {B["people"]["rows"][0][1][1]}% of word edges, and a second person on {B["people"]["rows"][2][1][1]}%. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
-<div class="pair">{dots(other=("mfa", "MFA", f"MFA {B['mfa_version']}"), low=20, high=104, sources=False, name="Ten languages, against MFA")}
-{dots([{**r, "set": r["where"], "what": ""} for r in B["unseen"]["rows"]], {"ciada": B["unseen"]["ciada"], "mms": B["unseen"]["mms"]}, ("mms", "Meta MMS", "Meta MMS aligner"), 20, 104, name="Seven it was never trained on, against Meta")}</div>
+<h2>Accurate in languages it never heard</h2>
+<div class="split"><p class="big">Ciada is <b>nearly as accurate</b> in languages it was never trained on: {B["unseen"]["ciada"]}% of word edges in place, against {AVG["ciada"]}% in ten major ones.</p>
+<p>In the ten, it misplaces {fewer}% fewer edges than the Montreal Forced Aligner (MFA), the field’s standard. In the seven new ones, it places twice as many as Meta’s aligner. It has no rules for spelling those, though some settings were chosen with the recordings in view. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
+<div class="pair">{dots(other=("mfa", "MFA", f"MFA {B['mfa_version']}"), low=20, high=104, sources=False, name="Ten major languages")}
+{dots([{**r, "set": r["where"], "what": ""} for r in B["unseen"]["rows"]], {"ciada": B["unseen"]["ciada"], "mms": B["unseen"]["mms"]}, ("mms", "Meta MMS", "Meta MMS aligner"), 20, 104, name="Seven it never heard")}</div>
+<p class="under">Word edges within {B["within_ms"]} ms of the reference. Both axes start at 20%.</p>
 </div></section>
 
 <section class="band"><div class="in">
@@ -268,8 +281,8 @@ def home() -> None:
 <section class="band sun"><div class="in">
 <h2>One {SIZE_MB} MB package, 1,000+ languages</h2>
 <div class="split"><p class="big">Every model is inside the package. It runs offline on an ordinary CPU, without PyTorch.</p>
-<p>On FA-Bench, the most accurate aligner is also one of the smallest. The chart sets each score against the size of the English model and dictionary. Many of the others need another model for each language. Ciada is shown as version 0.1.0, which was {FA["sizes"]["Ciada"]:.0f} MB. It is {SIZE_MB} MB now. <a class="whole" href="benchmarks/#fa-bench">About the sizes</a></p></div>
-{weigh()}
+<p>Size of the models. MFA and WhisperX need another one for each language.</p></div>
+{files()}
 </div></section>
 
 <section class="band"><div class="in">
