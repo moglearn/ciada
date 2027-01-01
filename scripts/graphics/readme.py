@@ -41,7 +41,7 @@ def poster(w: int, h: int, body: str, label: str, round_: int = 28) -> str:
 
 def figures() -> list[tuple[str, str]]:
     fewer = round(100 * (AVG["ciada"] - AVG["mfa"]) / (100 - AVG["mfa"]))
-    return [(f"{fewer}%", "fewer errors than MFA"), (f'{SPEED["ciada"]}×', "real time on laptop"), ("1,000+", "languages"), (f"{cards.FILES[0][1]} MB", "for all languages")]
+    return [(f"{fewer}%", "fewer errors than MFA"), (f'{SPEED["ciada"]}×', "real time on laptop"), ("0", "dictionaries needed"), (f"{cards.FILES[0][1]} MB", "for 1,000+ languages")]
 
 
 def span(text: str, size: float, weight: float = 400, tracking: float = 0.0) -> float:
@@ -108,7 +108,7 @@ def hero(name: str, slim: bool = False) -> None:
 
 def card(name: str) -> None:
     """The picture other sites show with a link to ciada.dev"""
-    render(html(cover(1200, 630, 256, 462, round_=0), ""), ROOT / name, 1200, 630, 1)
+    render(html(cover(1200, 630, 248, 454, 100, 14, 0), ""), ROOT / name, 1200, 630, 1)
 
 
 LOW, HIGH = 50, 100
@@ -241,8 +241,8 @@ def icon(size: int, file: str) -> None:
 
 if __name__ == "__main__":
     jobs = [
-        (hero, "cover-92.svg", False), (hero, "cover-92-compact.svg", True),
-        (card, "site/assets/preview-laurel.jpg"),
+        (hero, "cover-zero.svg", False), (hero, "cover-zero-compact.svg", True),
+        (card, "site/assets/preview-zero.jpg"),
         (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
         (wall, "names.png", 1000, 20, 76, 54), (wall, "names-compact.png", 620, 22, 58, 40),

@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://ciada.dev/">
     <picture>
-      <source media="(max-width: 610px)" srcset="docs/assets/cover-92-compact.svg">
-      <img src="docs/assets/cover-92.svg" width="100%" alt="Ciada. Pretty good forced alignment. #1 on FA-Bench, Dec 31, 2026. 37% fewer errors than MFA. 330× real time on laptop. 1,000+ languages. 15 MB for all languages.">
+      <source media="(max-width: 610px)" srcset="docs/assets/cover-zero-compact.svg">
+      <img src="docs/assets/cover-zero.svg" width="100%" alt="Ciada. Pretty good forced alignment. #1 on FA-Bench, Dec 31, 2026. 37% fewer errors than MFA. 330× real time on laptop. 0 dictionaries needed. 15 MB for 1,000+ languages.">
     </picture>
   </a>
 </p>
@@ -16,21 +16,23 @@
 </p>
 
 <p>
-  <a href="https://ciada.dev/demo/">Demo</a> ·
-  <a href="#quick-start">Quick start</a> ·
+  <strong><a href="https://ciada.dev/demo/">Try it in your browser</a></strong> ·
   <a href="docs/BENCHMARKS.md">Benchmarks</a> ·
   <a href="docs/LANGUAGES.md">Languages</a> ·
   <a href="docs/GUIDE.md">Guide</a>
 </p>
 
-**Ciada** finds when every word and every sound in a recording starts and ends. The most accurate open-source forced aligner across languages, running offline on a CPU.
+**Ciada** finds when every word and every sound in a recording starts and ends. You give it the audio and the text. There is no pronunciation dictionary to download or fix, because Ciada works out the sounds from the text itself. It is the most accurate open-source forced aligner across languages, and it runs offline on a CPU.
 
 **#1 of 23 systems on [FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench)**, the public leaderboard for English word timestamps (version 0.1.0, December 31, 2026). [Scores and notes](docs/BENCHMARKS.md#fa-bench)
 
+## Quick start
+
 ```sh
 pip install ciada
-curl -fLO https://raw.githubusercontent.com/moglearn/ciada/main/site/samples/en.mp3
-ciada en.mp3 "The Internet combines elements of both mass and interpersonal communication." en
+curl -O https://ciada.dev/samples/en.mp3
+ciada en.mp3 "The Internet combines elements of both mass
+and interpersonal communication." en
 ```
 
 ```text
@@ -41,6 +43,46 @@ combines          1.70    2.20   k ə m b a ɪ n z
 elements          2.20    2.64   ɛ l ə m ə n t s
 …
 ```
+
+In Python:
+
+```python
+import ciada
+
+result = ciada.align("clip.wav", "¿Dónde está la biblioteca?", "es")
+
+for word in result.words:
+    print(word.text, word.start, word.end)
+
+result.save("clip.srt")
+```
+
+Times are in seconds. Each word also has its `sounds` and an `end_margin`, which is how far off its end may be. Where a sentence of the text was not read, its words have no times: `start` and `end` are `None` and `said` is `False`.
+
+<details>
+<summary>Subtitles, Praat and other files</summary>
+
+The ending of the output file picks its format: `.srt`, `.vtt`, `.TextGrid` for Praat, `.json`, `.csv`, or `.txt` for Audacity labels.
+
+```sh
+ciada talk.mp3 script.txt en -o talk.srt -o talk.TextGrid
+```
+
+The [guide](docs/GUIDE.md) covers the rest. With [uv](https://docs.astral.sh/uv/), `uvx ciada talk.mp3 script.txt en` runs it without installing anything first.
+
+</details>
+
+<details>
+<summary>In a web page, a voice bot, with Docker or in a notebook</summary>
+
+| | |
+| --- | --- |
+| In a web page | `npm install @moglearn/ciada` ([notes](web/README.md)) |
+| In a [Pipecat](https://github.com/pipecat-ai/pipecat) voice bot | `pip install pipecat-ciada`: word times for voices that have none ([notes](https://github.com/moglearn/pipecat-ciada)) |
+| Docker | `docker run --rm -v "$PWD:/work" ghcr.io/moglearn/ciada clip.wav script.txt en -o clip.srt` |
+| In a notebook | [ciada.ipynb](docs/ciada.ipynb) |
+
+</details>
 
 ## Benchmarks
 
@@ -162,46 +204,6 @@ It also removes room echo, [runs in a web page](docs/GUIDE.md#in-a-web-page) and
 In the hour-long test, 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip. Memory and time grow evenly with the length: 9.8 hours in one file took 5 minutes and 7.2 GB.
 
 On meetings recorded by a table microphone, 89.6% of word edges fell within 25 ms of where Ciada puts them on the speaker's own headset recording, against 89.2% without removing the echo.
-
-</details>
-
-## Quick start
-
-```python
-import ciada
-
-result = ciada.align("clip.wav", "¿Dónde está la biblioteca?", "es")
-
-for word in result.words:
-    print(word.text, word.start, word.end)
-
-result.save("clip.srt")
-```
-
-Times are in seconds. Each word also has its `sounds` and an `end_margin`, which is how far off its end may be. Where a sentence of the text was not read, its words have no times: `start` and `end` are `None` and `said` is `False`.
-
-<details>
-<summary>Subtitles, Praat and other files</summary>
-
-The ending of the output file picks its format: `.srt`, `.vtt`, `.TextGrid` for Praat, `.json`, `.csv`, or `.txt` for Audacity labels.
-
-```sh
-ciada talk.mp3 script.txt en -o talk.srt -o talk.TextGrid
-```
-
-The [guide](docs/GUIDE.md) covers the rest. With [uv](https://docs.astral.sh/uv/), `uvx ciada talk.mp3 script.txt en` runs it without installing anything first.
-
-</details>
-
-<details>
-<summary>In a web page, a voice bot, with Docker or in a notebook</summary>
-
-| | |
-| --- | --- |
-| In a web page | `npm install @moglearn/ciada` ([notes](web/README.md)) |
-| In a [Pipecat](https://github.com/pipecat-ai/pipecat) voice bot | `pip install pipecat-ciada`: word times for voices that have none ([notes](https://github.com/moglearn/pipecat-ciada)) |
-| Docker | `docker run --rm -v "$PWD:/work" ghcr.io/moglearn/ciada clip.wav script.txt en -o clip.srt` |
-| In a notebook | [ciada.ipynb](docs/ciada.ipynb) |
 
 </details>
 
