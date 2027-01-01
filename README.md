@@ -7,7 +7,7 @@
   </a>
 </p>
 
-<p align="center">
+<p>
   <a href="https://pypi.org/project/ciada/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/pypi/v/ciada?label=PyPI&amp;style=flat-square&amp;labelColor=161b22&amp;color=2d343d"><img src="https://img.shields.io/pypi/v/ciada?label=PyPI&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=e6e2d3" alt="Latest version on PyPI"></picture></a>
   <a href="https://pypi.org/project/ciada/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Python-3.10%2B-2d343d?style=flat-square&amp;labelColor=161b22"><img src="https://img.shields.io/badge/Python-3.10%2B-e6e2d3?style=flat-square&amp;labelColor=f2efe4" alt="Python 3.10 or newer"></picture></a>
   <a href="https://github.com/moglearn/ciada/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/moglearn/ciada/ci.yml?branch=main&amp;label=tests&amp;style=flat-square&amp;labelColor=161b22&amp;color=2d343d"><img src="https://img.shields.io/github/actions/workflow/status/moglearn/ciada/ci.yml?branch=main&amp;label=tests&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=e6e2d3" alt="Test status"></picture></a>
@@ -15,7 +15,7 @@
   <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/pypi/l/ciada?label=license&amp;style=flat-square&amp;labelColor=161b22&amp;color=2d343d"><img src="https://img.shields.io/pypi/l/ciada?label=license&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=e6e2d3" alt="Apache-2.0 license"></picture></a>
 </p>
 
-<p align="center">
+<p>
   <strong><a href="https://ciada.dev/demo/">Try it in your browser</a></strong> ·
   <a href="docs/BENCHMARKS.md">Benchmarks</a> ·
   <a href="docs/LANGUAGES.md">Languages</a> ·
