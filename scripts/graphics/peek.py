@@ -1,4 +1,4 @@
-"""The two pages that show through the panel about Pronunciada: pronunciada.dev, and Ciada on GitHub.
+"""The two pages that show through the cards of Ciada and Pronunciada: pronunciada.dev, and Ciada on GitHub.
 
     python scripts/graphics/peek.py
 
@@ -13,8 +13,8 @@ from pathlib import Path
 from common import ROOT, chrome
 
 PAGES = {  # address, size of the window, and the part that is kept (left, top, width, height), or None for all of it
-    "through-pronunciada.jpg": ("https://pronunciada.dev/", (1280, 534), None),
-    "through-github.jpg": ("https://github.com/moglearn/ciada", (1280, 1100), (0, 70, 1280, 534)),
+    "peek-pronunciada.jpg": ("https://pronunciada.dev/", (1280, 760), (0, 122, 1280, 362)),
+    "peek-github.jpg": ("https://github.com/moglearn/ciada", (1280, 1100), (0, 70, 1280, 534)),
 }
 
 for name, (address, (w, h), part) in PAGES.items():

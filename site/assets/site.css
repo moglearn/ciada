@@ -230,38 +230,35 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .rows p{margin:0;color:#26292a}
 .rows p+p,.rows p+pre,.rows pre+p,.rows pre+pre{margin-top:16px}
 
-/* Pronunciada meets Ciada: the line between them is the mark */
-.join{position:relative;display:block;aspect-ratio:2.4;border-radius:28px;overflow:hidden;background:var(--field)}
-.join>a{position:absolute;inset:0}
-.join .to-up,.join .up{clip-path:url(#wave)}
-.join .lo,.join .up,.join .up>div{position:absolute;inset:0;pointer-events:none}
-.join .up>div{color:#fff;background:var(--blue)}
-.join .label{position:absolute;display:grid;gap:14px}
-.join .up .label{left:33.33%;right:33.33%;top:40px;justify-items:center;text-align:center}
-.join .lo .label{left:44px;bottom:38px}
-.join svg{display:block;height:27px;width:auto}
-.join p{margin:0;font:400 21px/28px var(--display);letter-spacing:-.012em;max-width:15ch;text-wrap:balance}
-/* the half under the pointer covers the panel, and the page it leads to shows through it. The wave moves; what is behind it stays where it is */
-.join{--by:0%}
-.join .up{transform:translateY(var(--by))}
-.join .up>div{transform:translateY(calc(-1*var(--by)))}
-.join .up,.join .up>div{transition:transform .75s cubic-bezier(.5,0,.15,1)}
-.join .label{transition:opacity .25s ease .3s}
+/* Ciada, and the add-on next to it. Both cards are as large as the panel and show one half of it each, so that what is on them stays where it is when one of them opens */
+.join{--r:28px;--cut:calc(50% + 12px);position:relative;display:block;height:330px;margin-top:40px}
+.join>a{position:absolute;inset:0 50% 0 0;z-index:5;border-radius:var(--r)}
+.join>a.to-up{inset:0 0 0 50%}
+.join .lo,.join .up{position:absolute;inset:0;z-index:1;pointer-events:none;transition:clip-path .75s cubic-bezier(.5,0,.15,1),z-index 0s .75s}
+.join .lo{background:var(--field);clip-path:inset(0 var(--cut) 0 0 round var(--r))}
+.join .up{color:#fff;background:var(--blue);clip-path:inset(0 0 0 var(--cut) round var(--r))}
+.join .label{position:absolute;inset:48px 48px 44px;display:flex;flex-direction:column;transition:opacity .25s ease .3s}
+.join .up .label{left:calc(50% + 60px)}
+.join svg{display:block;height:30px;width:auto;align-self:flex-start}
+.join b{margin-top:auto;font:400 64px/1 var(--display);letter-spacing:-.045em;text-indent:-.04em}
+.join p{margin:14px 0 0;font:400 20px/26px var(--display);letter-spacing:-.012em}
+.join>i{position:absolute;z-index:4;left:calc(50% - 28px);top:calc(50% - 28px);width:56px;height:56px;border-radius:50%;background:#fdfdfb;pointer-events:none;transition:opacity .25s ease .45s}
+.join>i::before,.join>i::after{content:"";position:absolute;left:17px;top:27px;width:22px;height:2px;background:#000}
+.join>i::after{transform:rotate(90deg)}
+/* the card under the pointer opens over the other one, and the page it leads to shows through it */
 .through{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:0 0;opacity:0;transition:opacity .35s ease}
 .lo .through{mix-blend-mode:multiply;filter:grayscale(1)}
-.up .through{mix-blend-mode:screen;filter:grayscale(1) invert(1)}
-.join:has(.to-lo:focus-visible){--by:-100%}
-.join:has(.to-up:focus-visible){--by:100%}
+.up .through{mix-blend-mode:screen;filter:grayscale(1) contrast(1.35) brightness(.95)}
+.join .up::before{content:"";position:absolute;inset:0 0 0 50%;background:linear-gradient(100deg,rgba(9,14,62,.92) 12%,rgba(9,14,62,.55) 48%,rgba(9,14,62,0) 82%);transition:opacity .5s ease}
+.join:has(.to-lo:focus-visible) .lo,.join:has(.to-up:focus-visible) .up{z-index:3;clip-path:inset(0 0 0 0 round var(--r));transition-delay:0s}
 .join:has(.to-lo:focus-visible) .lo .through,.join:has(.to-up:focus-visible) .up .through{opacity:.88;transition:opacity .5s ease .15s}
-.join:has(.to-lo:focus-visible) .lo .label,.join:has(.to-up:focus-visible) .up .label{opacity:0;transition-delay:0s}
+.join:has(.to-lo:focus-visible) .lo .label,.join:has(.to-up:focus-visible) .up .label,.join:has(.to-up:focus-visible) .up::before,.join:has(a:focus-visible)>i{opacity:0;transition-delay:0s}
 @media (hover:hover){
-  .join:has(.to-lo:hover){--by:-100%}
-  .join:has(.to-up:hover){--by:100%}
+  .join:has(.to-lo:hover) .lo,.join:has(.to-up:hover) .up{z-index:3;clip-path:inset(0 0 0 0 round var(--r));transition-delay:0s}
   .join:has(.to-lo:hover) .lo .through,.join:has(.to-up:hover) .up .through{opacity:.88;transition:opacity .5s ease .15s}
-  .join:has(.to-lo:hover) .lo .label,.join:has(.to-up:hover) .up .label{opacity:0;transition-delay:0s}
+  .join:has(.to-lo:hover) .lo .label,.join:has(.to-up:hover) .up .label,.join:has(.to-up:hover) .up::before,.join:has(a:hover)>i{opacity:0;transition-delay:0s}
 }
 @media (hover:none){.through{display:none}}
-.clips{position:absolute;width:0;height:0}
 .end{border-radius:28px;padding:56px 48px;color:var(--ink);background:var(--field)}
 .end h2{margin:0 0 26px}
 .end .pill.light{box-shadow:none}
@@ -375,11 +372,16 @@ footer p{margin:0;max-width:110ch}
   .figs li:first-child:nth-last-child(5){grid-column:1/-1}
   .read{grid-template-columns:1fr}
   .bench{grid-template-columns:minmax(0,1fr);gap:40px}
-  .join{aspect-ratio:1.5}
-  .join .to-up,.join .up{clip-path:url(#wave-m)}
-  .join .up .label{left:28px;right:auto;top:28px;justify-items:start;text-align:left}
-  .join .lo .label{left:28px;bottom:26px}
-  .join p{max-width:none}
+  .join{--cut:calc(50% + 8px);height:456px;margin-top:32px}
+  .join>a{inset:0 0 50%}
+  .join>a.to-up{inset:50% 0 0}
+  .join .lo{clip-path:inset(0 0 var(--cut) 0 round var(--r))}
+  .join .up{clip-path:inset(var(--cut) 0 0 0 round var(--r))}
+  .join .label{inset:30px 28px calc(50% + 36px)}
+  .join .up .label{left:28px;inset-block:calc(50% + 38px) 28px}
+  .join .up::before{inset:50% 0 0}
+  .join b{font-size:52px}
+  .join p{font-size:18px;line-height:24px;margin-top:10px}
 }
 @media (min-width:661px) and (max-width:860px){
   .top .in{padding-inline:28px}
@@ -452,11 +454,9 @@ footer p{margin:0;max-width:110ch}
   main [id]{scroll-margin-top:122px}
   .rows>div{grid-template-columns:1fr;padding:24px 0}
   .end{padding:38px 24px;border-radius:20px}
-  .join{aspect-ratio:.8;border-radius:20px}
-  .join .to-up,.join .up{clip-path:url(#wave-s)}
-  .join .up .label{left:24px;top:24px}
-  .join .lo .label{left:24px;bottom:22px}
-  .join p{font-size:19px;line-height:25px;max-width:15ch}
+  .join{--r:20px}
+  .join .label{right:12px}
+  .join p{font-size:17px}
   .card{padding:28px 24px 26px;border-radius:20px}
   .card h3{font-size:25px;line-height:31px}
   .huge{font-size:35px!important;line-height:50px!important}

@@ -121,20 +121,12 @@ def run(code: str):
     return ciada.align(str(SITE / f"samples/{code}.mp3"), d["text"], code), d["text"]
 
 
-def waves() -> str:
-    """The upper half of a panel, ending in the mark, for the three shapes the panel has (site.css)"""
-    def clip(name: str, ratio: float) -> str:
-        x, y = 1 / 6, ratio / 6
-        return (f'<clipPath id="{name}" clipPathUnits="objectBoundingBox"><path d="M0 -2H1V.5A{x:.5f} {y:.5f} 0 0 0 {4 * x:.5f} .5A{x:.5f} {y:.5f} 0 0 1 {2 * x:.5f} .5A{x:.5f} {y:.5f} 0 0 0 0 .5z"/></clipPath>')
-    return f'<svg class="clips" aria-hidden="true">{clip("wave", 2.4)}{clip("wave-m", 1.5)}{clip("wave-s", .8)}</svg>'
-
-
 def through(page: str) -> str:
-    """The page that a half of the panel leads to. With the pointer on that half, it covers the panel and the page shows through it (peek.py takes the pictures)."""
-    return f'<img class="through" src="assets/through-{page}.jpg" alt="" loading="lazy">'
+    """The page that a card leads to. With the pointer on the card, it opens over the other one and the page shows through it (peek.py takes the pictures)."""
+    return f'<img class="through" src="assets/peek-{page}.jpg" alt="" loading="lazy">'
 
 
-BRIDGE = ("Pronunciada is built on Ciada", "Pronunciada scores pronunciation for language learners. It uses Ciada to find every sound in the recording, and then scores each one.")
+BRIDGE = ("Add pronunciation scoring", "Pronunciada is a 20 MB add-on model for Ciada that grades pronunciation in 35 languages. It picks up from what Ciada heard, and scores every sound, every word and the whole sentence.")
 A = json.loads((ROOT / "docs/abilities.json").read_text(encoding="utf-8"))
 SIZE_MB = 15
 BEST = "The most accurate open-source forced aligner"
@@ -269,9 +261,9 @@ def home() -> None:
 
 <section class="band"><div class="in">
 <h2>{BRIDGE[0]}</h2><p class="lead">{BRIDGE[1]} <a href="https://pronunciada.dev/">See Pronunciada</a></p>
-{waves()}<div class="join">
-<div class="lo">{through("github")}<div class="label">{wordmark("#000")}<p>finds when each sound was said</p></div></div>
-<div class="up"><div>{through("pronunciada")}<div class="label">{wordmark("#fff", "Pronunciada", pronunciada)}<p>scores how well each sound was said</p></div></div></div>
+<div class="join">
+<div class="lo">{through("github")}<div class="label">{wordmark("#000")}<b>{SIZE_MB} MB</b><p>finds when each sound was said</p></div></div>
+<div class="up">{through("pronunciada")}<div class="label">{wordmark("#fff", "Pronunciada", pronunciada)}<b>20 MB</b><p>scores how well each sound was said</p></div></div><i aria-hidden="true"></i>
 <a class="to-lo" href="{GITHUB}" aria-label="Ciada on GitHub"></a><a class="to-up" href="https://pronunciada.dev/" aria-label="Pronunciada"></a></div>
 </div></section>
 
@@ -479,7 +471,7 @@ def addresses() -> None:
     # every page is isolated as the demo has to be: a browser starts a new process between a page that is and one that is not
     (SITE / "_headers").write_text("/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n/engine/*\n  Cross-Origin-Resource-Policy: same-origin\n"
         + "".join(f"/{p}\n  Cache-Control: public, max-age=300\n" for p in every)
-        + "".join(f"/assets/{n}\n  Cache-Control: public, max-age=604800\n" for n in ("logo-light.svg", "pronunciada-field.jpg", "through-github.jpg", "through-pronunciada.jpg")))
+        + "".join(f"/assets/{n}\n  Cache-Control: public, max-age=604800\n" for n in ("logo-light.svg", "pronunciada-field.jpg", "peek-github.jpg", "peek-pronunciada.jpg")))
 
 
 if __name__ == "__main__":
