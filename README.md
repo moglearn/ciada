@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://ciada.dev/">
     <picture>
-      <source media="(max-width: 610px)" srcset="docs/assets/hero-words-compact.svg">
-      <img src="docs/assets/hero-words.svg" width="100%" alt="Ciada. Pretty good forced alignment. Below the title, a half circle for each word of “The Internet combines elements of both mass and interpersonal communication.”, as wide as the word is long.">
+      <source media="(max-width: 610px)" srcset="docs/assets/title-wave-compact.svg">
+      <img src="docs/assets/title-wave.svg" width="100%" alt="Ciada. Pretty good forced alignment.">
     </picture>
   </a>
 </p>

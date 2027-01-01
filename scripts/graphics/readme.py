@@ -11,7 +11,6 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 import cards
-import ciada
 import logo
 from common import ROOT, font_css, height_of, render
 
@@ -69,39 +68,78 @@ def award(x: float, y: float, w: float) -> str:
     return half(x - 2.6 * z, 1) + half(x + w + 2.6 * z, -1) + middle("#1", 55, 52, 400, .01) + middle("FA-Bench", 84, 17.5, 500, -.015) + middle("Dec 31, 2026", 103.5, 12.4)
 
 
-def heard() -> list[tuple[str, float, float]]:
-    """The recording of the README's example, as Ciada times it"""
-    text = json.loads((ROOT / "site/samples/en.json").read_text(encoding="utf-8"))["text"]
-    return [(w.text, w.start, w.end) for w in ciada.align(str(ROOT / "site/samples/en.mp3"), text, "en").words]
-
-
-def wave(x: float, width: float, y: float, size: float = 0) -> str:
-    """The mark drawn from a recording: a half circle for each word, as wide as the word is long, in turn over and under one line. size: of the words, if they are named"""
-    words = heard()
-    first, k, out = words[0][1], width / (words[-1][2] - words[0][1]), ""
-    for i, (text, start, end) in enumerate(words):
-        d, left = (end - start) * k, x + (start - first) * k
-        out += f'<path d="M{left:.1f} {y}a{d / 2:.1f} {d / 2:.1f} 0 0 {1 - i % 2} {d:.1f} 0z"/>'
-        if size:
-            room = d - span(text, size)
-            out += line(text, left + min(room / 2, room - 4), y - 10 if i % 2 else y + 10 + size * .74, size)
-    return out
-
-
 def title(rows: tuple, pad: float, top: float, size: float, lead: float = 0) -> str:
     return "".join(line(t, pad - size * (.05 if t[0] == "f" else .075), top + i * lead, size, 400, -.05) for i, t in enumerate(rows))
 
 
+def reach(word: str, wide: float, size: float, gap: float) -> tuple[list, list]:
+    """The outermost points of a word in Geist, left and right, measured from its middle and from the flat side of its half circle"""
+    w, tall, low, tail = wide / 2, gap + .735 * size, gap + .54 * size, gap + .92 * size      # of a d, an x, and a g that hangs down
+    return {"Pretty": ([(-w, gap + .72 * size)], [(w - .24 * size, gap + .66 * size), (w, low)]), "good": ([(-w + .05 * size, tail), (-w, tall)], [(w, tall)]),
+            "forced": ([(-w + .1 * size, tall), (-w, low)], [(w, tall)]), "alignment": ([(-w, tall)], [(w, tall)])}[word]
+
+
+WEIGHT, TIGHT = 500, -.045
+
+
+def halves(words: list[str], w: float, size: float, margin: float, off: float, air: float, gaps: tuple) -> tuple[list, float]:
+    """One line of the title: for each word the smallest half circle that leaves `air` around its letters. The first and the last run `off` the canvas, and their words begin and end at the margin.
+    -> [(word, its left edge from the middle of the half circle, radius, over the line?, gap to the line)], the room that is left"""
+    out = []
+    for i, word in enumerate(words):
+        wide, up = span(word, size, WEIGHT, TIGHT), i % 2 == 0
+        points, radius = sum(reach(word, wide, size, gaps[not up]), []), wide / 2
+        while True:
+            push = 0 if 0 < i < len(words) - 1 else (margin + wide / 2 + off - radius) * (1 if i == 0 else -1)      # the word is not in the middle of a half circle that runs off
+            if all((x + push) ** 2 + y * y <= (radius - air) ** 2 for x, y in points):
+                break
+            radius += .25
+        out.append((word, push - wide / 2, radius, up, gaps[not up]))
+    return out, w + 2 * off - sum(2 * r for _, _, r, _, _ in out)
+
+
+def title_wave(words: list[str], w: float, size: float, margin: float, off: float, air: float, gaps: tuple):
+    """-> how far the line reaches up and down, and a function that draws it at a height"""
+    row, room = halves(words, w, size, margin, off, air, gaps)
+    row = [(t, left, r + room / 2 / len(row), up, gap) for t, left, r, up, gap in row]
+
+    def draw(y: float) -> str:
+        out, x = "", -off
+        for i, (word, left, r, up, gap) in enumerate(row):
+            wide = span(word, size, WEIGHT, TIGHT)
+            at = margin if i == 0 else w - margin - wide if i == len(row) - 1 else x + r - wide / 2
+            out += f'<path d="M{x:.2f} {y}a{r:.2f} {r:.2f} 0 0 {int(up)} {2 * r:.2f} 0z"/><g fill="{SUN}">{line(word, at, y - gap if up else y + gap + .735 * size, size, WEIGHT, TIGHT)}</g>'
+            x += 2 * r
+        return out
+
+    return max(r for _, _, r, up, _ in row if up), max(r for _, _, r, up, _ in row if not up), draw
+
+
+def largest(lines: list[list[str]], w: float, *rest) -> float:
+    size = 40
+    while all(halves(words, w, size + .5, *rest)[1] >= 0 for words in lines):
+        size += .5
+    return size
+
+
 def hero(name: str, slim: bool = False) -> None:
-    """The name, the title, and a sentence as Ciada hears it, all of one width"""
+    """The title as the mark: each word in its own half circle, over and under one line, the ends running off the canvas. Two lines on a phone"""
+    words = TITLE.split()
     if slim:
-        w, h, pad = 620, 470, 40
-        body = sign(pad, pad - 2, 36) + title(("Pretty good", "forced alignment"), pad, 190, 78, 73) + wave(pad, w - 2 * pad, 376)
+        w, margin, rest = 620, 40, (40, 44, 7, (14, 12))
+        size = largest([words[:2], words[2:]], w, *rest)
+        (up, down, first), (up2, down2, second) = (title_wave(part, w, size, *rest) for part in (words[:2], words[2:]))
+        y = 108 + up
+        y2 = y + max(up2, down) + 16
+        h, body = round(y2 + down2 + 40), sign(margin, 36, 44) + first(round(y)) + second(round(y2))
     else:
-        w, h, pad = 1200, 540, 64
-        body = sign(pad, 60, 38) + title((TITLE,), pad, 206, (w - 2 * pad + 5) / span(TITLE, 1, 400, -.05)) + wave(pad, w - 2 * pad, 412, 18.5)
-    said = " ".join(t for t, _, _ in heard())
-    (OUT / name).write_text(poster(w, h, body, f"Ciada. {TITLE}. Below the title, a half circle for each word of “{said}”, as wide as the word is long."), encoding="utf-8")
+        w, margin, rest = 1200, 64, (64, 74, 11, (18, 15))
+        size = largest([words], w, *rest)
+        up, down, draw = title_wave(words, w, size, *rest)
+        y = round(54 + up)
+        h = round(y + down + 54)
+        body = draw(y) + sign(margin, h - 104, 54)
+    (OUT / name).write_text(poster(w, h, body, f"Ciada. {TITLE}."), encoding="utf-8")
 
 
 def strip(name: str, slim: bool = False) -> None:
@@ -272,7 +310,7 @@ def icon(size: int, file: str) -> None:
 
 if __name__ == "__main__":
     jobs = [
-        (hero, "hero-words.svg", False), (hero, "hero-words-compact.svg", True), (strip, "figures.svg", False), (strip, "figures-compact.svg", True),
+        (hero, "title-wave.svg", False), (hero, "title-wave-compact.svg", True), (strip, "figures.svg", False), (strip, "figures-compact.svg", True),
         (card, "site/assets/preview-laurel.jpg"),
         (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
