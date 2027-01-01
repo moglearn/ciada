@@ -125,6 +125,9 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .rates i{display:block;height:8px;background:#a5a39b}
 .rates li:first-child p{color:#000}
 .rates li:first-child i{background:var(--sun)}
+.sun .rates p{color:#000}
+.sun .rates i{background:#fff}
+.sun .rates li:first-child i{background:#000}
 
 .names{list-style:none;margin:0 0 64px;padding:0;display:flex;flex-wrap:wrap;gap:0 .8em;font:400 26px/42px var(--display),"Noto Sans",sans-serif;letter-spacing:-.025em}
 .names .more{background:var(--sun);padding:0 .35em;margin:0 -.1em}
