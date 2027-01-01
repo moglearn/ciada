@@ -23,7 +23,7 @@ ciada clip.wav "what was said" en
 
 570 recordings, with the noise 10 dB under the speaker. Ciada was trained with these two kinds of noise, and the other aligners were used as released. [How it was measured](https://ciada.dev/benchmarks/)
 
-**#1 of 23 systems on [FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench)**, Olewave's public leaderboard for word timestamps in English (December 31, 2026). The board tested version 0.1.0, and newer versions have not been tested there yet. [Scores and a note on tuning](https://github.com/moglearn/ciada/blob/main/docs/BENCHMARKS.md#fa-bench)
+**#1 on [FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench)**, Olewave's public leaderboard for word timestamps in English, out of 23 systems (December 31, 2026). The board tested version 0.1.0, and newer versions have not been tested there yet. [Scores and a note on tuning](https://github.com/moglearn/ciada/blob/main/docs/BENCHMARKS.md#fa-bench)
 
 The files here are the ones inside the Python package, so there is nothing to download from this page to use it.
 
