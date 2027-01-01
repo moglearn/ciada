@@ -337,11 +337,18 @@ def benchmarks() -> None:
     new = f"""<section><div class="intro"><h2>Unseen languages</h2><p>{esc(u["how"])}</p><p>MFA is not included because it needs a model and a dictionary for each language. <a href="../languages/">Results by language</a></p></div>
 <div class="scroll"><table><thead><tr><th></th><th class="n">Within 25 ms</th><th class="n">50 ms</th><th class="n">100 ms</th></tr></thead><tbody>
 {"".join(f'<tr><td>{n}</td>{"".join(f'<td class="n">{v}</td>' for v in u["within"][k])}</tr>' for k, n in (("ciada", "Ciada, from spelling"), ("sounds", "Ciada, from linguists’ transcriptions"), ("mms", "Meta MMS")))}</tbody></table></div></section>"""
+    f = B["fa_bench"]
+    board = f"""<section id="fa-bench"><div class="intro"><h2>FA-Bench</h2><p>{text(f["how"])}</p></div>
+<div class="scroll"><table><thead><tr><th>Word timestamp F1</th><th class="n">Ciada 0.1.0</th><th class="n">Quebec, second place</th></tr></thead><tbody>
+{"".join(f'<tr><td>{esc(n)}</td><td class="n">{c:.3f}</td><td class="n">{q:.3f}</td></tr>' for n, c, q in f["rows"])}
+<tr><td><b>Average</b></td>{"".join(f'<td class="n"><b>{v:.3f}</b></td>' for v in f["mean"])}</tr></tbody></table></div>
+<div class="intro" style="margin:32px 0 0"><p>{esc(f["score"])} {esc(f["note"])}</p></div></section>"""
     body = f"""
 <section><h1>Benchmarks</h1>
 <p class="lead">Ciada places {AVG["ciada"]}% of word edges within 25 milliseconds of the reference, averaged over ten languages. The Montreal Forced Aligner (MFA) places {AVG["mfa"]}%.</p>
 {dots()}</section>
 {loud}
+{board}
 {new}
 {fast}
 <section id="method" style="margin-bottom:96px"><div class="intro"><h2>Method</h2>
