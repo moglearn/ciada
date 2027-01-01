@@ -158,7 +158,7 @@ def award() -> str:
     """#1 on FA-Bench between two laurel branches"""
     half = lambda flip: f'<svg viewBox="2.6 -1 54 102" aria-hidden="true"{" class=flip" if flip else ""}>{branch()}</svg>'
     return (f'<a class="award" href="benchmarks/#fa-bench" aria-label="Number 1 of {sum(1 for r in FA["board"] if r[0])} systems on FA-Bench, December 31, 2026, version 0.1.0">{half(False)}'
-            f'<span><b>#1</b>FA-Bench<small>December 31, 2026</small></span>{half(True)}</a>')
+            f'<span><b>#1</b>FA-Bench<small>Dec 31, 2026</small></span>{half(True)}</a>')
 
 
 def ranking(top: int = 0) -> str:
@@ -202,7 +202,7 @@ def home() -> None:
     names = "".join(f'<li lang="{c}">{esc(n[1])}</li>' for c, n in sorted(NAMES.items(), key=lambda kv: kv[1][0]))
     body = f"""
 <section class="band sun hero"><div class="in">
-<div class="head"><h1>{TITLE}</h1>
+<div class="head"><h1>{TITLE.replace(" forced", " <br>forced")}</h1>
 <div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a>{install()}</div>
 {award()}</div>
 {figures()}

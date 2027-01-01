@@ -83,7 +83,7 @@ def award(x: float, y: float, w: float) -> str:
         return line(text, x + w / 2 - wide * size * k / upem / 2, y + base * k, size * k, weight, tracking)
 
     half = lambda at, flip: f'<g color="#000" transform="translate({at:.1f} {y + z:.1f}) scale({flip * z:.4f} {z:.4f})">{logo.branch()}</g>'
-    return half(x - 2.6 * z, 1) + half(x + w + 2.6 * z, -1) + middle("#1", 55, 52, 400, .01) + middle("FA-Bench", 84, 17.5, 500, -.015) + middle("December 31, 2026", 103.5, 11.8)
+    return half(x - 2.6 * z, 1) + half(x + w + 2.6 * z, -1) + middle("#1", 55, 52, 400, .01) + middle("FA-Bench", 84, 17.5, 500, -.015) + middle("Dec 31, 2026", 103.5, 12.4)
 
 
 def card(name: str) -> None:
