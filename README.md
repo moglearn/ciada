@@ -23,15 +23,28 @@
   <a href="docs/GUIDE.md">Guide</a>
 </p>
 
-**Ciada** finds when every word and every sound in a recording starts and ends. It is the most accurate open-source forced aligner across languages, and it runs offline on a CPU.
+**Ciada** finds when every word and every sound in a recording starts and ends. The most accurate open-source forced aligner across languages, running offline on a CPU.
+
+**#1 of 23 systems on [FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench)**, the public leaderboard for English word timestamps (version 0.1.0, December 31, 2026). [Scores and notes](docs/BENCHMARKS.md#fa-bench)
 
 ```sh
 pip install ciada
+curl -fLO https://raw.githubusercontent.com/moglearn/ciada/main/site/samples/en.mp3
+ciada en.mp3 "The Internet combines elements of both mass and interpersonal communication." en
+```
+
+```text
+word             start     end   sounds
+The               1.20    1.31   ð ə
+Internet          1.31    1.70   ɪ n t ɚ n ɛ t
+combines          1.70    2.20   k ə m b a ɪ n z
+elements          2.20    2.64   ɛ l ə m ə n t s
+…
 ```
 
 ## Benchmarks
 
-**#1 of 23 systems on [FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench)**, Olewave's public leaderboard for word timestamps in English (December 31, 2026). Ciada scored 0.792, and the next system 0.770. The board tested version 0.1.0, and newer versions have not been tested there yet. [Scores and a note on tuning](docs/BENCHMARKS.md#fa-bench)
+On FA-Bench, which Olewave runs, Ciada scored 0.792 and the next system 0.770. The board tested version 0.1.0, and newer versions have not been tested there yet. [A note on tuning](docs/BENCHMARKS.md#fa-bench)
 
 The charts below compare Ciada with the Montreal Forced Aligner (MFA), the field's standard, and three newer aligners.
 
@@ -154,13 +167,6 @@ On meetings recorded by a table microphone, 89.6% of word edges fell within 25 m
 
 ## Quick start
 
-```sh
-curl -fLO https://raw.githubusercontent.com/moglearn/ciada/main/site/samples/en.mp3
-ciada en.mp3 "The Internet combines elements of both mass and interpersonal communication." en
-```
-
-Or from Python:
-
 ```python
 import ciada
 
@@ -175,21 +181,7 @@ result.save("clip.srt")
 Times are in seconds. Each word also has its `sounds` and an `end_margin`, which is how far off its end may be. Where a sentence of the text was not read, its words have no times: `start` and `end` are `None` and `said` is `False`.
 
 <details>
-<summary>What it prints, and the files it can write</summary>
-
-```text
-word             start     end   sounds
-The               1.20    1.32   ð ə
-Internet          1.32    1.70   ɪ n t ɚ n ɛ t
-combines          1.70    2.20   k ə m b a ɪ n z
-elements          2.20    2.64   ɛ l ə m ə n t s
-of                2.64    2.74   ʌ v
-both              2.74    3.01   b o ʊ θ
-mass              3.01    3.46   m æ s
-and               3.50    3.79   ə n d
-interpersonal     3.83    4.53   ɪ n t ɚ p ɚ s ə n ə l
-communication.    4.53    5.25   k ə m j u n ə k e ɪ ʃ ə n
-```
+<summary>Subtitles, Praat and other files</summary>
 
 The ending of the output file picks its format: `.srt`, `.vtt`, `.TextGrid` for Praat, `.json`, `.csv`, or `.txt` for Audacity labels.
 
