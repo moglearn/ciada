@@ -52,7 +52,7 @@ The same averages at three limits:
 
 ## FA-Bench
 
-[FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench) is a public leaderboard for word timestamps in English, run by Olewave. Olewave ran Ciada 0.1.0 itself on TIMIT and Buckeye recordings, clean and with reverb, noise, music or babble. On December 31, 2026, it ranked first of 23 systems. Newer versions of Ciada have not been tested there yet.
+[FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench) is a public leaderboard for word timestamps in English, run by Olewave. Olewave ran Ciada 0.1.0 itself on TIMIT and Buckeye recordings, clean and with reverb, noise, music or babble. On December 31, 2026, it ranked #1 of 23 systems. Newer versions of Ciada have not been tested there yet.
 
 | Word timestamp F1 | Ciada 0.1.0 | Quebec, second place |
 | --- | ---: | ---: |

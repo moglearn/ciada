@@ -366,7 +366,7 @@
     "mms": "Meta’s aligner is MMS_FA from torchaudio, a 1.26 GB model for over 1,100 languages, run as documented with uroman romanization. It was trained to recognize words, and its marks tend to begin late and end early. Half of its word starts are at least 33 ms late, so the gap narrows at looser limits."
   },
   "fa_bench": {
-    "how": "[FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench) is a public leaderboard for word timestamps in English, run by Olewave. Olewave ran Ciada 0.1.0 itself on TIMIT and Buckeye recordings, clean and with reverb, noise, music or babble. On December 31, 2026, it ranked first of 23 systems. Newer versions of Ciada have not been tested there yet.",
+    "how": "[FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench) is a public leaderboard for word timestamps in English, run by Olewave. Olewave ran Ciada 0.1.0 itself on TIMIT and Buckeye recordings, clean and with reverb, noise, music or babble. On December 31, 2026, it ranked #1 of 23 systems. Newer versions of Ciada have not been tested there yet.",
     "score": "The score is the word timestamp F1 at 20 ms, from 0 to 1.",
     "rows": [
       [
