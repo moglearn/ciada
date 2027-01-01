@@ -71,7 +71,7 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 
 /* the home page: full-width bands */
 .home{background:var(--page)}
-.home .top{position:static}
+.home .top{position:static;box-shadow:0 1px 0 var(--sun)}
 .home main{max-width:none;padding:0}
 .band{margin:0;padding:120px 0}
 .band+.band:not(.sun){padding-top:0}
@@ -82,22 +82,22 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .band h2{font-weight:400;font-size:56px;line-height:60px;letter-spacing:-.045em;max-width:21ch;margin:0 0 32px -.05em}
 .home .hero{padding:0;display:grid;min-height:min(100svh - 62px,760px)}
 .home .hero .in{width:100%;display:flex;flex-direction:column;padding-top:clamp(56px,13svh,120px);padding-bottom:64px}
-.home .hero h1{font-weight:400;font-size:max(56px,min(104px,8.3vw,13.2svh));line-height:1;letter-spacing:-.05em;max-width:none;margin:0 0 36px -.06em;white-space:nowrap}
+.home .hero h1{font-weight:400;font-size:var(--title);line-height:1;letter-spacing:-.05em;max-width:none;margin:0 0 36px -.06em;white-space:nowrap}
 .figs{list-style:none;margin:auto 0 0;padding:64px 0 0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0 36px}
 .figs li{position:relative;padding:19px 0 0}
 .figs li::before{content:"";position:absolute;inset:0 0 auto;border-top:1px solid #000}
 .figs b{display:block;font:400 46px/1 var(--display);letter-spacing:-.05em;white-space:nowrap}
 .figs span{display:block;margin:12px 0 0;font-size:16px;line-height:23px;max-width:15em;text-wrap:balance}
 .figs li:nth-last-child(n+6):first-child b,.figs li:nth-last-child(n+6):first-child~li b{font-size:46px;line-height:52px}
-.hero .head{display:grid;grid-template:"title award" auto "pills pills" auto/1fr auto;align-items:center}
+.hero .head{--title:max(56px,min(104px,8.3vw,13.2svh));display:grid;grid-template:"title award" auto "pills pills" auto/1fr auto;align-items:center}
 .head h1{grid-area:title}
 .head .pills{grid-area:pills}
-.award{grid-area:award;position:relative;width:12.41em;height:6.94em;margin:-1em 0 calc(36px - 1em);display:flex;justify-content:space-between;text-decoration:none;text-align:center;font:500 clamp(15px,1.354vw,17px)/1.235 var(--display);letter-spacing:-.015em}
+.award{grid-area:award;position:relative;width:11.4em;height:6.94em;margin:-1em 0 calc(36px - 1em);display:flex;justify-content:space-between;text-decoration:none;text-align:center;font:500 max(15px,calc(var(--title)*.2115))/1.235 var(--display);letter-spacing:-.015em}
 .award svg{display:block;height:100%;width:auto;fill:currentColor}
 .award .flip{transform:scaleX(-1)}
-.award span{position:absolute;inset:0;padding-top:.765em}
-.award b{display:block;font-weight:400;font-size:3.06em;line-height:.96;letter-spacing:.01em;margin:0 0 .096em -.05em}
-.award small{display:block;font:400 .74em/1.45 var(--sans);letter-spacing:0}
+.award span{position:absolute;inset:0;padding-top:.67em;font-size:.92em}
+.award b{display:block;font-weight:400;font-size:3.5em;line-height:.96;letter-spacing:.01em;margin:0 0 .08em .05em}
+.award small{display:block;font:400 max(11.5px,.68em)/1.45 var(--sans);letter-spacing:0}
 .home .hero .pill{height:52px;padding:0 24px;font-size:16px}
 .home .hero .pill.light,.band.sun .pill.light{box-shadow:none}
 .split+.dots{margin-top:0}
@@ -407,7 +407,7 @@ footer p{margin:0;max-width:110ch}
   .home .hero{min-height:0}
   .home .hero .in{padding-top:44px;padding-bottom:52px}
   .hero .head{grid-template:"title" "pills" "award"/1fr;justify-items:start}
-  .award{font-size:17px;margin:40px 0 0}
+  .award{font-size:19px;margin:40px 0 0}
   .figs{padding-top:48px}
   .home .hero h1{font-size:min(64px,calc((100vw - 44px)/7.2));line-height:1.02;margin-bottom:28px;white-space:normal}
   .home .hero .pills{flex-wrap:wrap}
