@@ -7,7 +7,7 @@
   </a>
 </p>
 
-<p>
+<p align="center">
   <a href="https://pypi.org/project/ciada/"><img src="https://img.shields.io/pypi/v/ciada?label=PyPI&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=e6e2d3" alt="Latest version on PyPI"></a>
   <a href="https://pypi.org/project/ciada/"><img src="https://img.shields.io/badge/Python-3.10%2B-e6e2d3?style=flat-square&amp;labelColor=f2efe4" alt="Python 3.10 or newer"></a>
   <a href="https://github.com/moglearn/ciada/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/moglearn/ciada/ci.yml?branch=main&amp;label=tests&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=e6e2d3" alt="Test status"></a>
@@ -15,7 +15,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/pypi/l/ciada?label=license&amp;style=flat-square&amp;labelColor=f2efe4&amp;color=e6e2d3" alt="Apache-2.0 license"></a>
 </p>
 
-<p>
+<p align="center">
   <strong><a href="https://ciada.dev/demo/">Try it in your browser</a></strong> ·
   <a href="docs/BENCHMARKS.md">Benchmarks</a> ·
   <a href="docs/LANGUAGES.md">Languages</a> ·
