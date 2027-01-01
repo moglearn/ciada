@@ -241,7 +241,7 @@ def icon(size: int, file: str) -> None:
 
 if __name__ == "__main__":
     jobs = [
-        (hero, "cover-laurel.svg", False), (hero, "cover-laurel-compact.svg", True),
+        (hero, "cover-92.svg", False), (hero, "cover-92-compact.svg", True),
         (card, "site/assets/preview-laurel.jpg"),
         (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
