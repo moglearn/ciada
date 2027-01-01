@@ -8,7 +8,10 @@ docs/benchmarks.json. The hero is an SVG with its letters as outlines.
 from __future__ import annotations
 
 import json
+import math
+import re
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 
 import cards
 import logo
@@ -72,73 +75,93 @@ def title(rows: tuple, pad: float, top: float, size: float, lead: float = 0) -> 
     return "".join(line(t, pad - size * (.05 if t[0] == "f" else .075), top + i * lead, size, 400, -.05) for i, t in enumerate(rows))
 
 
-def reach(word: str, wide: float, size: float, gap: float) -> tuple[list, list]:
-    """The outermost points of a word in Geist, left and right, measured from its middle and from the flat side of its half circle"""
-    w, tall, low, tail = wide / 2, gap + .735 * size, gap + .54 * size, gap + .92 * size      # of a d, an x, and a g that hangs down
-    return {"Pretty": ([(-w, gap + .72 * size)], [(w - .24 * size, gap + .66 * size), (w, low)]), "good": ([(-w + .05 * size, tail), (-w, tall)], [(w, tall)]),
-            "forced": ([(-w + .1 * size, tall), (-w, low)], [(w, tall)]), "alignment": ([(-w, tall)], [(w, tall)])}[word]
+WEIGHT, TIGHT = 500, -.055
 
 
-WEIGHT, TIGHT = 500, -.045
+@lru_cache(None)
+def corners(word: str) -> tuple[list, float, float]:
+    """The outermost points of a word's letters at 1 px, over the baseline -> (points from its left edge, width, left bearing)"""
+    paths, _, upem = logo.outline(word, WEIGHT, TIGHT)
+    at = []
+    for shift, d in re.findall(r'translate\(([-\d.]+) 0\) scale\(1 -1\)" d="([^"]+)"', paths):
+        x = y = 0.0
+        for command, numbers in re.findall(r"([MLHVQCTZ])([^MLHVQCTZ]*)", d):
+            n = [float(v) for v in re.findall(r"-?\d*\.?\d+(?:e-?\d+)?", numbers)]
+            for x, y in [(v, y) for v in n] if command == "H" else [(x, v) for v in n] if command == "V" else zip(n[::2], n[1::2]):
+                at.append(((float(shift) + x) / upem, y / upem))
+    hull = []
+    for points in (sorted(set(at)), sorted(set(at), reverse=True)):
+        side = []
+        for q in points:
+            while len(side) > 1 and (side[-1][0] - side[-2][0]) * (q[1] - side[-2][1]) <= (side[-1][1] - side[-2][1]) * (q[0] - side[-2][0]):
+                side.pop()
+            side.append(q)
+        hull += side[:-1]
+    left = min(x for x, _ in hull)
+    return [(x - left, y) for x, y in hull], max(x for x, _ in hull) - left, left
 
 
-def halves(words: list[str], w: float, size: float, margin: float, off: float, air: float, gaps: tuple) -> tuple[list, float]:
-    """One line of the title: for each word the smallest half circle that leaves `air` around its letters. The first and the last run `off` the canvas, and their words begin and end at the margin.
-    -> [(word, its left edge from the middle of the half circle, radius, over the line?, gap to the line)], the room that is left"""
-    out = []
+def title_wave(words: list[str], w: float, size: float, margin: float, air: float, gap: float, ends: tuple):
+    """One line of the title, each word in its own half circle, in turn over and under the line. The half circles between the ends are the smallest that leave `air` around
+    the letters; the two at the ends have a radius of `ends` times the size and run off the canvas, and their words start and stop at the margin.
+    -> the room that is left, how far it reaches up and down, and a function that draws it at a height"""
+    tail = -min(y for _, y in corners("Pretty")[0]) * size + 4
+    row = []
     for i, word in enumerate(words):
-        wide, up = span(word, size, WEIGHT, TIGHT), i % 2 == 0
-        points, radius = sum(reach(word, wide, size, gaps[not up]), []), wide / 2
-        while True:
-            push = 0 if 0 < i < len(words) - 1 else (margin + wide / 2 + off - radius) * (1 if i == 0 else -1)      # the word is not in the middle of a half circle that runs off
-            if all((x + push) ** 2 + y * y <= (radius - air) ** 2 for x, y in points):
-                break
-            radius += .25
-        out.append((word, push - wide / 2, radius, up, gaps[not up]))
-    return out, w + 2 * off - sum(2 * r for _, _, r, _, _ in out)
-
-
-def title_wave(words: list[str], w: float, size: float, margin: float, off: float, air: float, gaps: tuple):
-    """-> how far the line reaches up and down, and a function that draws it at a height"""
-    row, room = halves(words, w, size, margin, off, air, gaps)
-    row = [(t, left, r + room / 2 / len(row), up, gap) for t, left, r, up, gap in row]
+        points, wide, left = corners(word)
+        up, top = i % 2 == 0, max(y for _, y in points)
+        rim = [(x * size, y * size + tail if up else (top - y) * size + gap) for x, y in points]
+        need = lambda c: max(math.hypot(x - c, y) for x, y in rim) + air
+        a, b = 0.0, wide * size
+        while b - a > .05:
+            p, q = a + (b - a) / 3, b - (b - a) / 3
+            a, b = (a, q) if need(p) < need(q) else (p, b)
+        middle, r = a, need(a)
+        if i in (0, len(words) - 1):
+            out, r = -1 if i == 0 else 1, max(r, ends[i > 0] * size)
+            a, b = 0.0, 2 * r
+            while b - a > .05:      # as far out as it can go with the word inside
+                a, b = ((a + b) / 2, b) if need(middle + out * (a + b) / 2) <= r else (a, (a + b) / 2)
+            middle += out * a
+        row.append([word, middle, r, up, wide * size, left * size, top * size])
+    first, last, inner = row[0], row[-1], row[1:-1]
+    room = (w - margin - last[4] + last[1] - last[2]) - (margin + first[1] + first[2]) - sum(2 * q[2] for q in inner)
+    for q in inner:
+        q[2] += room / 2 / len(inner)
+    if not inner:       # the two meet in the middle
+        for q, way in ((first, 1), (last, -1)):
+            q[1] += way * room / 4
+            q[2] += room / 4
 
     def draw(y: float) -> str:
-        out, x = "", -off
-        for i, (word, left, r, up, gap) in enumerate(row):
-            wide = span(word, size, WEIGHT, TIGHT)
-            at = margin if i == 0 else w - margin - wide if i == len(row) - 1 else x + r - wide / 2
-            out += f'<path d="M{x:.2f} {y}a{r:.2f} {r:.2f} 0 0 {int(up)} {2 * r:.2f} 0z"/><g fill="{SUN}">{line(word, at, y - gap if up else y + gap + .735 * size, size, WEIGHT, TIGHT)}</g>'
+        out, x = "", margin + first[1] - first[2]
+        for i, (word, middle, r, up, wide, left, top) in enumerate(row):
+            at = margin if i == 0 else w - margin - wide if i == len(row) - 1 else x + r - middle
+            out += (f'<path d="M{x:.2f} {y}a{r:.2f} {r:.2f} 0 0 {int(up)} {2 * r:.2f} 0z"/>'
+                    f'<g fill="{SUN}">{line(word, at - left, y - tail if up else y + gap + top, size, WEIGHT, TIGHT)}</g>')
             x += 2 * r
         return out
 
-    return max(r for _, _, r, up, _ in row if up), max(r for _, _, r, up, _ in row if not up), draw
-
-
-def largest(lines: list[list[str]], w: float, *rest) -> float:
-    size = 40
-    while all(halves(words, w, size + .5, *rest)[1] >= 0 for words in lines):
-        size += .5
-    return size
+    return room, max(q[2] for q in row if q[3]), max(q[2] for q in row if not q[3]), draw
 
 
 def hero(name: str, slim: bool = False) -> None:
-    """The title as the mark: each word in its own half circle, over and under one line, the ends running off the canvas. Two lines on a phone"""
+    """The title as the mark, as large as the canvas allows. Two lines on a phone"""
     words = TITLE.split()
+    w, lines, rest = (620, [words[:2], words[2:]], (24, 6, 10, (2, 2.6))) if slim else (1200, [words], (24, 5, 12, (1.8, 2.6)))
+    size = 40.0
+    while all(title_wave(part, w, size + .5, *rest)[0] >= 0 for part in lines):
+        size += .5
     if slim:
-        w, margin, rest = 620, 40, (40, 44, 7, (14, 12))
-        size = largest([words[:2], words[2:]], w, *rest)
-        (up, down, first), (up2, down2, second) = (title_wave(part, w, size, *rest) for part in (words[:2], words[2:]))
-        y = 108 + up
-        y2 = y + max(up2, down) + 16
-        h, body = round(y2 + down2 + 40), sign(margin, 36, 44) + first(round(y)) + second(round(y2))
+        (_, up, down, first), (_, up2, down2, second) = (title_wave(part, w, size, *rest) for part in lines)
+        y = round(96 + up)
+        y2 = round(y + max(up2, down) + 14)
+        h, body = round(y2 + down2 + 36), sign(32, 32, 42) + first(y) + second(y2)
     else:
-        w, margin, rest = 1200, 64, (64, 74, 11, (18, 15))
-        size = largest([words], w, *rest)
-        up, down, draw = title_wave(words, w, size, *rest)
-        y = round(54 + up)
-        h = round(y + down + 54)
-        body = draw(y) + sign(margin, h - 104, 54)
+        _, up, down, draw = title_wave(words, w, size, *rest)
+        y = round(56 + up)
+        h = round(y + down + 56)
+        body = draw(y) + sign(64, h - 92, 36)
     (OUT / name).write_text(poster(w, h, body, f"Ciada. {TITLE}."), encoding="utf-8")
 
 
