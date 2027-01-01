@@ -7,6 +7,8 @@ The lettering is Geist.
 """
 from __future__ import annotations
 
+import math
+
 import uharfbuzz as hb
 from fontTools.pens.svgPathPen import SVGPathPen
 
@@ -58,6 +60,29 @@ def wordmark(color: str, name: str = "Ciada", draw=mark) -> str:
     shift = w + 0.27 * upem
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {-top:.0f} {width + shift:.0f} {top + bottom:.0f}" role="img" aria-label="{name}">'
             f'<g transform="translate(0 {-cap / 2:.0f})">{sign}</g><g fill="{color}" transform="translate({shift:.0f} 0)">{paths}</g></svg>\n')
+
+
+def branch(pairs: int = 8) -> str:
+    """The left branch of a laurel wreath, about 54 by 102 units: a stem, leaves in pairs at even steps along it, and one at the tip"""
+    at = lambda d: (46 - 31 * math.sin(math.radians(d)), 50 + 46 * math.cos(math.radians(d)))
+    steps = [22 + 144 * i / 400 for i in range(401)]
+    run = [0.0]
+    for a, b in zip(steps, steps[1:]):
+        run.append(run[-1] + math.dist(at(a), at(b)))
+
+    def leaf(degrees: float, turn: float, a: float, b: float, off: float = 1.3) -> str:
+        (x, y), (u, v) = at(degrees), at(degrees + .5)
+        way = math.atan2(v - y, u - x) + math.radians(turn)
+        return (f'<path transform="translate({x + off * math.cos(way):.2f} {y + off * math.sin(way):.2f}) rotate({math.degrees(way):.1f})" '
+                f'd="M0 0C{a * .16:.1f} {-b * 1.1:.1f} {a * .58:.1f} {-b * 1.25:.1f} {a:.1f} 0C{a * .62:.1f} {b:.1f} {a * .22:.1f} {b * 1.05:.1f} 0 0z"/>')
+
+    out = ['<path fill="none" stroke="currentColor" stroke-width=".8" stroke-linecap="round" d="M' + "L".join("{:.1f} {:.1f}".format(*at(d)) for d in range(6, 167, 5)) + '"/>']
+    for i in range(pairs + 1):
+        t = i / pairs
+        degrees = steps[min(range(401), key=lambda n: abs(run[n] - run[-1] * t))]
+        k = .78 + .32 * math.sin(math.pi * (t * .9 + .12)) - .22 * t        # the leaves are largest a third of the way up
+        out += [leaf(degrees, 0, 16.3 * k, 3.5 * k, 0)] if i == pairs else [leaf(degrees, -36, 15.5 * k, 3.5 * k), leaf(degrees, 38, 12.5 * k, 3.1 * k)]
+    return "".join(out)
 
 
 def tile(background: str | None = "#ffd60a", color: str = "#000", size: int = 100) -> str:

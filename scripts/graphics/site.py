@@ -16,7 +16,7 @@ from ciada import formats
 from cards import cards, scripts, files, slope, speed
 from common import ROOT
 from kin import kin
-from logo import pronunciada, wordmark
+from logo import branch, pronunciada, wordmark
 
 SITE, URL, GITHUB = ROOT / "site", "https://ciada.dev/", "https://github.com/moglearn/ciada"
 B = json.loads((ROOT / "docs/benchmarks.json").read_text(encoding="utf-8"))
@@ -139,8 +139,7 @@ A = json.loads((ROOT / "docs/abilities.json").read_text(encoding="utf-8"))
 SIZE_MB = 15
 BEST = "The most accurate open-source forced aligner"
 TITLE = "Pretty good forced alignment"
-LISTED = ROOT / ("build" if "--draft" in sys.argv else "docs") / "leaderboards.json"  # tables kept by other people; `site.py --draft` reads a local draft
-BOARDS = json.loads(LISTED.read_text(encoding="utf-8")) if LISTED.exists() else None
+FA = B["fa_bench"]
 
 
 def fewer_in_noise() -> int:
@@ -151,27 +150,23 @@ def fewer_in_noise() -> int:
 
 def figures() -> str:
     """The row under the title"""
-    cells = [(f"{fewer_in_noise()}%", "fewer errors than MFA on noisy audio"), ("1,000+", f"languages, {len(NAMES)} built in"), ("0", "pronunciation dictionaries needed"), (f"{SIZE_MB} MB", "one model for every language"), (f"{SPEED['ciada']}×", "real time on a laptop CPU")]
-    slot = [(*BOARDS["figure"], " class=slot" if BOARDS["sample"] else "")] if BOARDS else []
-    return '<ul class="figs">' + "".join(f"<li{c}><b>{a}</b><span>{b}</span></li>" for a, b, c in slot + [(*x, "") for x in cells]) + "</ul>"
+    cells = [(f"{fewer_in_noise()}%", "fewer errors than MFA in noise"), ("1,000+", "languages"), ("0", "dictionaries needed"), (f"{SIZE_MB} MB", "for all languages"), (f"{SPEED['ciada']}×", "real-time speed on laptop")]
+    return '<ul class="figs">' + "".join(f"<li><b>{a}</b><span>{b}</span></li>" for a, b in cells) + "</ul>"
 
 
-def boards() -> str:
-    """The section with other people's leaderboards, as they stood on the day they were read"""
-    if not BOARDS:
-        return ""
-    row = lambda n, who, score: f'<li{" class=own" if who == "Ciada" else ""}><i>{n}</i><b>{esc(who)}</b><span>{esc(score)}</span></li>'
-    one = lambda b: (f'<div class="board{" sample" if BOARDS["sample"] else ""}"><h3><a href="{b["url"]}">{esc(b["name"])}</a></h3><p>{esc(b["what"])}</p>'
-                     f'<div class="cap"><span>Aligner</span><span>{esc(b["score"])}</span></div><ol>{"".join(row(*r) for r in b["rows"])}</ol></div>')
-    return f"""<section class="band"><div class="in">
-<h2>On public leaderboards</h2>
-<div class="split"><p class="big">{esc(BOARDS["lead"])}</p>
-<p>{esc(BOARDS["note"])}</p></div>
-<div class="boards">{"".join(one(b) for b in BOARDS["boards"])}</div>
-<p class="note">{esc(BOARDS["read"])}</p>
-</div></section>
+def award() -> str:
+    """#1 on FA-Bench between two laurel branches"""
+    half = lambda flip: f'<svg viewBox="2.6 -1 54 102" aria-hidden="true"{" class=flip" if flip else ""}>{branch()}</svg>'
+    return (f'<a class="award" href="benchmarks/#fa-bench" aria-label="Number 1 of {sum(1 for r in FA["board"] if r[0])} systems on FA-Bench, December 31, 2026, version 0.1.0">{half(False)}'
+            f'<span><b>#1</b>FA-Bench<small>December 31, 2026</small></span>{half(True)}</a>')
 
-"""
+
+def ranking(top: int = 0) -> str:
+    """The FA-Bench table as it stood on December 31, 2026 (its first `top` rows, or all)"""
+    line = lambda n, who, score: (f'<li{" class=own" if who == "Ciada" else ""}><i>{n or "–"}</i><b>{esc(who)}{"" if n else " <small>not ranked, made by Olewave</small>"}</b>'
+                                  f'<u aria-hidden="true"><s style="width:{100 * score:.1f}%"></s></u><span>{score:.3f}</span></li>')
+    return (f'<div class="board"><div class="cap"><span>FA-Bench, forced alignment, December 31, 2026</span><span>Word F1 at 20 ms</span></div>'
+            f'<ol>{"".join(line(*r) for r in (FA["board"][:top] if top else FA["board"]))}</ol></div>')
 
 
 def noise_twice() -> bool:
@@ -203,12 +198,20 @@ def home() -> None:
     noise = {r["key"]: r for r in B["noise"]["rows"]}
     h = A["hour"]
     assert (h["found"], h["wrong"]) == (h["unread"], 0)
+    ranked = sum(1 for r in FA["board"] if r[0])
     names = "".join(f'<li lang="{c}">{esc(n[1])}</li>' for c, n in sorted(NAMES.items(), key=lambda kv: kv[1][0]))
     body = f"""
 <section class="band sun hero"><div class="in">
 <h1>{TITLE}</h1>
 <div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a>{install()}</div>
-{figures()}
+<div class="foot">{award()}{figures()}</div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>#1 on FA-Bench</h2>
+<div class="split"><p class="big">FA-Bench is a public leaderboard for word timestamps in English, with {ranked} ranked systems.</p>
+<p>Olewave runs the board and tested Ciada itself, on read sentences and on conversations, clean and noisy. This is the table of December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. Olewave’s own aligner is listed without a rank. <a class="whole" href="benchmarks/#fa-bench">All {ranked} systems, and a note on tuning</a></p></div>
+{ranking(10)}
 </div></section>
 
 <section class="band"><div class="in">
@@ -216,10 +219,9 @@ def home() -> None:
 <div class="split"><p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
 <p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
 {dots(sources=False)}
-<p class="note">Ciada ranked #1 of 23 systems on <a href="https://www.olewave.com/en/leaderboard/fa-bench">FA-Bench</a>, a public leaderboard for word timestamps in English, on December 31, 2026. The board tested version 0.1.0, and newer versions have not been tested there yet. <a class="whole" href="benchmarks/#fa-bench">Scores and a note on tuning</a></p>
 </div></section>
 
-{boards()}<section class="band"><div class="in">
+<section class="band"><div class="in">
 <h2>Resilient to noise</h2>
 <div class="split"><p class="big">With people talking in the background, MFA loses {noise["clean"]["mfa"] - noise["chatter"]["mfa"]:.0f} points. Ciada loses {noise["clean"]["ciada"] - noise["chatter"]["ciada"]:.0f}.</p>
 <p>{B["noise"]["clips"]} recordings in ten languages, with noise 10 dB below the speaker. The figures are the share of word edges within 25 milliseconds. Ciada was trained with these kinds of noise added, and the other two were used as released. <a href="benchmarks/#noise">Results by language</a></p></div>
@@ -340,7 +342,8 @@ def benchmarks() -> None:
 {"".join(f'<tr><td>{n}</td>{"".join(f'<td class="n">{v}</td>' for v in u["within"][k])}</tr>' for k, n in (("ciada", "Ciada, from spelling"), ("sounds", "Ciada, from linguists’ transcriptions"), ("mms", "Meta MMS")))}</tbody></table></div></section>"""
     f = B["fa_bench"]
     board = f"""<section id="fa-bench"><div class="intro"><h2>FA-Bench</h2><p>{text(f["how"])}</p></div>
-<div class="scroll"><table><thead><tr><th>Word timestamp F1</th><th class="n">Ciada 0.1.0</th><th class="n">Quebec, second place</th></tr></thead><tbody>
+{ranking()}
+<div class="scroll" style="margin-top:56px"><table><thead><tr><th>By recordings</th><th class="n">Ciada 0.1.0</th><th class="n">Quebec, second place</th></tr></thead><tbody>
 {"".join(f'<tr><td>{esc(n)}</td><td class="n">{c:.3f}</td><td class="n">{q:.3f}</td></tr>' for n, c, q in f["rows"])}
 <tr><td><b>Average</b></td>{"".join(f'<td class="n"><b>{v:.3f}</b></td>' for v in f["mean"])}</tr></tbody></table></div>
 <div class="intro" style="margin:32px 0 0"><p>{esc(f["score"])} {esc(f["note"])}</p></div></section>"""

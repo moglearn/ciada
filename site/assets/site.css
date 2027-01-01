@@ -89,9 +89,13 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .figs b{display:block;font:400 46px/1 var(--display);letter-spacing:-.05em;white-space:nowrap}
 .figs span{display:block;margin:12px 0 0;font-size:16px;line-height:23px;max-width:15em;text-wrap:balance}
 .figs li:nth-last-child(n+6):first-child b,.figs li:nth-last-child(n+6):first-child~li b{font-size:46px;line-height:52px}
-.figs .slot{opacity:.5}
-.figs .slot::before{border-top-style:dashed}
-.figs li.slot:nth-child(n) b{font-size:32px;line-height:52px}
+.hero .foot{position:relative;margin-top:auto}
+.award{position:absolute;right:0;bottom:calc(100% - 22px);width:max(206px,calc((100% - 144px)/5));height:118px;display:flex;justify-content:space-between;text-decoration:none;text-align:center}
+.award svg{display:block;height:100%;width:auto;fill:currentColor}
+.award .flip{transform:scaleX(-1)}
+.award span{position:absolute;inset:0;padding-top:13px;font:500 17px/21px var(--display);letter-spacing:-.015em}
+.award b{display:block;font:400 52px/50px var(--display);letter-spacing:.01em;margin:0 0 5px -.05em}
+.award small{display:block;font:400 12px/18px var(--sans);letter-spacing:0}
 .home .hero .pill{height:52px;padding:0 24px;font-size:16px}
 .home .hero .pill.light,.band.sun .pill.light{box-shadow:none}
 .split+.dots{margin-top:0}
@@ -163,18 +167,20 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .dr .v{position:absolute;top:0;line-height:26px;font-size:15px;font-variant-numeric:tabular-nums;color:var(--soft)}
 .dr .v.own{color:#000;font-weight:500}
 
-/* other people's leaderboards */
-.boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px 72px;align-items:end}
-.board h3{font-size:34px;line-height:38px;letter-spacing:-.034em;margin:0 0 10px}
-.board p{margin:0 0 30px;font-size:16px;line-height:26px;color:#26292a;max-width:34em}
+/* the leaderboard, as it stood on the day it was read */
 .board .cap{display:flex;justify-content:space-between;gap:20px;font-size:14px;line-height:21px;color:var(--soft);padding:0 20px 10px;border-bottom:1px solid var(--rule)}
 .board ol{list-style:none;margin:0;padding:0}
-.board li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:14px 20px;border-bottom:1px solid var(--rule);font-size:18px;line-height:26px;color:var(--soft);font-variant-numeric:tabular-nums}
-.board li i{font-style:normal}
+.board li{display:grid;grid-template-columns:34px minmax(0,300px) minmax(0,1fr) 80px;gap:16px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--rule);font-size:17px;line-height:24px;font-variant-numeric:tabular-nums}
+.board li i{font-style:normal;color:var(--soft)}
 .board li b{font-weight:400;overflow-wrap:anywhere}
-.board .own{background:var(--sun);border-color:var(--sun);color:#000;padding-block:20px;font:400 32px/36px var(--display);letter-spacing:-.03em}
+.board li small{display:block;font-size:13px;line-height:18px;color:var(--soft)}
+.board li u{display:block;text-decoration:none}
+.board li s{display:block;height:8px;background:#cfcdc4}
+.board li span{text-align:right}
+.board .own{background:var(--sun);border-color:var(--sun);padding-block:20px;border-radius:0 0 14px 14px}
+.board .own i,.board .own b,.board .own span{font:400 30px/34px var(--display);letter-spacing:-.035em;color:#000}
 .board .own b{font-weight:500}
-.board.sample ol{outline:2px dashed rgba(0,0,0,.35);outline-offset:6px}
+.board .own s{background:#000}
 
 .outs{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;align-items:start}
 .outs>*{min-width:0}
@@ -367,14 +373,17 @@ footer p{margin:0;max-width:110ch}
   .figs li:first-child:nth-last-child(5){grid-column:1/-1}
   .read{grid-template-columns:1fr}
   .bench{grid-template-columns:minmax(0,1fr);gap:40px}
-  .boards{grid-template-columns:minmax(0,1fr)}
   .join{aspect-ratio:1.5}
   .join .to-up,.join .up{clip-path:url(#wave-m)}
   .join .up .label{left:28px;right:auto;top:28px;justify-items:start;text-align:left}
   .join .lo .label{left:28px;bottom:26px}
   .join p{max-width:none}
 }
-@media (min-width:661px) and (max-width:860px){.top .in{padding-inline:28px}}
+@media (min-width:861px) and (max-width:939.9px){.award{bottom:auto;top:78px;right:calc((100% + 28px)/3)}}
+@media (min-width:661px) and (max-width:860px){
+  .top .in{padding-inline:28px}
+  .award{bottom:auto;top:78px}
+}
 @media (max-width:660px){
   body{font-size:16px;line-height:28px}
   main{padding:52px 20px 72px}
@@ -397,11 +406,12 @@ footer p{margin:0;max-width:110ch}
   .band h2{font-size:36px;line-height:40px;margin-bottom:22px}
   .home .hero{min-height:0}
   .home .hero .in{padding-top:44px;padding-bottom:52px}
+  .award{position:relative;bottom:0;width:216px;margin:40px 0 0}
+  .figs{padding-top:48px}
   .home .hero h1{font-size:min(64px,calc((100vw - 44px)/7.2));line-height:1.02;margin-bottom:28px;white-space:normal}
   .home .hero .pills{flex-wrap:wrap}
   .figs{gap:26px 20px}
   .figs li:nth-child(n) b{font-size:36px;line-height:38px}
-  .figs li.slot:nth-child(n) b{font-size:28px;line-height:40px}
   .figs span{font-size:14.5px;line-height:20px;margin-top:8px}
   .split{margin-bottom:40px;gap:18px}
   .split .big{font-size:20px;line-height:29px}
@@ -411,10 +421,10 @@ footer p{margin:0;max-width:110ch}
   .slope text{font-size:15px}
   .slope .v.own{font-size:22px}
   .names{font-size:20px;line-height:33px;margin-bottom:44px}
-  .board h3{font-size:29px;line-height:33px}
-  .board li{padding-inline:14px;font-size:16px}
-  .board .cap{padding-inline:14px}
-  .board .own{font-size:27px}
+  .board .cap{padding-inline:14px;font-size:13px}
+  .board li{grid-template-columns:22px minmax(0,1fr) auto;gap:6px 10px;padding:10px 14px;font-size:16px}
+  .board li u{grid-column:2/-1;grid-row:2}
+  .board .own i,.board .own b,.board .own span{font-size:25px;line-height:30px}
   .vs{font-size:15px;line-height:21px}
   .vs th,.vs td{padding:14px 12px 14px 0}
   .vs thead th{font-size:13.5px}

@@ -62,7 +62,7 @@ The same averages at three limits:
 | Buckeye, noisy | 0.779 | 0.744 |
 | **Average** | **0.792** | **0.770** |
 
-The score is the word timestamp F1 at 20 ms, from 0 to 1. No TIMIT or Buckeye audio was used in training. Earlier versions of the model were partly chosen by their scores on one speaker of the Buckeye test set, and five models were scored on the Buckeye test speakers during development. The released model and its settings were chosen on the Buckeye development set and on TIMIT training sentences. The leaderboard marks this. It also lists Olewave’s own aligner, Olign, without a rank, at 0.775.
+The score is the word timestamp F1 at 20 ms, from 0 to 1. No TIMIT or Buckeye audio was used in training. Earlier versions of the model were partly chosen by their scores on one speaker of the Buckeye test set, and five models were scored on the Buckeye test speakers during development. The released model and its settings were chosen on the Buckeye development set and on TIMIT training sentences. The leaderboard marks this. Olewave lists its own aligner, Olign, without a rank: at 0.775 that day, and at 0.796 since an update on January 1, 2027.
 
 ## Unseen languages
 
