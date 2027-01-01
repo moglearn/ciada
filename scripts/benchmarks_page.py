@@ -75,6 +75,8 @@ The same averages at three limits:
 
 {B['fa_bench']['score']} {B['fa_bench']['note']}
 
+{B['fa_bench']['sizes_how']}
+
 ## Unseen languages
 
 {B['unseen']['how']}

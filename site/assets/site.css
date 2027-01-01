@@ -125,9 +125,6 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .rates i{display:block;height:8px;background:#a5a39b}
 .rates li:first-child p{color:#000}
 .rates li:first-child i{background:var(--sun)}
-.sun .rates p{color:#000}
-.sun .rates i{background:#fff}
-.sun .rates li:first-child i{background:#000}
 
 .names{list-style:none;margin:0 0 64px;padding:0;display:flex;flex-wrap:wrap;gap:0 .8em;font:400 26px/42px var(--display),"Noto Sans",sans-serif;letter-spacing:-.025em}
 .names .more{background:var(--sun);padding:0 .35em;margin:0 -.1em}
@@ -168,6 +165,41 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .dr .dot.own{background:#000}
 .dr .v{position:absolute;top:0;line-height:26px;font-size:15px;font-variant-numeric:tabular-nums;color:var(--soft)}
 .dr .v.own{color:#000;font-weight:500}
+
+/* two charts of dots side by side */
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.pair .dots{padding:40px 38px 34px}
+.pair h3{margin:0 0 6px;font:400 24px/30px var(--display);letter-spacing:-.03em}
+.pair .dots .what{margin-bottom:26px}
+.pair .duo{gap:24px}
+@media (min-width:661px){.pair .dr{grid-template-columns:158px 1fr;gap:12px}}
+@media (max-width:1080px){.pair{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:660px){.pair{gap:16px}.pair .dots{padding:28px 22px 22px}.pair h3{font-size:22px;line-height:27px}.pair .duo{gap:16px}}
+
+/* accuracy against size */
+.weigh .up{margin:0 0 14px;font-size:14px;line-height:20px}
+.plot{position:relative;height:460px;margin:0 0 44px 40px}
+.plot>i{position:absolute;left:0;right:0;border-top:1px solid rgba(0,0,0,.16)}
+.plot s{position:absolute;right:100%;top:-10px;padding-right:12px;font-style:normal;font-size:14px;line-height:20px;text-decoration:none;font-variant-numeric:tabular-nums}
+.plot u{position:absolute;top:100%;margin-top:12px;transform:translateX(-50%);font-size:14px;line-height:20px;text-decoration:none;white-space:nowrap}
+.plot ul{list-style:none;margin:0;padding:0}
+.plot li{position:absolute;width:14px;height:14px;margin:0 0 -7px -7px;border-radius:50%;background:#fff}
+.plot b{position:absolute;left:20px;top:-3px;font-weight:400;font-size:15px;line-height:20px;white-space:nowrap}
+.plot .left b{left:auto;right:20px}
+.plot .below b{top:13px;left:8px}
+.plot .own{width:26px;height:26px;margin:0 0 -13px -13px;background:#000}
+.plot .own b{left:38px;top:-5px;font:400 34px/36px var(--display);letter-spacing:-.045em}
+@media (max-width:860px){
+  .plot{height:380px;margin-left:34px}
+  .plot li:not(.key) b,.plot b span{display:none}
+  .plot li{width:12px;height:12px;margin:0 0 -6px -6px}
+  .plot b{left:17px;top:-4px;font-size:14px}
+  .plot .own{width:22px;height:22px;margin:0 0 -11px -11px}
+  .plot .own b{left:30px;top:-7px;font-size:28px}
+  .plot .low b{left:-5px;top:-24px}
+  .plot .high b{left:auto;right:-4px;top:-24px}
+  .plot .west b{left:auto;right:17px}
+}
 
 /* everyone on the leaderboard, one bar each */
 .field{list-style:none;margin:0;padding:30px 0 0;display:flex;gap:4px;align-items:flex-end}

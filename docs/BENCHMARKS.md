@@ -87,6 +87,8 @@ WhisperX transcribes with Whisper and then places the words with its own alignme
 
 The score is the word timestamp F1 at 20 ms, from 0 to 1. No TIMIT or Buckeye audio was used in training. Earlier versions of the model were partly chosen by their scores on one speaker of the Buckeye test set, and five models were scored on the Buckeye test speakers during development. The released model and its settings were chosen on the Buckeye development set and on TIMIT training sentences. The leaderboard marks this.
 
+The sizes are the files each aligner needs for English, its model and its dictionary, in the version FA-Bench used, without the software around them. They were read from the public downloads on January 1, 2027. Ciada’s models were 21 MB in version 0.1.0 and are 15 MB now. Quebec and ElevenLabs run as services, and NeuFA’s model was not released, so they have no size.
+
 ## Unseen languages
 
 The test uses 222 DoReCo field recordings in seven languages, with word times corrected by hand: Beja, Nafsan, Yali, Northern Alta, Yucatec Maya, Light Warlpiri and Nisvai. None was in the training data, and Ciada has no spelling rules for them. Some settings, such as the sound assigned to each letter, were chosen with these recordings in view, so results on a new language may be slightly lower.
