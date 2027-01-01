@@ -44,6 +44,8 @@ elements          2.20    2.64   ɛ l ə m ə n t s
 …
 ```
 
+The package is 13 MB with its models inside, and there is no PyTorch, Kaldi or GPU to set up. Ciada is Apache-2.0 and free for commercial use.
+
 In Python:
 
 ```python
@@ -86,9 +88,9 @@ The [guide](docs/GUIDE.md) covers the rest. With [uv](https://docs.astral.sh/uv/
 
 ## Benchmarks
 
-On FA-Bench, which Olewave runs, Ciada scored 0.792 and the next system 0.770. The board tested version 0.1.0, and newer versions have not been tested there yet. [A note on tuning](docs/BENCHMARKS.md#fa-bench)
+On FA-Bench, which Olewave runs, Ciada came first of the 23 ranked systems in all four tests: read sentences and conversation, clean and noisy. It averaged 0.792 and the next system 0.770. The board tested version 0.1.0, and newer versions have not been tested there yet. [A note on tuning](docs/BENCHMARKS.md#fa-bench)
 
-The charts below compare Ciada with the Montreal Forced Aligner (MFA), the field's standard, and three newer aligners.
+The charts below compare Ciada with the Montreal Forced Aligner (MFA), the field's standard, and three newer aligners. MFA used a separate model and dictionary for each language. Ciada used the same 15 MB for all ten and was ahead in every one.
 
 <p>
 <picture>
@@ -97,6 +99,8 @@ The charts below compare Ciada with the Montreal Forced Aligner (MFA), the field
 </picture>
 </p>
 
+**With people talking in the background, Ciada is still more accurate than MFA is on clean recordings:** 77.8% against 71.8%. Ciada was trained with the two kinds of noise in the chart, and the other aligners were used as released.
+
 <p>
 <picture>
   <source media="(max-width: 610px)" srcset="docs/assets/resilience-compact.png">
@@ -104,14 +108,14 @@ The charts below compare Ciada with the Montreal Forced Aligner (MFA), the field
 </picture>
 </p>
 
+**An hour of audio takes 20 seconds on a laptop.** That is one long file. With many recordings at once, Ciada reaches 330 times real time, and one short recording after another 197.
+
 <p>
 <picture>
   <source media="(max-width: 610px)" srcset="docs/assets/speed-15-compact.png">
   <img src="docs/assets/speed-15.png" width="100%" alt="Fast, without a GPU. Times real time on an Apple M3 Pro. Ciada, several recordings at once, 330, Montreal Forced Aligner 45, WhisperX 39, Meta MMS aligner 20, Qwen3-ForcedAligner 19. One small model. Ciada, every language, 15 MB. Montreal Forced Aligner, English, 93 MB. WhisperX, English, 378 MB. Meta MMS aligner 1.26 GB. Qwen3-ForcedAligner 1.84 GB.">
 </picture>
 </p>
-
-Ciada was trained with the two kinds of noise in the chart, and the other aligners were used as released. One recording at a time, Ciada runs at 197 times real time.
 
 <details>
 <summary>How all of this was measured</summary>
@@ -147,7 +151,7 @@ Ciada's 15 MB holds everything it needs for all its languages. MFA's 93 MB is it
 
 ## Languages
 
-**Works with any written language.** A new one needs no dictionary, no training and no hand-marked audio, because the speech model is the same for every language. On seven languages that were not in its training data, Ciada placed 80.7% of word edges within 25 ms. [How that was tested](docs/BENCHMARKS.md#unseen-languages)
+**Works with any written language.** A new one needs no dictionary, no training and no hand-marked audio, because the speech model is the same for every language. On seven languages that were not in its training data, Ciada placed 80.7% of word edges within 25 ms. Meta's 1.26 GB aligner, which is built for recognizing words, placed 40.0%. [How that was tested](docs/BENCHMARKS.md#unseen-languages)
 
 <p>
 <picture>

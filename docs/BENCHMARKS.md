@@ -52,7 +52,7 @@ The same averages at three limits:
 
 ## FA-Bench
 
-[FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench) is a public leaderboard for word timestamps in English, run by Olewave. Ciada ranked #1 of 23 systems on December 31, 2026. Olewave ran version 0.1.0 itself on TIMIT and Buckeye recordings, clean and with reverb, noise, music or babble. Newer versions have not been tested there yet.
+[FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench) is a public leaderboard for word timestamps in English, run by Olewave. Ciada ranked #1 of 23 systems on December 31, 2026, and came first among them in each of the four tests. Olewave ran version 0.1.0 itself on TIMIT and Buckeye recordings, clean and with reverb, noise, music or babble. Newer versions have not been tested there yet.
 
 | Word timestamp F1 | Ciada 0.1.0 | Quebec, second place |
 | --- | ---: | ---: |
@@ -62,7 +62,7 @@ The same averages at three limits:
 | Buckeye, noisy | 0.779 | 0.744 |
 | **Average** | **0.792** | **0.770** |
 
-The score is the word timestamp F1 at 20 ms, from 0 to 1. No TIMIT or Buckeye audio was used in training. Earlier versions of the model were partly chosen by their scores on one speaker of the Buckeye test set, and five models were scored on the Buckeye test speakers during development. The released model and its settings were chosen on the Buckeye development set and on TIMIT training sentences. The leaderboard marks this. Olewave lists its own aligner, Olign, without a rank: at 0.775 that day, and at 0.796 since an update on January 1, 2027.
+The score is the word timestamp F1 at 20 ms, from 0 to 1. No TIMIT or Buckeye audio was used in training. Earlier versions of the model were partly chosen by their scores on one speaker of the Buckeye test set, and five models were scored on the Buckeye test speakers during development. The released model and its settings were chosen on the Buckeye development set and on TIMIT training sentences. The leaderboard marks this. Olewave lists its own aligner, Olign, without a rank: at 0.775 that day, and at 0.796 since an update on January 1, 2027. On TIMIT, clean, it was ahead of Ciada that day, with 0.833.
 
 ## Unseen languages
 

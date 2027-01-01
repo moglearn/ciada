@@ -196,6 +196,7 @@ def home() -> None:
     fewer = round(100 * (AVG["ciada"] - AVG["mfa"]) / (100 - AVG["mfa"]))
     assert noise_twice()
     noise = {r["key"]: r for r in B["noise"]["rows"]}
+    assert noise["chatter"]["ciada"] > noise["clean"]["mfa"]
     h = A["hour"]
     assert (h["found"], h["wrong"]) == (h["unread"], 0)
     ranked = sum(1 for r in FA["board"] if r[0])
@@ -210,7 +211,7 @@ def home() -> None:
 
 <section class="band"><div class="in">
 <h2>#1 on FA-Bench</h2>
-<div class="split"><p class="big">FA-Bench is a public leaderboard for word timestamps in English, with {ranked} ranked systems.</p>
+<div class="split"><p class="big">FA-Bench is a public leaderboard for word timestamps in English, with {ranked} ranked systems. Ciada came first among them in all four tests.</p>
 <p>Olewave runs the board and tested Ciada itself, on read sentences and on conversations, clean and noisy. This is the table of December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. Olewave’s own aligner is listed without a rank. <a class="whole" href="benchmarks/#fa-bench">All {ranked} systems, and a note on tuning</a></p></div>
 {ranking(10)}
 </div></section>
@@ -224,8 +225,8 @@ def home() -> None:
 
 <section class="band"><div class="in">
 <h2>Resilient to noise</h2>
-<div class="split"><p class="big">With people talking in the background, MFA loses {noise["clean"]["mfa"] - noise["chatter"]["mfa"]:.0f} points. Ciada loses {noise["clean"]["ciada"] - noise["chatter"]["ciada"]:.0f}.</p>
-<p>{B["noise"]["clips"]} recordings in ten languages, with noise 10 dB below the speaker. The figures are the share of word edges within 25 milliseconds. Ciada was trained with these kinds of noise added, and the other two were used as released. <a href="benchmarks/#noise">Results by language</a></p></div>
+<div class="split"><p class="big">With people talking in the background, Ciada is still more accurate than MFA is on clean recordings.</p>
+<p>MFA loses {noise["clean"]["mfa"] - noise["chatter"]["mfa"]:.0f} points there, and Ciada {noise["clean"]["ciada"] - noise["chatter"]["ciada"]:.0f}. The test has {B["noise"]["clips"]} recordings in ten languages, with noise 10 dB below the speaker. The figures are the share of word edges within 25 milliseconds. Ciada was trained with these kinds of noise added, and the other two were used as released. <a href="benchmarks/#noise">Results by language</a></p></div>
 {slope()}{slope(True)}
 </div></section>
 
@@ -245,7 +246,7 @@ def home() -> None:
 
 <section class="band sun"><div class="in">
 <h2>One {SIZE_MB} MB package, 102 languages</h2>
-<div class="split"><p class="big">Every model is inside the package. It runs offline on an ordinary CPU.</p>
+<div class="split"><p class="big">Every model is inside the package. It runs offline on an ordinary CPU, without PyTorch.</p>
 <p>Size of the models. MFA and WhisperX need another one for each language.</p></div>
 {files()}
 </div></section>
