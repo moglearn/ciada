@@ -157,10 +157,10 @@ In the hour-long test, 341 clips were joined with half a second of silence betwe
 
 <p>
 <picture>
-  <source media="(max-width: 610px) and (prefers-color-scheme: dark)" srcset="docs/assets/resilience-compact-dark.png">
-  <source media="(max-width: 610px)" srcset="docs/assets/resilience-compact.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/resilience-dark.png">
-  <img src="docs/assets/resilience.png" width="100%" alt="Resilient to noise. Word edges within 25 ms, average of ten languages. Ciada: clean 82.2%, people talking 77.8%, hiss 79.4%. Montreal Forced Aligner: 71.8%, 57.4%, 55.4%. Meta MMS aligner: 41.1%, 40.0%, 40.4%.">
+  <source media="(max-width: 610px) and (prefers-color-scheme: dark)" srcset="docs/assets/steady-compact-dark.png">
+  <source media="(max-width: 610px)" srcset="docs/assets/steady-compact.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/steady-dark.png">
+  <img src="docs/assets/steady.png" width="100%" alt="Resilient to noise. Word edges within 25 ms, average of ten languages. Ciada: clean 82.2%, people talking 77.8%, hiss 79.4%. Montreal Forced Aligner: 71.8%, 57.4%, 55.4%. Meta MMS aligner: 41.1%, 40.0%, 40.4%.">
 </picture>
 </p>
 

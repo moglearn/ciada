@@ -185,8 +185,8 @@ def noise(name: str, w: int) -> None:
     slim = w < 800
     page = sheet(f'<div class="c"><h2>Resilient to noise</h2><p>With people talking in the background, MFA loses {clean["mfa"] - talk["mfa"]:.0f} points. Ciada loses {clean["ciada"] - talk["ciada"]:.0f}.</p>{cards.slope(slim, 440)}</div>',
                  f".c{{width:{w}px;padding:{edge(w) - 4}px {edge(w)}px {edge(w) - 10}px;{CARD}}}{head(w)}.slope{{margin:34px 0 0 {-12 if slim else -7}px}}"
-                 ".slope .ln{stroke-width:2.5}.slope .ln.own{stroke-width:7}.slope text{font-size:23px}.slope .v.own{font-size:33px;font-weight:400}.slope .nm{font-size:21px}.slope .nm.own{font-weight:500}"
-                 ".slim{display:block!important}.slope.slim text{font-size:15px}.slope.slim .v.own{font-size:23px}.slope.slim .ln{stroke-width:2}.slope.slim .ln.own{stroke-width:5}")
+                 ".slope .ln{stroke-width:2.5}.slope .ln.own{stroke-width:4.5}.slope text{font-size:23px}.slope .v.own{font-size:27px;font-weight:400}.slope .nm{font-size:21px}.slope .nm.own{font-weight:500}"
+                 ".slim{display:block!important}.slope.slim text{font-size:15px}.slope.slim .v.own{font-size:18.5px}.slope.slim .ln{stroke-width:2}.slope.slim .ln.own{stroke-width:3.5}")
     draw(page, name, w)
 
 
@@ -270,7 +270,7 @@ def icon(size: int, file: str) -> None:
     render(f"<body style='margin:0'>{logo.tile().replace('<svg ', f'<svg width={size} height={size} style=display:block ').replace('rx=', 'data-r=')}</body>", ROOT / "site/assets" / file, size, size, 1)
 
 
-BOXES = [(chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620), (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
+BOXES = [(chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620), (noise, "steady.png", 1000), (noise, "steady-compact.png", 620),
          (light, "speed-15.png", 1000), (light, "speed-15-compact.png", 520), (features, "abilities.png", 1000), (features, "abilities-compact.png", 520)]
 
 if __name__ == "__main__":

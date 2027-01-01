@@ -110,13 +110,13 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .slope{display:block;margin-left:-.83%;width:100%;height:auto;overflow:visible}
 .slope .up{stroke:rgba(0,0,0,.1);stroke-width:1}
 .slope .ln{fill:none;stroke:#a5a39b;stroke-width:2}
-.slope .ln.own{stroke:var(--sun);stroke-width:6}
+.slope .ln.own{stroke:var(--sun);stroke-width:4}
 .slope .pt{fill:#a5a39b}
 .slope .pt.own{fill:#000}
 .slope text{font:400 18px var(--sans);fill:#56585a;font-variant-numeric:tabular-nums}
 .slope .own{fill:var(--sun)}
 .slope path.own{fill:none}
-.slope .v.own{font:400 28px var(--display);fill:#000;letter-spacing:-.02em}
+.slope .v.own{font:400 23px var(--display);fill:#000;letter-spacing:-.02em}
 .slope .nm.own{font-weight:500;fill:#000}
 .slim{display:none!important}
 .rates{list-style:none;margin:0;padding:0;display:grid;gap:22px}
@@ -422,7 +422,7 @@ footer p{margin:0;max-width:110ch}
   .slope:not(.slim){display:none}
   .slim{display:block!important}
   .slope text{font-size:15px}
-  .slope .v.own{font-size:22px}
+  .slope .v.own{font-size:18.5px}
   .names{font-size:20px;line-height:33px;margin-bottom:44px}
   .board .cap{padding-inline:14px;font-size:13px}
   .board li{grid-template-columns:22px minmax(0,1fr) auto;gap:6px 10px;padding:10px 14px;font-size:16px}
