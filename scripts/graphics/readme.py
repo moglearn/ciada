@@ -15,7 +15,7 @@ import logo
 from common import ROOT, font_css, height_of, render
 
 B = json.loads((ROOT / "docs/benchmarks.json").read_text(encoding="utf-8"))
-SETS, AVG, SPEED = sorted(B["sets"], key=lambda r: -r["ciada"]), B["average"], B["speed"]
+SETS, AVG = sorted(B["sets"], key=lambda r: -r["ciada"]), B["average"]
 OUT = ROOT / "docs/assets"
 SUN = "#ffd60a"
 TITLE = "Pretty good forced alignment"
@@ -41,7 +41,7 @@ def poster(w: int, h: int, body: str, label: str, round_: int = 28) -> str:
 
 def figures() -> list[tuple[str, str]]:
     fewer = round(100 * (AVG["ciada"] - AVG["mfa"]) / (100 - AVG["mfa"]))
-    return [(f"{fewer}%", "fewer errors than MFA"), (f'{SPEED["ciada"]}×', "real time on laptop"), ("0", "dictionaries needed"), (f"{cards.FILES[0][1]} MB", "for 1,000+ languages")]
+    return [(f"{fewer}%", "fewer errors than MFA"), ("1,000+", "languages"), ("0", "dictionaries needed"), (f"{cards.FILES[0][1]} MB", "for all languages")]
 
 
 def span(text: str, size: float, weight: float = 400, tracking: float = 0.0) -> float:
@@ -241,8 +241,8 @@ def icon(size: int, file: str) -> None:
 
 if __name__ == "__main__":
     jobs = [
-        (hero, "cover-zero.svg", False), (hero, "cover-zero-compact.svg", True),
-        (card, "site/assets/preview-zero.jpg"),
+        (hero, "cover-four.svg", False), (hero, "cover-four-compact.svg", True),
+        (card, "site/assets/preview-four.jpg"),
         (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
         (wall, "names.png", 1000, 20, 76, 54), (wall, "names-compact.png", 620, 22, 58, 40),

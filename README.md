@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://ciada.dev/">
     <picture>
-      <source media="(max-width: 610px)" srcset="docs/assets/cover-zero-compact.svg">
-      <img src="docs/assets/cover-zero.svg" width="100%" alt="Ciada. Pretty good forced alignment. #1 on FA-Bench, Dec 31, 2026. 37% fewer errors than MFA. 330× real time on laptop. 0 dictionaries needed. 15 MB for 1,000+ languages.">
+      <source media="(max-width: 610px)" srcset="docs/assets/cover-four-compact.svg">
+      <img src="docs/assets/cover-four.svg" width="100%" alt="Ciada. Pretty good forced alignment. #1 on FA-Bench, Dec 31, 2026. 37% fewer errors than MFA. 1,000+ languages. 0 dictionaries needed. 15 MB for all languages.">
     </picture>
   </a>
 </p>
@@ -22,7 +22,7 @@
   <a href="docs/GUIDE.md">Guide</a>
 </p>
 
-**Ciada** finds when every word and every sound in a recording starts and ends. You give it the audio and the text. There is no pronunciation dictionary to download or fix, because Ciada works out the sounds from the text itself. It is the most accurate open-source forced aligner across languages, and it runs offline on a CPU.
+**Ciada** finds when every word and every sound in a recording starts and ends. You give it the audio and the text. There is no pronunciation dictionary to download or fix, because Ciada works out the sounds from the text itself. It is the most accurate open-source forced aligner across languages, and it runs offline on a laptop CPU at up to 330 times real time.
 
 **#1 of 23 systems on [FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench)**, the public leaderboard for English word timestamps (version 0.1.0, December 31, 2026). [Scores and notes](docs/BENCHMARKS.md#fa-bench)
 
