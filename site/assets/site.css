@@ -89,13 +89,15 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .figs b{display:block;font:400 46px/1 var(--display);letter-spacing:-.05em;white-space:nowrap}
 .figs span{display:block;margin:12px 0 0;font-size:16px;line-height:23px;max-width:15em;text-wrap:balance}
 .figs li:nth-last-child(n+6):first-child b,.figs li:nth-last-child(n+6):first-child~li b{font-size:46px;line-height:52px}
-.hero .foot{position:relative;margin-top:auto}
-.award{position:absolute;right:0;bottom:calc(100% - 22px);width:max(206px,calc((100% - 144px)/5));height:118px;display:flex;justify-content:space-between;text-decoration:none;text-align:center}
+.hero .head{display:grid;grid-template:"title award" auto "pills pills" auto/1fr auto;align-items:center}
+.head h1{grid-area:title}
+.head .pills{grid-area:pills}
+.award{grid-area:award;position:relative;width:12.41em;height:6.94em;margin:-1em 0 calc(36px - 1em);display:flex;justify-content:space-between;text-decoration:none;text-align:center;font:500 min(17px,1.354vw)/1.235 var(--display);letter-spacing:-.015em}
 .award svg{display:block;height:100%;width:auto;fill:currentColor}
 .award .flip{transform:scaleX(-1)}
-.award span{position:absolute;inset:0;padding-top:13px;font:500 17px/21px var(--display);letter-spacing:-.015em}
-.award b{display:block;font:400 52px/50px var(--display);letter-spacing:.01em;margin:0 0 5px -.05em}
-.award small{display:block;font:400 12px/18px var(--sans);letter-spacing:0}
+.award span{position:absolute;inset:0;padding-top:.765em}
+.award b{display:block;font-weight:400;font-size:3.06em;line-height:.96;letter-spacing:.01em;margin:0 0 .096em -.05em}
+.award small{display:block;font:400 .706em/1.5 var(--sans);letter-spacing:0}
 .home .hero .pill{height:52px;padding:0 24px;font-size:16px}
 .home .hero .pill.light,.band.sun .pill.light{box-shadow:none}
 .split+.dots{margin-top:0}
@@ -379,10 +381,18 @@ footer p{margin:0;max-width:110ch}
   .join .lo .label{left:28px;bottom:26px}
   .join p{max-width:none}
 }
-@media (min-width:861px) and (max-width:939.9px){.award{bottom:auto;top:78px;right:calc((100% + 28px)/3)}}
+@media (min-width:661px) and (max-width:1100px){
+  .hero .head{grid-template-areas:"title title" "pills award"}
+  .award{font-size:16px;margin:-14px 0 -48px}
+}
+@media (min-width:661px) and (max-width:760px){
+  .home .hero h1{font-size:calc((100vw - 56px)/12)}
+  .hero .head{grid-template:"title" "pills" "award"/1fr;justify-items:start}
+  .award{margin:40px 0 0}
+}
+@media (min-width:761px) and (max-width:860px){.figs{padding-top:84px}}
 @media (min-width:661px) and (max-width:860px){
   .top .in{padding-inline:28px}
-  .award{bottom:auto;top:78px}
 }
 @media (max-width:660px){
   body{font-size:16px;line-height:28px}
@@ -406,7 +416,8 @@ footer p{margin:0;max-width:110ch}
   .band h2{font-size:36px;line-height:40px;margin-bottom:22px}
   .home .hero{min-height:0}
   .home .hero .in{padding-top:44px;padding-bottom:52px}
-  .award{position:relative;bottom:0;width:216px;margin:40px 0 0}
+  .hero .head{grid-template:"title" "pills" "award"/1fr;justify-items:start}
+  .award{font-size:17px;margin:40px 0 0}
   .figs{padding-top:48px}
   .home .hero h1{font-size:min(64px,calc((100vw - 44px)/7.2));line-height:1.02;margin-bottom:28px;white-space:normal}
   .home .hero .pills{flex-wrap:wrap}

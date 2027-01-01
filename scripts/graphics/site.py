@@ -202,9 +202,10 @@ def home() -> None:
     names = "".join(f'<li lang="{c}">{esc(n[1])}</li>' for c, n in sorted(NAMES.items(), key=lambda kv: kv[1][0]))
     body = f"""
 <section class="band sun hero"><div class="in">
-<h1>{TITLE}</h1>
+<div class="head"><h1>{TITLE}</h1>
 <div class="pills"><a class="pill dark" href="demo/">Try it in your browser</a>{install()}</div>
-<div class="foot">{award()}{figures()}</div>
+{award()}</div>
+{figures()}
 </div></section>
 
 <section class="band"><div class="in">
