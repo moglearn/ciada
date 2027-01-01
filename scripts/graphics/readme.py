@@ -38,14 +38,13 @@ def poster(w: int, h: int, body: str, label: str, round_: int = 28) -> str:
             f'<g clip-path="url(#c)"><rect width="{w}" height="{h}" fill="{SUN}"/>{body}</g></svg>\n')
 
 
-def figures() -> list[tuple[str, str, str]]:
+def figures() -> list[tuple[str, str]]:
     fewer = round(100 * (AVG["ciada"] - AVG["mfa"]) / (100 - AVG["mfa"]))
-    return [(f"{fewer}%", "fewer misplaced", "word edges than MFA"), (f'{SPEED["ciada"]}×', "real time on", "a laptop CPU"),
-            ("1,000+", "languages,", "102 built in"), (f"{cards.FILES[0][1]} MB", "one model for", "every language")]
+    return [(f"{fewer}%", "fewer errors than MFA"), (f'{SPEED["ciada"]}×', "RTFx on laptop"), ("1,000+", "languages"), (f"{cards.FILES[0][1]} MB", "for all languages")]
 
 
 def label() -> str:
-    return f"Ciada. {TITLE}. " + " ".join(f"{a} {b} {c}." for a, b, c in figures())
+    return f"Ciada. {TITLE}. #1 on FA-Bench, December 31, 2026. " + " ".join(f"{a} {b}." for a, b in figures())
 
 
 def sign(x: float, y: float, tall: float) -> str:
@@ -54,36 +53,39 @@ def sign(x: float, y: float, tall: float) -> str:
     return art.replace("<svg ", f'<svg x="{x}" y="{y}" width="{tall * vw / vh:.1f}" height="{tall}" ')
 
 
-def hero(name: str, slim: bool = False) -> None:
-    """The name, the title over three of the four columns, and the four figures on an even grid"""
-    if slim:
-        w, h, pad, gap, tall, across, big, small, tops = 620, 692, 40, 28, 32, 2, 50, 22, (328, 510)
-        size, rows = 76, (("Pretty good", 190), ("forced alignment", 262))
-    else:
-        w, h, pad, gap, tall, across, big, small, tops = 1200, 536, 64, 32, 32, 4, 50, 20, (338,)
-        _, wide, upem = logo.outline(TITLE, 400, -.05)
-        size = (w - 2 * pad - (w - 2 * pad + gap) / across + 5) * upem / wide  # it ends where the line of the third figure does
-        rows = ((TITLE, 238),)
+def award(x: float, y: float, w: float) -> str:
+    """The laurel of the home page, w wide, with its top left corner at x, y"""
+    k = w / 211
+    z = k * 118 / 102
+
+    def middle(text: str, base: float, size: float, weight: float = 400, tracking: float = 0.0) -> str:
+        _, wide, upem = logo.outline(text, weight, tracking)
+        return line(text, x + w / 2 - wide * size * k / upem / 2, y + base * k, size * k, weight, tracking)
+
+    half = lambda at, flip: f'<g color="#000" transform="translate({at:.1f} {y + z:.1f}) scale({flip * z:.4f} {z:.4f})">{logo.branch()}</g>'
+    return half(x - 2.6 * z, 1) + half(x + w + 2.6 * z, -1) + middle("#1", 55, 52, 400, .01) + middle("FA-Bench", 84, 17.5, 500, -.015) + middle("December 31, 2026", 103.5, 11.8)
+
+
+def front(w: int, h: int, pad: int, gap: int, tall: int, across: int, size: float, lead: float, top: float, big: float, small: float, tops: tuple, laurel: tuple) -> str:
+    """The name, the title on two lines, the laurel as wide as a figure below it, and the four figures on an even grid"""
     cell = (w - 2 * pad - (across - 1) * gap) / across
-    body = sign(pad, pad - 2, tall) + "".join(line(t, pad - size * (.05 if t[0] == "f" else .075), y, size, 400, -.05) for t, y in rows)
-    for i, (a, b, c) in enumerate(figures()):
+    body = sign(pad, pad - 2, tall) + "".join(line(t, pad - size * (.05 if t[0] == "f" else .075), top + i * lead, size, 400, -.05) for i, t in enumerate(("Pretty good", "forced alignment")))
+    body += award(*(laurel or (w - pad - cell, top + lead / 2 - size * .36 - 68, cell)))
+    for i, (a, b) in enumerate(figures()):
         x, y = pad + i % across * (cell + gap), tops[i // across]
-        body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="1.25"/>'
-        body += line(a, x - big * .04, y + big * 1.3, big, 400, -.045) + line(b, x, y + big * 1.3 + small * 1.85, small) + line(c, x, y + big * 1.3 + small * 3.2, small)
-    (OUT / name).write_text(poster(w, h, body, label()), encoding="utf-8")
+        body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="1.25"/>' + line(a, x - big * .04, y + big * 1.3, big, 400, -.045) + line(b, x, y + big * 1.3 + small * 1.85, small)
+    return body
+
+
+def hero(name: str, slim: bool = False) -> None:
+    w, h, *rest = (620, 852, 40, 28, 34, 2, 76, 72, 190, 50, 22, (530, 682), (40, 316, 250)) if slim else (1200, 592, 64, 32, 34, 4, 112, 110, 240, 50, 20.5, (432,), ())
+    (OUT / name).write_text(poster(w, h, front(w, h, *rest), label()), encoding="utf-8")
 
 
 def card(name: str) -> None:
     """The picture other sites show with a link"""
-    w, h, pad, gap, big, small, y = 1200, 630, 64, 32, 56, 23, 412
-    _, wide, upem = logo.outline(TITLE, 400, -.05)
-    size, cell = (w - 2 * pad + 7) * upem / wide, (w - 2 * pad - 3 * gap) / 4
-    body = sign(pad, pad - 2, 38) + line(TITLE, pad - size * .075, 268, size, 400, -.05)
-    for i, (a, b, c) in enumerate(figures()):
-        x = pad + i * (cell + gap)
-        body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="1.5"/>'
-        body += line(a, x - big * .04, y + big * 1.25, big, 400, -.045) + line(b, x, y + big * 1.25 + small * 1.75, small) + line(c, x, y + big * 1.25 + small * 3.05, small)
-    render(html(poster(w, h, body, label(), 0), ""), ROOT / name, w, h, 1)
+    w, h = 1200, 630
+    render(html(poster(w, h, front(w, h, 64, 32, 38, 4, 112, 110, 256, 54, 21.5, (462,), ()), label(), 0), ""), ROOT / name, w, h, 1)
 
 
 LOW, HIGH = 50, 100
@@ -216,8 +218,8 @@ def icon(size: int, file: str) -> None:
 
 if __name__ == "__main__":
     jobs = [
-        (hero, "cover-15.svg", False), (hero, "cover-15-compact.svg", True),
-        (card, "site/assets/preview-15.jpg"),
+        (hero, "cover-laurel.svg", False), (hero, "cover-laurel-compact.svg", True),
+        (card, "site/assets/preview-laurel.jpg"),
         (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
         (wall, "names.png", 1000, 20, 76, 54), (wall, "names-compact.png", 620, 22, 58, 40),
