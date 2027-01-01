@@ -52,7 +52,7 @@ def page(path: str, title: str, desc: str, body: str, head: str = "", cls: str =
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{URL}{path}">
-<meta property="og:image" content="{URL}assets/preview-four.jpg">
+<meta property="og:image" content="{URL}assets/preview-even.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Ciada: {esc(TITLE[0].lower() + TITLE[1:])}">

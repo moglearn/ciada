@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://ciada.dev/">
     <picture>
-      <source media="(max-width: 610px)" srcset="docs/assets/cover-four-compact.svg">
-      <img src="docs/assets/cover-four.svg" width="100%" alt="Ciada. Pretty good forced alignment. #1 on FA-Bench, Dec 31, 2026. 37% fewer errors than MFA. 1,000+ languages. 0 dictionaries needed. 15 MB for all languages.">
+      <source media="(max-width: 610px)" srcset="docs/assets/cover-even-compact.svg">
+      <img src="docs/assets/cover-even.svg" width="100%" alt="Ciada. Pretty good forced alignment. #1 on FA-Bench, Dec 31, 2026. 1,000+ languages. 0 dictionaries needed. 37% fewer errors than MFA. 15 MB for all languages.">
     </picture>
   </a>
 </p>

@@ -8,6 +8,7 @@ docs/benchmarks.json. The hero is an SVG with its letters as outlines.
 from __future__ import annotations
 
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 import cards
@@ -34,6 +35,14 @@ def line(text: str, x: float, y: float, size: float, weight: float = 400, tracki
     return f'<g transform="translate({x - (width * k if end else 0):.1f} {y:.1f}) scale({k:.5f})">{paths}</g>'
 
 
+def flush(text: str, x: float, y: float, size: float, weight: float = 400, tracking: float = 0.0) -> str:
+    """The same, with the ink of the first letter exactly at x: a 1 and an f have more empty room before them than an l"""
+    paths, _, upem = logo.outline(text, weight, tracking)
+    d = re.search(r' d="([^"]+)"', paths).group(1)
+    left = min(float(v) for command, numbers in re.findall(r"([MLHQC])([^MLHVQCTZ]*)", d) for v in re.findall(r"-?\d*\.?\d+(?:e-?\d+)?", numbers)[:: 1 if command == "H" else 2])
+    return line(text, x - left * size / upem, y, size, weight, tracking)
+
+
 def poster(w: int, h: int, body: str, label: str, round_: int = 28) -> str:
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{label}"><clipPath id="c"><rect width="{w}" height="{h}" rx="{round_}"/></clipPath>'
             f'<g clip-path="url(#c)"><rect width="{w}" height="{h}" fill="{SUN}"/>{body}</g></svg>\n')
@@ -41,7 +50,7 @@ def poster(w: int, h: int, body: str, label: str, round_: int = 28) -> str:
 
 def figures() -> list[tuple[str, str]]:
     fewer = round(100 * (AVG["ciada"] - AVG["mfa"]) / (100 - AVG["mfa"]))
-    return [(f"{fewer}%", "fewer errors than MFA"), ("1,000+", "languages"), ("0", "dictionaries needed"), (f"{cards.FILES[0][1]} MB", "for all languages")]
+    return [("1,000+", "languages"), ("0", "dictionaries needed"), (f"{fewer}%", "fewer errors than MFA"), (f"{cards.FILES[0][1]} MB", "for all languages")]
 
 
 def span(text: str, size: float, weight: float = 400, tracking: float = 0.0) -> float:
@@ -66,11 +75,11 @@ def award(x: float, y: float, w: float, date: float = 12.4) -> str:
         return line(text, x + w / 2 - wide * size * k / upem / 2, y + base * k, size * k, weight, tracking)
 
     half = lambda at, flip: f'<g color="#000" transform="translate({at:.1f} {y + z:.1f}) scale({flip * z:.4f} {z:.4f})">{logo.branch()}</g>'
-    return half(x - 2.6 * z, 1) + half(x + w + 2.6 * z, -1) + middle("#1", 55, 52, 400, .01) + middle("FA-Bench", 84, 17.5, 500, -.015) + middle("Dec 31, 2026", 103.5 + (date - 12.4) * .6, date)
+    return half(x - 3.9 * z, 1) + half(x + w + 3.9 * z, -1) + middle("#1", 55, 52, 400, .01) + middle("FA-Bench", 84, 17.5, 500, -.015) + middle("Dec 31, 2026", 103.5 + (date - 12.4) * .6, date)
 
 
 def title(rows: tuple, pad: float, top: float, size: float, lead: float = 0) -> str:
-    return "".join(line(t, pad - size * (.05 if t[0] == "f" else .075), top + i * lead, size, 400, -.05) for i, t in enumerate(rows))
+    return "".join(flush(t, pad, top + i * lead, size, 400, -.05) for i, t in enumerate(rows))
 
 
 def cover(w: int, h: int, top: float, y: float, size: float = 112, date: float = 12.4, round_: int = 28) -> str:
@@ -80,7 +89,7 @@ def cover(w: int, h: int, top: float, y: float, size: float = 112, date: float =
     body = sign(pad, pad - 2, 38) + title(ROWS, pad, top, size, lead) + award(w - pad - cell, top + lead / 2 - size * .36 - 68, cell, date)
     for i, (a, b) in enumerate(figures()):
         x = pad + i * (cell + gap)
-        body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="1.25"/>' + line(a, x - big * .04, y + big * 1.3, big, 400, -.045) + line(b, x, y + big * 1.3 + small * 1.85, small)
+        body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="1.25"/>' + flush(a, x, y + big * 1.3, big, 400, -.045) + flush(b, x, y + big * 1.3 + small * 1.85, small)
     return poster(w, h, body, label(), round_)
 
 
@@ -94,16 +103,16 @@ def slim_cover() -> str:
     cell, z, wide = (w - 2 * pad - gap) / 2, tall / 102, tall * 1.78
     body = sign(pad, 38, 42) + title(ROWS, pad, 180, size, 68)
     half = lambda at, flip: f'<g color="#000" transform="translate({at:.1f} 314) scale({flip * z:.4f} {z:.4f})">{logo.branch()}</g>'
-    body += half(pad - 2.6 * z, 1) + half(pad + wide + 2.6 * z, -1) + line("#1", pad + wide / 2 - span("#1", 62, 400, .01) / 2, 382, 62, 400, .01)
-    body += line("on FA-Bench", pad + 196, 354, 31, 500, -.015) + line("Dec 31, 2026", pad + 197, 391, small)
+    body += half(pad - 3.9 * z, 1) + half(pad + wide + 3.9 * z, -1) + line("#1", pad + wide / 2 - span("#1", 62, 400, .01) / 2, 382, 62, 400, .01)
+    body += flush("on FA-Bench", pad + 198, 354, 31, 500, -.015) + flush("Dec 31, 2026", pad + 198, 391, small)
     for i, (a, b) in enumerate(figures()):
         x, y = pad + i % 2 * (cell + gap), 446 + i // 2 * 156
-        body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="2"/>' + line(a, x - big * .04, y + 72, big, 400, -.045) + line(b, x, y + 111, small)
-    return poster(w, 752, body, label())
+        body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="2"/>' + flush(a, x, y + 72, big, 400, -.045) + flush(b, x, y + 111, small)
+    return poster(w, 758, body, label())
 
 
 def hero(name: str, slim: bool = False) -> None:
-    (OUT / name).write_text(slim_cover() if slim else cover(1200, 566, 222, 406, 92, 14), encoding="utf-8")
+    (OUT / name).write_text(slim_cover() if slim else cover(1200, 587, 222, 406, 92, 14), encoding="utf-8")
 
 
 def card(name: str) -> None:
@@ -241,8 +250,8 @@ def icon(size: int, file: str) -> None:
 
 if __name__ == "__main__":
     jobs = [
-        (hero, "cover-four.svg", False), (hero, "cover-four-compact.svg", True),
-        (card, "site/assets/preview-four.jpg"),
+        (hero, "cover-even.svg", False), (hero, "cover-even-compact.svg", True),
+        (card, "site/assets/preview-even.jpg"),
         (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
         (wall, "names.png", 1000, 20, 76, 54), (wall, "names-compact.png", 620, 22, 58, 40),
