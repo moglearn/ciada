@@ -1,10 +1,17 @@
 <p align="center">
-  <a href="https://github.com/moglearn/ciada">
+  <a href="https://ciada.dev/">
     <picture>
-      <source media="(max-width: 610px)" srcset="docs/assets/cover-15-compact.svg">
-      <img src="docs/assets/cover-15.svg" width="100%" alt="Ciada. Pretty good forced alignment. 37% fewer misplaced word edges than MFA. 330 times real time on a laptop CPU. 1,000+ languages, 102 built in. 15 MB, one model for every language.">
+      <source media="(max-width: 610px)" srcset="docs/assets/hero-words-compact.svg">
+      <img src="docs/assets/hero-words.svg" width="100%" alt="Ciada. Pretty good forced alignment. Below the title, a half circle for each word of “The Internet combines elements of both mass and interpersonal communication.”, as wide as the word is long.">
     </picture>
   </a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 610px)" srcset="docs/assets/figures-compact.svg">
+    <img src="docs/assets/figures.svg" width="100%" alt="#1 on FA-Bench, Dec 31, 2026. 37% fewer errors than MFA. 330× real time on laptop. 1,000+ languages. 15 MB for all languages.">
+  </picture>
 </p>
 
 <p>

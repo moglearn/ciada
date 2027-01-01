@@ -11,6 +11,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 import cards
+import ciada
 import logo
 from common import ROOT, font_css, height_of, render
 
@@ -38,39 +39,21 @@ def poster(w: int, h: int, body: str, label: str, round_: int = 28) -> str:
             f'<g clip-path="url(#c)"><rect width="{w}" height="{h}" fill="{SUN}"/>{body}</g></svg>\n')
 
 
-def figures() -> list[tuple[str, str, str]]:
+def figures() -> list[tuple[str, str]]:
     fewer = round(100 * (AVG["ciada"] - AVG["mfa"]) / (100 - AVG["mfa"]))
-    return [(f"{fewer}%", "fewer misplaced", "word edges than MFA"), (f'{SPEED["ciada"]}×', "real time on", "a laptop CPU"),
-            ("1,000+", "languages,", "102 built in"), (f"{cards.FILES[0][1]} MB", "one model for", "every language")]
+    return [(f"{fewer}%", "fewer errors than MFA"), (f'{SPEED["ciada"]}×', "real time on laptop"), ("1,000+", "languages"), (f"{cards.FILES[0][1]} MB", "for all languages")]
 
 
-def label() -> str:
-    return f"Ciada. {TITLE}. " + " ".join(f"{a} {b} {c}." for a, b, c in figures())
+def span(text: str, size: float, weight: float = 400, tracking: float = 0.0) -> float:
+    """How wide a line of Geist is"""
+    _, width, upem = logo.outline(text, weight, tracking)
+    return width * size / upem
 
 
 def sign(x: float, y: float, tall: float) -> str:
     art = logo.wordmark("#000")
     _, _, vw, vh = map(float, art.split('viewBox="')[1].split('"')[0].split())
     return art.replace("<svg ", f'<svg x="{x}" y="{y}" width="{tall * vw / vh:.1f}" height="{tall}" ')
-
-
-def hero(name: str, slim: bool = False) -> None:
-    """The name, the title over three of the four columns, and the four figures on an even grid"""
-    if slim:
-        w, h, pad, gap, tall, across, big, small, tops = 620, 692, 40, 28, 32, 2, 50, 22, (328, 510)
-        size, rows = 76, (("Pretty good", 190), ("forced alignment", 262))
-    else:
-        w, h, pad, gap, tall, across, big, small, tops = 1200, 536, 64, 32, 32, 4, 50, 20, (338,)
-        _, wide, upem = logo.outline(TITLE, 400, -.05)
-        size = (w - 2 * pad - (w - 2 * pad + gap) / across + 5) * upem / wide  # it ends where the line of the third figure does
-        rows = ((TITLE, 238),)
-    cell = (w - 2 * pad - (across - 1) * gap) / across
-    body = sign(pad, pad - 2, tall) + "".join(line(t, pad - size * (.05 if t[0] == "f" else .075), y, size, 400, -.05) for t, y in rows)
-    for i, (a, b, c) in enumerate(figures()):
-        x, y = pad + i % across * (cell + gap), tops[i // across]
-        body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="1.25"/>'
-        body += line(a, x - big * .04, y + big * 1.3, big, 400, -.045) + line(b, x, y + big * 1.3 + small * 1.85, small) + line(c, x, y + big * 1.3 + small * 3.2, small)
-    (OUT / name).write_text(poster(w, h, body, label()), encoding="utf-8")
 
 
 def award(x: float, y: float, w: float) -> str:
@@ -86,16 +69,77 @@ def award(x: float, y: float, w: float) -> str:
     return half(x - 2.6 * z, 1) + half(x + w + 2.6 * z, -1) + middle("#1", 55, 52, 400, .01) + middle("FA-Bench", 84, 17.5, 500, -.015) + middle("Dec 31, 2026", 103.5, 12.4)
 
 
+def heard() -> list[tuple[str, float, float]]:
+    """The recording of the README's example, as Ciada times it"""
+    text = json.loads((ROOT / "site/samples/en.json").read_text(encoding="utf-8"))["text"]
+    return [(w.text, w.start, w.end) for w in ciada.align(str(ROOT / "site/samples/en.mp3"), text, "en").words]
+
+
+def wave(x: float, width: float, y: float, size: float = 0) -> str:
+    """The mark drawn from a recording: a half circle for each word, as wide as the word is long, in turn over and under one line. size: of the words, if they are named"""
+    words = heard()
+    first, k, out = words[0][1], width / (words[-1][2] - words[0][1]), ""
+    for i, (text, start, end) in enumerate(words):
+        d, left = (end - start) * k, x + (start - first) * k
+        out += f'<path d="M{left:.1f} {y}a{d / 2:.1f} {d / 2:.1f} 0 0 {1 - i % 2} {d:.1f} 0z"/>'
+        if size:
+            room = d - span(text, size)
+            out += line(text, left + min(room / 2, room - 4), y - 10 if i % 2 else y + 10 + size * .74, size)
+    return out
+
+
+def title(rows: tuple, pad: float, top: float, size: float, lead: float = 0) -> str:
+    return "".join(line(t, pad - size * (.05 if t[0] == "f" else .075), top + i * lead, size, 400, -.05) for i, t in enumerate(rows))
+
+
+def hero(name: str, slim: bool = False) -> None:
+    """The name, the title, and a sentence as Ciada hears it, all of one width"""
+    if slim:
+        w, h, pad = 620, 470, 40
+        body = sign(pad, pad - 2, 36) + title(("Pretty good", "forced alignment"), pad, 190, 78, 73) + wave(pad, w - 2 * pad, 376)
+    else:
+        w, h, pad = 1200, 540, 64
+        body = sign(pad, 60, 38) + title((TITLE,), pad, 206, (w - 2 * pad + 5) / span(TITLE, 1, 400, -.05)) + wave(pad, w - 2 * pad, 412, 18.5)
+    said = " ".join(t for t, _, _ in heard())
+    (OUT / name).write_text(poster(w, h, body, f"Ciada. {TITLE}. Below the title, a half circle for each word of “{said}”, as wide as the word is long."), encoding="utf-8")
+
+
+def strip(name: str, slim: bool = False) -> None:
+    """The rank and the four figures, in a narrow box under the hero, with the same room between all of them"""
+    rank, when, body = "#1", "FA-Bench, Dec 31, 2026", ""
+
+    def laurel(x: float, y: float, tall: float, size: float) -> str:
+        z, wide = tall / 102, tall * 1.78
+        half = lambda at, flip: f'<g color="#000" transform="translate({at:.1f} {y:.1f}) scale({flip * z:.4f} {z:.4f})">{logo.branch()}</g>'
+        return half(x - 2.6 * z, 1) + half(x + wide + 2.6 * z, -1) + line(rank, x + wide / 2 - span(rank, size, 400, .01) / 2, y + tall / 2 + size * .36, size, 400, .01)
+
+    if slim:
+        w, h, pad, big, small = 620, 440, 40, 56, 22
+        body = laurel(pad, 40, 92, 62) + line("on FA-Bench", pad + 196, 80, 30, 500, -.015) + line("Dec 31, 2026", pad + 197, 116, small)
+        for i, (a, b) in enumerate(figures()):
+            x, y = pad + i % 2 * 284, 226 + i // 2 * 126
+            body += line(a, x - big * .04, y, big, 400, -.045) + line(b, x, y + 38, small)
+    else:
+        w, h, pad, big, small = 1200, 176, 64, 50, 19
+        wide = [span(when, small)] + [max(span(a, big, 400, -.045), span(b, small)) for a, b in figures()]
+        gap, x = (w - 2 * pad - sum(wide)) / (len(wide) - 1), pad
+        body = laurel(x, 30, 66, 46) + line(when, x, 128, small)
+        for (a, b), before in zip(figures(), wide):
+            x += before + gap
+            body += line(a, x - big * .04, 86, big, 400, -.045) + line(b, x, 128, small)
+    label = f"{rank} on {when}. " + " ".join(f"{a} {b}." for a, b in figures())
+    (OUT / name).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-label="{label}"><rect x=".75" y=".75" width="{w - 1.5}" height="{h - 1.5}" rx="28" fill="#fff" stroke="#dedcd3" stroke-width="1.5"/>{body}</svg>\n', encoding="utf-8")
+
+
 def card(name: str) -> None:
-    """The picture other sites show with a link to ciada.dev: the title, the laurel as wide as a figure below it, and four figures in the words of the home page"""
+    """The picture other sites show with a link to ciada.dev: the title, the laurel as wide as a figure below it, and four figures"""
     w, h, pad, gap, size, lead, top, big, small, y = 1200, 630, 64, 32, 112, 110, 256, 54, 21.5, 462
     cell = (w - 2 * pad - 3 * gap) / 4
-    body = sign(pad, pad - 2, 38) + "".join(line(t, pad - size * (.05 if t[0] == "f" else .075), top + i * lead, size, 400, -.05) for i, t in enumerate(("Pretty good", "forced alignment")))
-    body += award(w - pad - cell, top + lead / 2 - size * .36 - 68, cell)
-    for i, ((a, _, _), b) in enumerate(zip(figures(), ("fewer errors than MFA", "real time on laptop", "languages", "for all languages"))):
+    body = sign(pad, pad - 2, 38) + title(("Pretty good", "forced alignment"), pad, top, size, lead) + award(w - pad - cell, top + lead / 2 - size * .36 - 68, cell)
+    for i, (a, b) in enumerate(figures()):
         x = pad + i * (cell + gap)
         body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="1.25"/>' + line(a, x - big * .04, y + big * 1.3, big, 400, -.045) + line(b, x, y + big * 1.3 + small * 1.85, small)
-    render(html(poster(w, h, body, label(), 0), ""), ROOT / name, w, h, 1)
+    render(html(poster(w, h, body, f"Ciada. {TITLE}.", 0), ""), ROOT / name, w, h, 1)
 
 
 LOW, HIGH = 50, 100
@@ -228,7 +272,7 @@ def icon(size: int, file: str) -> None:
 
 if __name__ == "__main__":
     jobs = [
-        (hero, "cover-15.svg", False), (hero, "cover-15-compact.svg", True),
+        (hero, "hero-words.svg", False), (hero, "hero-words-compact.svg", True), (strip, "figures.svg", False), (strip, "figures-compact.svg", True),
         (card, "site/assets/preview-laurel.jpg"),
         (chart, "accuracy.png", 1000), (chart, "accuracy-compact.png", 620),
         (noise, "resilience.png", 1000), (noise, "resilience-compact.png", 620),
