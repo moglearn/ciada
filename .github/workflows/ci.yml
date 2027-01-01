@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}  # on main every push has its own run: one that is cancelled while it waits turns the README badge to failing
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
