@@ -92,7 +92,7 @@ def card(name: str) -> None:
     cell = (w - 2 * pad - 3 * gap) / 4
     body = sign(pad, pad - 2, 38) + "".join(line(t, pad - size * (.05 if t[0] == "f" else .075), top + i * lead, size, 400, -.05) for i, t in enumerate(("Pretty good", "forced alignment")))
     body += award(w - pad - cell, top + lead / 2 - size * .36 - 68, cell)
-    for i, ((a, _, _), b) in enumerate(zip(figures(), ("fewer errors than MFA", "RTFx on laptop", "languages", "for all languages"))):
+    for i, ((a, _, _), b) in enumerate(zip(figures(), ("fewer errors than MFA", "real time on laptop", "languages", "for all languages"))):
         x = pad + i * (cell + gap)
         body += f'<rect x="{x:.1f}" y="{y}" width="{cell:.1f}" height="1.25"/>' + line(a, x - big * .04, y + big * 1.3, big, 400, -.045) + line(b, x, y + big * 1.3 + small * 1.85, small)
     render(html(poster(w, h, body, label(), 0), ""), ROOT / name, w, h, 1)

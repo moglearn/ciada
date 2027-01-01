@@ -150,7 +150,7 @@ def fewer_in_noise() -> int:
 
 def figures() -> str:
     """The row under the title"""
-    cells = [(f"{fewer_in_noise()}%", "fewer errors than MFA in noise"), ("1,000+", "languages"), ("0", "dictionaries needed"), (f"{SIZE_MB} MB", "for all languages"), (f"{SPEED['ciada']}×", "RTFx on laptop")]
+    cells = [(f"{fewer_in_noise()}%", "fewer errors than MFA in noise"), ("1,000+", "languages"), ("0", "dictionaries needed"), (f"{SIZE_MB} MB", "for all languages"), (f"{SPEED['ciada']}×", "real time on laptop")]
     return '<ul class="figs">' + "".join(f"<li><b>{a}</b><span>{b}</span></li>" for a, b in cells) + "</ul>"
 
 
