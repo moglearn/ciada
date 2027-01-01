@@ -41,7 +41,7 @@
 
 Use Ciada for subtitles, dubbing, voice bots, speech datasets and phonetics. If you already have a transcript from Whisper, it gives every word a precise time.
 
-**#1 on [FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench)**, the public leaderboard for English word timestamps. Ciada came first of 23 systems in all four tests (version 0.1.0, December 31, 2026; newer versions have not been tested there yet). Ciada also beat the Montreal Forced Aligner, the field's standard, in all ten languages we tried. [Scores and a note on tuning](docs/BENCHMARKS.md#fa-bench)
+**#1 on [FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench)**, the public leaderboard for English word timestamps. Ciada came first of 23 systems in all four tests, ahead of aligners from Cohere, Meta, NVIDIA and ElevenLabs (version 0.1.0, December 31, 2026; newer versions have not been tested there yet). Ciada also beat the Montreal Forced Aligner, the field's standard, in all ten languages we tried. [Scores and a note on tuning](docs/BENCHMARKS.md#fa-bench)
 
 ## Quick start
 
