@@ -27,14 +27,14 @@
 <p>
 <a href="https://ciada.dev/demo/">
 <picture>
-  <source media="(prefers-reduced-motion: reduce) and (max-width: 610px) and (prefers-color-scheme: dark)" srcset="docs/assets/heard-still-compact-dark.svg">
-  <source media="(prefers-reduced-motion: reduce) and (max-width: 610px)" srcset="docs/assets/heard-still-compact.svg">
-  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/assets/heard-still-dark.svg">
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/heard-still.svg">
-  <source media="(max-width: 610px) and (prefers-color-scheme: dark)" srcset="docs/assets/heard-compact-dark.svg">
-  <source media="(max-width: 610px)" srcset="docs/assets/heard-compact.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/heard-dark.svg">
-  <img src="docs/assets/heard.svg" width="100%" alt="Four recordings, in English, Mandarin, Spanish and Russian. Each word lights up in the sentence and in the sound wave while it is said, with its start and end time.">
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 610px) and (prefers-color-scheme: dark)" srcset="docs/assets/spoken-still-compact-dark.svg">
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 610px)" srcset="docs/assets/spoken-still-compact.svg">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/assets/spoken-still-dark.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/spoken-still.svg">
+  <source media="(max-width: 610px) and (prefers-color-scheme: dark)" srcset="docs/assets/spoken-compact-dark.svg">
+  <source media="(max-width: 610px)" srcset="docs/assets/spoken-compact.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/spoken-dark.svg">
+  <img src="docs/assets/spoken.svg" width="100%" alt="Four recordings, in English, Mandarin, Spanish and Russian. Each word lights up in the sentence and in the sound wave while it is said, with its start and end time.">
 </picture>
 </a>
 </p>
@@ -63,7 +63,7 @@ elements          2.20    2.64   ɛ l ə m ə n t s
 …
 ```
 
-The download is 13 MB, models included, and there is no PyTorch, Kaldi or GPU to set up. Ciada is Apache-2.0 and free for commercial use.
+The 15 MB of models come with it, packed into a 13 MB download, and there is no PyTorch, Kaldi or GPU to set up. Ciada is Apache-2.0 and free for commercial use.
 
 In Python:
 
@@ -128,13 +128,11 @@ It also removes room echo, [runs in a web page](docs/GUIDE.md#in-a-web-page) and
 | **Unread sentences** | Where a sentence of the text was not read, its words have no times: `start` and `end` are `None` and `said` is `False`. |
 | **Wrong text** | `result.warning` is set when the text and the recording do not belong together. |
 | **Numbers** | "$3.50", "1996" and "km/h" can stay as written, in 29 languages. Japanese numbers are read one way. |
-| **Echo** | Room echo is detected and removed. Echoey recordings take about a third longer. |
+| **Echo** | Room echo is detected and removed. Echoey recordings take about a third longer. [How it was tested](docs/BENCHMARKS.md#method) |
 | **Many files** | `ciada.align_each(pairs, "es")` runs several at once. A broken file comes back as an error, and the rest continue. |
 | **Live audio** | `ciada.Live` aligns while the audio arrives. A word is usually final about 0.7 seconds after it was said. This part is experimental. |
 
 In the hour-long test, 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip. Memory and time grow evenly with the length: 9.8 hours in one file took 5 minutes and 7.2 GB.
-
-On meetings recorded by a table microphone, 89.6% of word edges fell within 25 ms of where Ciada puts them on the speaker's own headset recording, against 89.2% without removing the echo.
 
 </details>
 

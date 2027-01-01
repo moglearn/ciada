@@ -25,8 +25,8 @@ LANGUAGES = ("en", "zh", "es", "ru")
 HAN = (Path("/System/Library/Fonts/Hiragino Sans GB.ttc"), 0)      # only the outlines of the letters shown are used
 BEFORE, AFTER, FADE = .35, 1.25, .25                               # seconds of rest around each recording
 ROOM = .1                                                          # seconds of sound shown before the first and after the last word
-DAY = {"card": "#fff", "edge": "#dedcd3", "ink": "#000", "dim": "#b9b7ae", "note": "#77756d"}
-NIGHT = {"card": "#161b22", "edge": "#2d343d", "ink": "#f0f3f6", "dim": "#57616d", "note": "#9aa4b0"}
+DAY = {"card": "#fff", "edge": "#dedcd3", "ink": "#000", "dim": "#b9b7ae"}
+NIGHT = {"card": "#161b22", "edge": "#2d343d", "ink": "#f0f3f6", "dim": "#57616d"}
 
 
 @lru_cache(None)
@@ -58,12 +58,14 @@ def letters(text: str, size: float, tracking: float) -> tuple[str, float]:
     return "".join(out), x - tracking * size
 
 
-def sound(code: str, start: float, end: float, n: int) -> list[float]:
+def sound(code: str, start: float, end: float, n: int) -> list[tuple[float, float]]:
+    """How far the sound goes up and down in each of n steps, as parts of the loudest"""
     raw = array.array("h", subprocess.run(["ffmpeg", "-v", "error", "-i", str(ROOT / f"site/samples/{code}.mp3"), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
                                           capture_output=True, check=True).stdout)
     step = (end - start) * 16000 / n
-    peak = [max((abs(v) for v in raw[int(start * 16000 + i * step):int(start * 16000 + (i + 1) * step)]), default=0) for i in range(n)]
-    return [(p / max(peak)) ** .8 for p in peak]
+    part = [raw[int(start * 16000 + i * step):int(start * 16000 + (i + 1) * step)] or [0] for i in range(n)]
+    top = max(max(max(p), -min(p)) for p in part)
+    return [((max(max(p), 0) / top) ** .8, (max(-min(p), 0) / top) ** .8) for p in part]
 
 
 def scene(code: str, at: float, total: float, c: dict, g: dict, still: int | None) -> tuple[str, float]:
@@ -99,16 +101,14 @@ def scene(code: str, at: float, total: float, c: dict, g: dict, still: int | Non
 
     n = round(w / g["bar"])
     step, mid, tall = w / n, g["wave"], g["tall"]
-    path = "".join(f"M{pad + (i + .5) * step:.1f} {mid - max(1, v * tall / 2):.1f}v{max(2, v * tall):.1f}" for i, v in enumerate(sound(code, a, b, n)))
-    stroke = f'fill="none" stroke-width="{g["bar"] * .5:.2f}" stroke-linecap="round"'
+    path = "".join(f"M{pad + (i + .5) * step:.1f} {mid - max(.8, up * tall / 2):.1f}V{mid + max(.8, down * tall / 2):.1f}" for i, (up, down) in enumerate(sound(code, a, b, n)))
+    stroke = f'fill="none" stroke-width="{g["bar"] * .5:.2f}"'
     wave = lambda color, clip="": f'<use href="#w{code}" stroke="{color}"{clip}/>'
     show = lambda on, off: f'<animate attributeName="opacity" dur="{total:.2f}s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;{on:.5f};{off:.5f}"/>'
     end = (at + length) / total
 
     defs = f'<path id="w{code}" d="{path}" {stroke}/>'
     body = ""
-    if g["name"]:
-        body += f'<path transform="translate({pad} {g["name"]})" d="{letters(data["name"], g["note"], -.01)[0]}" fill="{c["note"]}"/>'
     plain = "".join(f'<path id="{code}{i}" transform="translate({px:.1f} {py:.1f})" d="{letters(words[i]["text"], size, tracking)[0]}"/>' for i, (px, py, _) in spot.items())
     body += f'<g fill="{c["dim"]}">{plain}</g>' + wave(c["dim"])
 
@@ -139,8 +139,8 @@ def scene(code: str, at: float, total: float, c: dict, g: dict, still: int | Non
                  f'<path transform="translate({min(max(cx - both[1] / 2, pad), pad + w - both[1]):.1f} {under:.1f})" d="{both[0]}"/>')
         defs += f'<clipPath id="c{code}{i}"><rect x="{l:.1f}" y="{box_top:.1f}" width="{r - l:.1f}" height="{box}"/></clipPath>'
         body += (f'<g{"" if still is not None else " opacity=\"0\""}>{show(when(word["start"]), when(word["end"])) if still is None else ""}'
-                 f'<g fill="{SUN}"><rect x="{px - side:.1f}" y="{top:.1f}" width="{across + 2 * side:.1f}" height="{high:.1f}" rx="{g["round"]}"/>'
-                 f'<rect x="{l:.1f}" y="{box_top:.1f}" width="{r - l:.1f}" height="{box}" rx="{g["round"]}"/></g>'
+                 f'<g fill="{SUN}"><rect x="{px - side:.1f}" y="{top:.1f}" width="{across + 2 * side:.1f}" height="{high:.1f}"/>'
+                 f'<rect x="{l:.1f}" y="{box_top:.1f}" width="{r - l:.1f}" height="{box}"/></g>'
                  f'<use href="#{code}{i}" fill="#000"/>{wave("#000", f" clip-path=\"url(#c{code}{i})\"")}<g fill="{c["ink"]}">{label}</g></g>')
     if still is None:
         s, f = at / total, FADE / total
@@ -152,8 +152,8 @@ def scene(code: str, at: float, total: float, c: dict, g: dict, still: int | Non
     return f"<defs>{defs}</defs>{body}", length
 
 
-WIDE = {"w": 1000, "h": 420, "pad": 54, "size": 46, "han": 54.5, "lines": 2, "text": 130, "name": 62, "note": 18, "wave": 288, "tall": 112, "bar": 4, "air": 10, "round": 8}
-SLIM = {"w": 620, "h": 520, "pad": 40, "size": 42, "han": 58, "lines": 3, "text": 138, "name": 64, "note": 23, "wave": 380, "tall": 112, "bar": 5, "air": 10, "round": 8}
+WIDE = {"w": 1000, "h": 408, "pad": 54, "size": 46, "han": 54.5, "lines": 2, "text": 98, "note": 18, "wave": 278, "tall": 124, "bar": 4, "air": 8}
+SLIM = {"w": 620, "h": 508, "pad": 40, "size": 42, "han": 58, "lines": 3, "text": 88, "note": 23, "wave": 358, "tall": 120, "bar": 5, "air": 8}
 
 
 def picture(name: str, g: dict, c: dict, still: int | None = None, only: tuple = LANGUAGES) -> Path:
@@ -173,5 +173,5 @@ def picture(name: str, g: dict, c: dict, still: int | None = None, only: tuple =
 if __name__ == "__main__":
     for tail, c in (("", DAY), ("-dark", NIGHT)):
         for size, g in (("", WIDE), ("-compact", SLIM)):
-            picture(f"heard{size}{tail}.svg", g, c)
-            picture(f"heard-still{size}{tail}.svg", g, c, still=2)
+            picture(f"spoken{size}{tail}.svg", g, c)
+            picture(f"spoken-still{size}{tail}.svg", g, c, still=2)

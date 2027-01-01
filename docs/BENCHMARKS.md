@@ -124,4 +124,6 @@ Some sets are small. Mandarin has one studio speaker, and Dutch and Portuguese h
 
 WildPhonemes is reported separately because its marks started from MFA and another aligner. On its held-out half, across 11 languages, Ciada scores 81.1 and MFA 76.8. MFA is slightly ahead in Korean, Russian and Thai, within the uncertainty.
 
+Echo removal was tried on meetings recorded by a table microphone. 89.6% of word edges fell within 25 ms of where Ciada puts them on the speaker's own headset recording, against 89.2% without removing the echo.
+
 [Training data](TRAINING-DATA.md) lists the sets that influenced any choices.
