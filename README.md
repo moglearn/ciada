@@ -24,7 +24,24 @@
 
 **Ciada** finds when every word and every sound in a recording starts and ends. Give it the audio and the text, and it works out the sounds by itself, with no pronunciation dictionary to download or fix. It runs offline on a laptop CPU, where an hour of audio takes about 20 seconds.
 
-Use it for subtitles, dubbing, voice bots, speech datasets and phonetics. If you already have a transcript from Whisper, Ciada gives it precise word times.
+<p>
+<a href="https://ciada.dev/demo/">
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 610px) and (prefers-color-scheme: dark)" srcset="docs/assets/heard-still-compact-dark.svg">
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 610px)" srcset="docs/assets/heard-still-compact.svg">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/assets/heard-still-dark.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/heard-still.svg">
+  <source media="(max-width: 610px) and (prefers-color-scheme: dark)" srcset="docs/assets/heard-compact-dark.svg">
+  <source media="(max-width: 610px)" srcset="docs/assets/heard-compact.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/heard-dark.svg">
+  <img src="docs/assets/heard.svg" width="100%" alt="Four recordings, in English, Mandarin, Spanish and Russian. Each word lights up in the sentence and in the sound wave while it is said, with its start and end time.">
+</picture>
+</a>
+</p>
+
+Four real recordings with the times Ciada gave, at the speed they were spoken. [Hear them, or try your own](https://ciada.dev/demo/).
+
+Use Ciada for subtitles, dubbing, voice bots, speech datasets and phonetics. If you already have a transcript from Whisper, it gives every word a precise time.
 
 **#1 of 23 systems on [FA-Bench](https://www.olewave.com/en/leaderboard/fa-bench)**, the public leaderboard for English word timestamps, and first in all four of its tests (version 0.1.0, December 31, 2026; newer versions have not been tested there yet). Ciada also beat the Montreal Forced Aligner, the field's standard, in all ten languages we tried. [Scores and a note on tuning](docs/BENCHMARKS.md#fa-bench)
 
@@ -61,7 +78,7 @@ for word in result.words:
 result.save("clip.srt")
 ```
 
-Times are in seconds. Each word also has its `sounds` and an `end_margin`, which is how far off its end may be. Where a sentence of the text was not read, its words have no times: `start` and `end` are `None` and `said` is `False`.
+Times are in seconds. Each word also has its `sounds` and an `end_margin`, which is how far off its end may be.
 
 <details>
 <summary>Subtitles, Praat and other files</summary>
@@ -85,6 +102,39 @@ The [guide](docs/GUIDE.md) covers the rest. With [uv](https://docs.astral.sh/uv/
 | In a [Pipecat](https://github.com/pipecat-ai/pipecat) voice bot | `pip install pipecat-ciada`: word times for voices that have none ([notes](https://github.com/moglearn/pipecat-ciada)) |
 | Docker | `docker run --rm -v "$PWD:/work" ghcr.io/moglearn/ciada clip.wav script.txt en -o clip.srt` |
 | In a notebook | [ciada.ipynb](docs/ciada.ipynb) |
+
+</details>
+
+## Features
+
+<p>
+<picture>
+  <source media="(max-width: 610px) and (prefers-color-scheme: dark)" srcset="docs/assets/abilities-compact-dark.png">
+  <source media="(max-width: 610px)" srcset="docs/assets/abilities-compact.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/abilities-dark.png">
+  <img src="docs/assets/abilities.png" width="100%" alt="Handles written numbers: 9400 in the script, said as ninety-four hundred. Catches skipped words: “modern” in “The modern Internet” is struck out because nobody said it. Shows its margin of error: “both” ends within 12 ms of the time given, “and”, which fades out, within 45 ms. Needs no dictionary: the Georgian word გამარჯობა and the sounds Ciada read, gamardʒɔba.">
+</picture>
+</p>
+
+It also removes room echo, [runs in a web page](docs/GUIDE.md#in-a-web-page) and aligns [live speech](docs/GUIDE.md#live-audio).
+
+<details>
+<summary>Long recordings, skipped words, numbers, echo, many files, live audio</summary>
+
+| | |
+| --- | --- |
+| **Long recordings** | An hour took 20 seconds and 1.3 GB of memory on an Apple M3 Pro. Speech that is not in the text is listed in `result.uncovered`. |
+| **Skipped or extra words** | `check=True` marks words that were never said, in long recordings too, and lists extra speech, such as an "um". A skipped word that sounds like its neighbor can still be missed. |
+| **Unread sentences** | Where a sentence of the text was not read, its words have no times: `start` and `end` are `None` and `said` is `False`. |
+| **Wrong text** | `result.warning` is set when the text and the recording do not belong together. |
+| **Numbers** | "$3.50", "1996" and "km/h" can stay as written, in 29 languages. Japanese numbers are read one way. |
+| **Echo** | Room echo is detected and removed. Echoey recordings take about a third longer. |
+| **Many files** | `ciada.align_each(pairs, "es")` runs several at once. A broken file comes back as an error, and the rest continue. |
+| **Live audio** | `ciada.Live` aligns while the audio arrives. A word is usually final about 0.7 seconds after it was said. This part is experimental. |
+
+In the hour-long test, 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip. Memory and time grow evenly with the length: 9.8 hours in one file took 5 minutes and 7.2 GB.
+
+On meetings recorded by a table microphone, 89.6% of word edges fell within 25 ms of where Ciada puts them on the speaker's own headset recording, against 89.2% without removing the echo.
 
 </details>
 
@@ -190,38 +240,6 @@ ciada.align("clip.wav", "guten Morgen", sounds=[["ɡ", "uː", "t", "ə", "n"], [
 ```
 
 Nineteen of the 102 have been compared with word edges that people placed or corrected, and the rest by how well the reading fits real recordings.
-
-</details>
-
-## Features
-
-<p>
-<picture>
-  <source media="(max-width: 610px) and (prefers-color-scheme: dark)" srcset="docs/assets/abilities-compact-dark.png">
-  <source media="(max-width: 610px)" srcset="docs/assets/abilities-compact.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/abilities-dark.png">
-  <img src="docs/assets/abilities.png" width="100%" alt="Handles written numbers: 9400 in the script, said as ninety-four hundred. Catches skipped words: “modern” in “The modern Internet” is struck out because nobody said it. Shows its margin of error: “both” ends within 12 ms of the time given, “and”, which fades out, within 45 ms. Needs no dictionary: the Georgian word გამარჯობა and the sounds Ciada read, gamardʒɔba.">
-</picture>
-</p>
-
-It also removes room echo, [runs in a web page](docs/GUIDE.md#in-a-web-page) and aligns [live speech](docs/GUIDE.md#live-audio).
-
-<details>
-<summary>Long recordings, skipped words, numbers, echo, many files, live audio</summary>
-
-| | |
-| --- | --- |
-| **Long recordings** | An hour took 20 seconds and 1.3 GB of memory on an Apple M3 Pro. Speech that is not in the text is listed in `result.uncovered`. |
-| **Skipped or extra words** | `check=True` marks words that were never said, in long recordings too, and lists extra speech, such as an "um". A skipped word that sounds like its neighbor can still be missed. |
-| **Wrong text** | `result.warning` is set when the text and the recording do not belong together. |
-| **Numbers** | "$3.50", "1996" and "km/h" can stay as written, in 29 languages. Japanese numbers are read one way. |
-| **Echo** | Room echo is detected and removed. Echoey recordings take about a third longer. |
-| **Many files** | `ciada.align_each(pairs, "es")` runs several at once. A broken file comes back as an error, and the rest continue. |
-| **Live audio** | `ciada.Live` aligns while the audio arrives. A word is usually final about 0.7 seconds after it was said. This part is experimental. |
-
-In the hour-long test, 341 clips were joined with half a second of silence between them, and all but 9 of the 7,207 words that were read landed inside their own clip. Memory and time grow evenly with the length: 9.8 hours in one file took 5 minutes and 7.2 GB.
-
-On meetings recorded by a table microphone, 89.6% of word edges fell within 25 ms of where Ciada puts them on the speaker's own headset recording, against 89.2% without removing the echo.
 
 </details>
 
