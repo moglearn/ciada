@@ -374,7 +374,7 @@ def languages() -> None:
     body = f"""
 <section><h1>One model, every language</h1>
 <p class="lead">Traditional aligners need a separate model and dictionary for each language. Ciada uses one {SIZE_MB} MB model for all of them.</p>
-<div class="intro"><p>That covers more than 1,000 languages: {len(NAMES)} have their own spelling rules, and the rest are read letter by letter. Ciada was never trained on Yucatec Maya, but it can align that too:</p>
+<div class="intro"><p>That covers more than 1,000 languages: {len(NAMES)} have their own spelling rules, and the rest are read letter by letter. A new language needs no dictionary, no training and no hand-marked audio. Ciada was never trained on Yucatec Maya, but it can align that too:</p>
 <pre>ciada recording.mp3 script.txt yua</pre></div></section>
 
 <section><div class="intro"><h2>Unseen languages</h2>

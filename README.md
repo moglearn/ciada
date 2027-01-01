@@ -147,6 +147,8 @@ Ciada's 15 MB holds everything it needs for all its languages. MFA's 93 MB is it
 
 ## Languages
 
+**Works with any written language.** A new one needs no dictionary, no training and no hand-marked audio, because the speech model is the same for every language. On seven languages that were not in its training data, Ciada placed 80.7% of word edges within 25 ms. [How that was tested](docs/BENCHMARKS.md#unseen-languages)
+
 <p>
 <picture>
   <source media="(max-width: 610px)" srcset="docs/assets/names-compact.png">
@@ -154,7 +156,7 @@ Ciada's 15 MB holds everything it needs for all its languages. MFA's 93 MB is it
 </picture>
 </p>
 
-Ciada has spelling rules for the 102 languages named here and reads any other written language letter by letter. [How each one was checked](docs/LANGUAGES.md)
+The 102 languages named here have their own spelling rules, and any other is read letter by letter. [How each one was checked](docs/LANGUAGES.md)
 
 <details>
 <summary>Chinese, Japanese, Thai, languages without rules, and your own sounds</summary>
