@@ -231,17 +231,21 @@ def features(name: str, w: int) -> None:
     render(page, OUT / name, w, height_of(page, w), transparent=True)
 
 
-def pair(name: str, w: int, ratio: float) -> None:
-    """Pronunciada over Ciada, with the mark as the line between them (the same panel is on the site)"""
-    h, r = round(w / ratio), w / 6
-    sky = (ROOT / "site/assets/pronunciada-field.jpg").as_uri()
-    line = f"M0 0H{w}V{h / 2}A{r} {r} 0 0 0 {4 * r} {h / 2}A{r} {r} 0 0 1 {2 * r} {h / 2}A{r} {r} 0 0 0 0 {h / 2}z"
-    tall = lambda svg: svg.replace("<svg ", f'<svg height="{28 if ratio > 2 else 32}" ')
-    up = "left:50%;top:44px;transform:translateX(-50%);text-align:center;justify-items:center" if ratio > 2 else "left:40px;top:38px"
-    render(html(f'<div class="c"><i></i><div class="up">{tall(logo.wordmark("#fff", "Pronunciada", logo.pronunciada))}<p>scores how well<br>each sound was said</p></div>'
-                f'<div class="lo">{tall(logo.wordmark("#000"))}<p>finds when<br>each sound was said</p></div></div>',
-                f"body{{background:none}}.c{{position:relative;width:{w}px;height:{h}px;background:{SUN};border-radius:28px;overflow:hidden}}i{{position:absolute;inset:0;background:#0d1444 url({sky}) center/cover;clip-path:path('{line}')}}"
-                f".c div{{position:absolute;display:grid;gap:12px;white-space:nowrap}}p{{font:400 {20 if ratio > 2 else 24}px/{26 if ratio > 2 else 31}px Geist;letter-spacing:-.01em}}.up{{{up};color:#fff}}.lo{{left:{54 if ratio > 2 else 40}px;bottom:{44 if ratio > 2 else 38}px;color:#000}}"), OUT / name, w, h, transparent=True)
+def addon(name: str, w: int) -> None:
+    """Ciada, and Pronunciada as the 20 MB that are added to it"""
+    wide, sky = w > 800, (ROOT / "site/assets/pronunciada-field.jpg").as_uri()
+    pad, tall, big, small, box = (64, 38, 64, 21.5, 320) if wide else (40, 42, 66, 25, 262)
+    side = (w - GAP) / 2 if wide else w
+    h = box if wide else 2 * box + GAP
+    sized = lambda svg: svg.replace("<svg ", f'<svg height="{tall}" ')
+    cell = lambda kind, mark_, size, text: f'<div class="{kind}">{sized(mark_)}<b>{size}</b><span>{text}</span></div>'
+    render(html('<div class="t"><i></i>' + cell("y", logo.wordmark("#000"), f"{cards.FILES[0][1]} MB", "finds when each sound was said")
+                + cell("b", logo.wordmark("#fff", "Pronunciada", logo.pronunciada), "20 MB", "scores how well each sound was said") + "</div>",
+                f"body{{background:none}}.t{{position:relative;display:grid;gap:{GAP}px;width:{w}px;height:{h}px;grid-template-columns:{'1fr 1fr' if wide else '1fr'}}}.t>div{{position:relative;height:{box}px;border-radius:28px;overflow:hidden}}"
+                f".y{{background:{SUN};color:#000}}.b{{color:#fff;background:#0d1444 url({sky}) 60% center/cover}}.t svg,.t b,.t span{{position:absolute;left:{pad}px}}.t svg{{top:{pad - 10}px;width:auto}}"
+                f".t b{{bottom:{pad + small * 1.3 + 12:.0f}px;font:400 {big}px/1 Geist;letter-spacing:-.045em;margin-left:-3px}}.t span{{bottom:{pad - 8}px;font:400 {small}px/1.3 Geist;white-space:nowrap}}"
+                f".t i{{position:absolute;z-index:1;left:{side + GAP / 2 - 28 if wide else w / 2 - 28:.0f}px;top:{h / 2 - 28:.0f}px;width:56px;height:56px;border-radius:50%;background:#fff}}"
+                ".t i::before,.t i::after{content:'';position:absolute;left:17px;top:27px;width:22px;height:2px;background:#000}.t i::after{transform:rotate(90deg)}"), OUT / name, w, h, transparent=True)
 
 
 def icon(size: int, file: str) -> None:
@@ -257,7 +261,7 @@ if __name__ == "__main__":
         (wall, "names.png", 1000, 20, 76, 54), (wall, "names-compact.png", 620, 22, 58, 40),
         (light, "speed-15.png", 1000), (light, "speed-15-compact.png", 520),
         (features, "abilities.png", 1000), (features, "abilities-compact.png", 520),
-        (pair, "pair.png", 1000, 2.4), (pair, "pair-compact.png", 620, 1.1),
+        (addon, "addon.png", 1200), (addon, "addon-compact.png", 620),
         (icon, 192, "icon-192.png"), (icon, 180, "apple-touch-icon.png"),
     ]
     with ThreadPoolExecutor(3) as pool:

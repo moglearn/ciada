@@ -225,18 +225,18 @@ On meetings recorded by a table microphone, 89.6% of word edges fell within 25 m
 - Lao, Burmese and Khmer are written without spaces, so each stretch between spaces gets one time. Pass a list of words to get one for each.
 - In very echoey rooms, `result.warning` is sometimes set for the right text.
 
-## Pronunciada
+## Add-on: pronunciation scoring
 
 <p>
 <a href="https://github.com/moglearn/pronunciada">
   <picture>
-    <source media="(max-width: 610px)" srcset="docs/assets/pair-compact.png">
-    <img src="docs/assets/pair.png" width="100%" alt="Ciada finds when each sound was said. Pronunciada scores how well each sound was said.">
+    <source media="(max-width: 610px)" srcset="docs/assets/addon-compact.png">
+    <img src="docs/assets/addon.png" width="100%" alt="Ciada, 15 MB, finds when each sound was said. Plus Pronunciada, 20 MB, scores how well each sound was said.">
   </picture>
 </a>
 </p>
 
-[Pronunciada](https://github.com/moglearn/pronunciada) scores pronunciation for language learners, and it is built on Ciada.
+[Pronunciada](https://github.com/moglearn/pronunciada) is a 20 MB add-on model for Ciada that grades pronunciation in 35 languages. It picks up from what Ciada heard and scores every sound, every word and the whole sentence. `pip install pronunciada` brings both.
 
 ## Credits
 
