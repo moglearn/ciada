@@ -127,6 +127,17 @@ p.big b{font-weight:500}
 .rates i{display:block;height:8px;background:#a5a39b}
 .rates li:first-child p{color:#000}
 .rates li:first-child i{background:var(--sun)}
+/* three tests side by side */
+.tests{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px}
+.tests h3{margin:0 0 20px;padding-top:18px;border-top:1px solid #000;font:400 19px/28px var(--sans)}
+.tests .rates{gap:16px}
+.tests .rates p{font-size:16px;line-height:30px;margin-bottom:6px}
+.tests .rates b{font-size:25px;line-height:30px;color:var(--soft)}
+.tests .rates li:first-child p{line-height:48px}
+.tests .rates li:first-child b{font-size:46px;line-height:48px;color:#000}
+.band>.in>.tests+.note{margin-top:36px}
+@media (max-width:1000px){.tests{gap:28px}}
+@media (max-width:860px){.tests{grid-template-columns:minmax(0,1fr);gap:44px}}
 .sun .rates p{color:#000}
 .sun .rates i{background:#fff}
 .sun .rates li:first-child i{background:#000}
