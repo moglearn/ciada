@@ -186,13 +186,9 @@ p.big b{font-weight:500}
 .plot b{position:absolute;left:20px;top:-4px;font-weight:400;font-size:15px;line-height:20px;white-space:nowrap}
 .plot .left b{left:auto;right:20px}
 .plot .below b{top:13px;left:8px}
-.plot .over{background:#000}
-.plot .over b{top:-27px;left:14px}
+.plot .over b{top:-27px;left:0}
 .plot .own{z-index:1;width:26px;height:26px;margin:0 0 -13px -13px;background:var(--sun)}
-.plot em{position:absolute;width:3px;background:var(--sun);font-style:normal}
-.plot .flat{right:0;width:auto;height:3px;margin-bottom:-1.5px}
-.plot .flat span{position:absolute;right:0;bottom:11px;font-size:15px;line-height:20px}
-.plot .own b{left:0;top:-46px;font:400 34px/36px var(--display);letter-spacing:-.045em}
+.plot .own b{left:36px;top:-5px;font:400 34px/36px var(--display);letter-spacing:-.045em}
 .axis~.under{max-width:940px;text-wrap:pretty}
 @media (max-width:1000px){
   .plot{height:420px}
@@ -203,8 +199,7 @@ p.big b{font-weight:500}
   .plot li:not(.own){width:11px;height:11px;margin:0 0 -5.5px -5.5px}
   .plot b{left:17px;top:-5px;font-size:14px}
   .plot .left b{right:17px}
-  .plot .own b{top:-40px;font-size:28px;line-height:32px}
-  .plot .flat span{font-size:14px;bottom:8px}
+  .plot .own b{left:33px;top:-3px;font-size:28px;line-height:32px}
   .plot .far b{left:auto;right:17px}
 }
 

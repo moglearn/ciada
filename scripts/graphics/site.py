@@ -178,25 +178,19 @@ OFF = ("Cohere Transcribe 2.0", "CrisperWhisper")       # so large that everyone
 
 def weigh() -> str:
     """The aligners on FA-Bench whose files can be downloaded: how large they are, and how well they did, both to scale"""
-    wide, top = 2050, .9
+    wide, top = 2050, .85
     across, up = (lambda mb: f"{100 * mb / wide:.2f}%"), (lambda v: f"{100 * v / top:.2f}%")
     score, sizes = {who: v for _, who, v in FA["board"]}, FA["sizes"]
     assert all(mb > sizes["Ciada"] for who, mb in sizes.items() if who not in ("Ciada", "PocketSphinx"))
     assert {who for who, mb in sizes.items() if mb > wide} == set(OFF)
-    best = []                                                          # the Pareto frontier: from the smallest up, whoever is more accurate than all before
-    for who, mb in sorted(sizes.items(), key=lambda r: r[1]):
-        if not best or score[who] > score[best[-1]]:
-            best.append(who)
-    assert best == ["PocketSphinx", "Ciada"]
-    line = "".join(f'<em style="left:{across(sizes[a])};bottom:{up(score[a])};height:{up(score[b] - score[a])}"></em>' for a, b in zip(best, best[1:])) + f'<em class="flat" style="left:{across(sizes[best[-1]])};bottom:{up(score[best[-1]])}"><span>Pareto frontier</span></em>'
     called = {**SHORT, "Montreal Forced Aligner": "MFA", "TorchAudio": "", "Fairforth Align": "Fairforth"}
     extra = {"WhisperX": "<span>, TorchAudio</span>"}                  # they share a model and nearly a score
     dot = lambda who, mb: (f'<li class="{"own" if who == "Ciada" else PLACE.get(who, "")}" style="left:{across(mb)};bottom:{up(score[who])}" title="{esc(who)}: {score[who]:.3f}, {mb:.0f} MB">'
                            f"<b>{esc(called.get(who, who))}{extra.get(who, '')}</b></li>")
     off = " and ".join(f"{esc(called.get(w, w))} ({sizes[w] / 1000:.1f}&nbsp;GB, {score[w]:.3f})" for w in OFF)
-    return (f'<p class="axis">Word F1 at 20 ms</p><div class="plot">{"".join(f"""<i style="bottom:{up(v)}"><s>{v:g}</s></i>""" for v in (0, .25, .5, .75))}{line}'
+    return (f'<p class="axis">Word F1 at 20 ms</p><div class="plot">{"".join(f"""<i style="bottom:{up(v)}"><s>{v:.1f}</s></i>""" for v in (0, .2, .4, .6, .8))}'
             f'{"".join(f"""<u style="left:{across(500 * k)}">{f"{k / 2:g} GB" if k else 0}</u>""" for k in range(5))}<ul>{"".join(dot(*r) for r in sorted(sizes.items(), key=lambda r: -r[1]) if r[0] not in OFF)}</ul></div>'
-            f'<p class="under">The line joins the systems that none here beats on both size and accuracy. Size is the English model and dictionary. Off the chart: {off}. Ciada is shown at {sizes["Ciada"]:.0f}&nbsp;MB and is {SIZE_MB}&nbsp;MB now. <a class="whole" href="benchmarks/#sizes">About the sizes</a></p>')
+            f'<p class="under">Size is the English model and dictionary. Off the chart: {off}. Ciada is shown at {sizes["Ciada"]:.0f}&nbsp;MB and is {SIZE_MB}&nbsp;MB now. <a class="whole" href="benchmarks/#sizes">About the sizes</a></p>')
 
 
 def standing() -> str:
