@@ -176,19 +176,23 @@ p.big b{font-weight:500}
 .tabs button{padding:0 0 12px;margin:0 0 -1px;border:0;border-bottom:2px solid transparent;background:none;font:400 17px/24px var(--sans);color:var(--soft);cursor:pointer}
 .tabs button:hover{color:#000}
 .tabs [aria-selected=true]{color:#000;border-color:#000}
-.axis{margin:0 0 14px;font-size:14px;line-height:20px;color:var(--soft)}
+.axis{margin:0 0 20px;font-size:14px;line-height:20px;color:var(--soft)}
 .plot{position:relative;height:560px;margin:0 0 46px 44px}
 .plot>i{position:absolute;left:0;right:0;border-top:1px solid var(--rule)}
-.plot s{position:absolute;right:100%;top:-10px;padding-right:22px;font-style:normal;font-size:14px;line-height:20px;color:var(--soft);text-decoration:none;font-variant-numeric:tabular-nums}
+.plot s{position:absolute;right:100%;top:-10px;padding-right:12px;font-style:normal;font-size:14px;line-height:20px;color:var(--soft);text-decoration:none;font-variant-numeric:tabular-nums}
 .plot u{position:absolute;top:100%;margin-top:12px;transform:translateX(-50%);font-size:14px;line-height:20px;color:var(--soft);text-decoration:none;white-space:nowrap}
 .plot ul{list-style:none;margin:0;padding:0}
 .plot li{position:absolute;width:13px;height:13px;margin:0 0 -6.5px -6.5px;border-radius:50%;background:#a5a39b;box-shadow:0 0 0 2px var(--page)}
 .plot b{position:absolute;left:20px;top:-4px;font-weight:400;font-size:15px;line-height:20px;white-space:nowrap}
 .plot .left b{left:auto;right:20px}
 .plot .below b{top:13px;left:8px}
-.plot .over b{top:-27px;left:0}
+.plot .over{background:#000}
+.plot .over b{top:-27px;left:14px}
 .plot .own{z-index:1;width:26px;height:26px;margin:0 0 -13px -13px;background:var(--sun)}
-.plot .own b{left:36px;top:-5px;font:400 34px/36px var(--display);letter-spacing:-.045em}
+.plot em{position:absolute;width:3px;background:var(--sun);font-style:normal}
+.plot .flat{right:0;width:auto;height:3px;margin-bottom:-1.5px}
+.plot .flat span{position:absolute;right:0;bottom:11px;font-size:15px;line-height:20px}
+.plot .own b{left:0;top:-46px;font:400 34px/36px var(--display);letter-spacing:-.045em}
 .axis~.under{max-width:940px;text-wrap:pretty}
 @media (max-width:1000px){
   .plot{height:420px}
@@ -199,11 +203,10 @@ p.big b{font-weight:500}
   .plot li:not(.own){width:11px;height:11px;margin:0 0 -5.5px -5.5px}
   .plot b{left:17px;top:-5px;font-size:14px}
   .plot .left b{right:17px}
-  .plot .own b{left:33px;top:-3px;font-size:28px;line-height:32px}
-  .plot .high b{left:-26px;right:auto;top:-25px}
+  .plot .own b{top:-40px;font-size:28px;line-height:32px}
+  .plot .flat span{font-size:14px;bottom:8px}
   .plot .far b{left:auto;right:17px}
 }
-@media (max-width:374px){.plot .high b{display:none}}
 
 /* everyone on the leaderboard: the first is two rows high, so that 23 fill three columns of eight or two of twelve */
 .places{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-template:repeat(8,52px)/repeat(3,minmax(0,1fr));gap:0 48px}
