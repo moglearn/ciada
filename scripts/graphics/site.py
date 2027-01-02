@@ -99,7 +99,7 @@ def install(cls: str = "light") -> str:
 LOW, HIGH = 50, 100
 
 
-def dots(sets=None, avg=None, other=("mfa", "MFA", f"Montreal Forced Aligner {B['mfa_version']}"), low=None, high=None, sources=True, name="") -> str:
+def dots(sets=None, avg=None, other=("mfa", "MFA", f"Montreal Forced Aligner {B['mfa_version']}"), low=None, high=None, sources=True) -> str:
     sets, avg, low, high = sets or SETS, avg or AVG, low or LOW, high or HIGH
     at = lambda v: 100 * (v - low) / (high - low)
 
@@ -111,7 +111,7 @@ def dots(sets=None, avg=None, other=("mfa", "MFA", f"Montreal Forced Aligner {B[
                 f'<span class="v" style="right:calc({100 - at(a):.2f}% + 15px)">{a}</span><span class="v own" style="left:calc({at(b):.2f}% + 15px)">{b}</span></div></div>')
 
     return f"""<div class="dots">
-{f"<h3>{name}</h3>" if name else f'<p class="what">Word edges within {B["within_ms"]} ms of the reference. The axis starts at {low}%.</p>'}
+<p class="what">Word edges within {B["within_ms"]} ms of the reference. The axis starts at {low}%.</p>
 <div class="duo"><p><b>{avg["ciada"]}%</b><span><i class="own"></i>Ciada</span></p><p><b>{avg[other[0]]}%</b><span><i></i>{other[2]}</span></p></div>
 {"".join(row(r) for r in sets)}
 </div>"""
@@ -130,6 +130,7 @@ def through(page: str) -> str:
 BRIDGE = ("Add pronunciation scoring", "Pronunciada is a 20 MB add-on model for Ciada that grades pronunciation in 35 languages. It picks up from what Ciada heard, and scores every sound, every word and the whole sentence.")
 A = json.loads((ROOT / "docs/abilities.json").read_text(encoding="utf-8"))
 SIZE_MB = 15
+BEST = "The most accurate open-source forced aligner"
 TITLE = "Pretty good forced alignment"
 FA = B["fa_bench"]
 
@@ -249,12 +250,10 @@ def home() -> None:
 </div></section>
 
 <section class="band"><div class="in">
-<h2>Accurate in languages it never heard</h2>
-<div class="split"><p class="big">Ciada is <b>nearly as accurate</b> in languages it was never trained on: {B["unseen"]["ciada"]}% of word edges in place, against {AVG["ciada"]}% in ten major ones.</p>
-<p>In the ten, it misplaces {fewer}% fewer edges than the Montreal Forced Aligner (MFA), the field’s standard. In the seven new ones, it places twice as many as Meta’s aligner. It has no rules for spelling those, though some settings were chosen with the recordings in view. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
-<div class="pair">{dots(other=("mfa", "MFA", f"MFA {B['mfa_version']}"), low=20, high=104, sources=False, name="Ten major languages")}
-{dots([{**r, "set": r["where"], "what": ""} for r in B["unseen"]["rows"]], {"ciada": B["unseen"]["ciada"], "mms": B["unseen"]["mms"]}, ("mms", "Meta MMS", "Meta MMS aligner"), 20, 104, name="Seven it never heard")}</div>
-<p class="under">Word edges within {B["within_ms"]} ms of the reference. Both axes start at 20%.</p>
+<h2>{BEST.replace('open-source', '<span class="whole">open-source</span>')}</h2>
+<div class="split"><p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
+<p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. On the English ones, WhisperX’s alignment step placed {B["whisperx"]["rows"][0][2][0]}%, against {B["whisperx"]["rows"][0][1][0]}% for Ciada. In French, Ciada agreed with a trained phonologist on {B["people"]["rows"][0][1][1]}% of word edges, and a second person on {B["people"]["rows"][2][1][1]}%. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
+{dots(sources=False)}
 </div></section>
 
 <section class="band"><div class="in">
@@ -276,6 +275,13 @@ def home() -> None:
 <p>Ciada works from the spelling instead. It has rules for 102 languages and reads any other written language letter by letter, more than 1,000 in all. Where a word can be pronounced in several ways, it uses the one that fits the recording. Chinese, Cantonese, Japanese and Thai need one more small package to read their script. <a href="languages/">All languages, and how each was checked</a></p></div>
 <ul class="names">{names}<li class="more">and any other that is written down</li></ul>
 {scripts()}
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Accurate in untrained languages</h2>
+<div class="split"><p class="big">Ciada is <b>nearly as accurate</b> in languages missing from the training data, with {B["unseen"]["ciada"]}% of word edges in place, against {AVG["ciada"]}% in ten major ones.</p>
+<p>These are field recordings of seven small languages, with word times corrected by hand. Ciada has no spelling rules for them and reads the words letter by letter, though some settings were chosen with the recordings in view. Meta’s aligner was used as released. MFA is not shown, since every language would need a model and a dictionary. <a class="whole" href="benchmarks/#unseen">How it was measured</a></p></div>
+{dots([{**r, "set": r["where"], "what": ""} for r in B["unseen"]["rows"]], B["unseen"], ("mms", "Meta", "Meta’s aligner"), 20, 100)}
 </div></section>
 
 <section class="band sun"><div class="in">
@@ -373,7 +379,7 @@ def benchmarks() -> None:
 {"".join(f'<tr><td>{esc(k)}</td>{"".join(f'<td class="n">{v}</td>' for v in vs)}</tr>' for k, vs in q["sets"])}
 <tr><td><b>Average of {q["languages"]}</b></td>{"".join(f'<td class="n"><b>{r[k]}</b></td>' for r in q["rows"] for k, _ in own)}</tr></tbody></table></div>
 <div class="scroll" style="margin-top:56px"><table><thead><tr><th>Average of {q["languages"]}</th><th class="n">Within 25 ms</th><th class="n">50 ms</th><th class="n">100 ms</th></tr></thead><tbody>{limits}</tbody></table></div></section>"""
-    new = f"""<section><div class="intro"><h2>Unseen languages</h2><p>{esc(u["how"])}</p><p>MFA is not included because it needs a model and a dictionary for each language. <a href="../languages/">Results by language</a></p></div>
+    new = f"""<section id="unseen"><div class="intro"><h2>Untrained languages</h2><p>{esc(u["how"])}</p><p>MFA is not included because it needs a model and a dictionary for each language. <a href="../languages/">Results by language</a></p></div>
 <div class="scroll"><table><thead><tr><th></th><th class="n">Within 25 ms</th><th class="n">50 ms</th><th class="n">100 ms</th></tr></thead><tbody>
 {"".join(f'<tr><td>{n}</td>{"".join(f'<td class="n">{v}</td>' for v in u["within"][k])}</tr>' for k, n in (("ciada", "Ciada, from spelling"), ("sounds", "Ciada, from linguists’ transcriptions"), ("mms", "Meta MMS")))}</tbody></table></div></section>"""
     h = B["people"]
@@ -422,7 +428,7 @@ def languages() -> None:
 <div class="intro"><p>That covers more than 1,000 languages: {len(NAMES)} have their own spelling rules, and the rest are read letter by letter. A new language needs no dictionary, no training and no hand-marked audio. Ciada was never trained on Yucatec Maya, but it can align that too:</p>
 <pre>ciada recording.mp3 script.txt yua</pre></div></section>
 
-<section><div class="intro"><h2>Unseen languages</h2>
+<section><div class="intro"><h2>Untrained languages</h2>
 <p>On seven languages outside its training data, Ciada places {u["ciada"]}% of word edges within 25 milliseconds. Meta’s aligner, a 1.26 GB model for over 1,100 languages, places {u["mms"]:.1f}%.</p></div>
 {dots([{**r, "set": r["where"], "what": ""} for r in u["rows"]], {"ciada": u["ciada"], "mms": u["mms"]}, ("mms", "Meta MMS", "Meta MMS aligner"), 20)}
 <p class="note" style="margin-top:22px">{u["clips"]} field recordings from <a href="https://doreco.info/">DoReCo</a>, with word times corrected by hand. Some settings, such as the sound assigned to each letter, were chosen with these recordings in view, so results on a new language may be slightly lower. Meta’s marks tend to begin late and end early. Within 100 ms, it reaches {u["within"]["mms"][2]}% and Ciada {u["within"]["ciada"][2]:.1f}%.</p></section>

@@ -169,16 +169,6 @@ pre{margin:0;padding:26px 28px;border-radius:18px;background:var(--card);box-sha
 .dr .v{position:absolute;top:0;line-height:26px;font-size:15px;font-variant-numeric:tabular-nums;color:var(--soft)}
 .dr .v.own{color:#000;font-weight:500}
 
-/* two charts of dots side by side, under the two columns of text */
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:72px;padding-top:12px}
-.pair .dots{padding:0;border-radius:0;background:none;box-shadow:none}
-.pair h3{margin:0 0 26px;font:400 28px/34px var(--display);letter-spacing:-.035em}
-.pair .duo{gap:28px;margin-bottom:26px}
-.pair+.under{margin-top:36px}
-@media (min-width:661px){.pair .dr{grid-template-columns:166px 1fr;gap:12px;padding-block:13px}}
-@media (max-width:1080px){.pair{grid-template-columns:minmax(0,1fr);gap:72px}}
-@media (max-width:660px){.pair{gap:56px;padding-top:0}.pair h3{font-size:24px;line-height:30px;margin-bottom:20px}.pair .duo{gap:16px}}
-
 /* two views of the leaderboard */
 .tabs{display:flex;gap:26px;margin:0 0 30px;border-bottom:1px solid var(--rule)}
 .tabs button{padding:0 0 12px;margin:0 0 -1px;border:0;border-bottom:2px solid transparent;background:none;font:400 17px/24px var(--sans);color:var(--soft);cursor:pointer}
