@@ -130,7 +130,6 @@ def through(page: str) -> str:
 BRIDGE = ("Add pronunciation scoring", "Pronunciada is a 20 MB add-on model for Ciada that grades pronunciation in 35 languages.")
 A = json.loads((ROOT / "docs/abilities.json").read_text(encoding="utf-8"))
 SIZE_MB = 15
-BEST = "The most accurate open-source forced aligner"
 TITLE = "Pretty good forced alignment"
 FA = B["fa_bench"]
 
@@ -251,7 +250,7 @@ def home() -> None:
 </div></section>
 
 <section class="band"><div class="in">
-<h2>{BEST.replace('open-source', '<span class="whole">open-source</span>')}</h2>
+<h2>Accurate across languages</h2>
 <p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard. In <a href="languages/#untrained">untrained languages</a>, Ciada is <b>nearly as accurate</b>: {B["unseen"]["ciada"]}%, against {B["unseen"]["mms"]}% for Meta’s aligner.</p>
 {dots(sources=False)}
 <p class="note">The untrained figures are the average of seven languages. Some settings were chosen with those recordings in view. <a class="whole" href="benchmarks/#method">How it was measured</a></p>
