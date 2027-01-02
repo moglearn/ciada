@@ -172,24 +172,25 @@ def ranking() -> str:
             f'<ol>{"".join(line(*r) for r in FA["board"])}</ol></div>')
 
 
-PLACE = {"Cohere Transcribe 2.0": "key high", "Cohere Transcribe 2.0 Nano": "left", "nyra-FA": "below", "stable-ts": "below", "WhisperX": "key", "NVIDIA NeMo-FA": "key", "Meta MMS-FA": "key", "Qwen3-FA": "key"}       # where a name goes; a phone shows only the key ones
-STACK = {"Ciada": (0, "own key"), "Montreal Forced Aligner": (.014, "key"), "PocketSphinx": (-.005, "key"), "BFA": (-.016, ""), "Fairforth Align": (-.016, ""), "MAPS": (.003, ""), "Meta UnitY2": (0, "")}       # these are all at the left edge, so their names stand in one column, moved by this much
+PLACE = {"Cohere Transcribe 2.0 Nano": "left high key", "Montreal Forced Aligner": "key", "PocketSphinx": "over", "nyra-FA": "below", "stable-ts": "below", "WhisperX": "key", "NVIDIA NeMo-FA": "key", "Meta MMS-FA": "key", "Qwen3-FA": "key far"}       # where a name goes; a phone shows only the key ones
+OFF = ("Cohere Transcribe 2.0", "CrisperWhisper")       # so large that everyone else would stand at the left edge: the line under the chart gives their figures
 
 
 def weigh() -> str:
-    """Every aligner on FA-Bench whose files can be downloaded: how large they are, and how well it did, both to scale"""
-    wide, top = 4700, .85
+    """The aligners on FA-Bench whose files can be downloaded: how large they are, and how well they did, both to scale"""
+    wide, top = 2050, .85
     across, up = (lambda mb: f"{100 * mb / wide:.2f}%"), (lambda v: f"{100 * v / top:.2f}%")
     score, sizes = {who: v for _, who, v in FA["board"]}, FA["sizes"]
     assert all(mb > sizes["Ciada"] for who, mb in sizes.items() if who not in ("Ciada", "PocketSphinx"))
-    called = {**SHORT, "Montreal Forced Aligner": "MFA", "TorchAudio": "", "WhisperX": "WhisperX", "Fairforth Align": "Fairforth"}
+    assert {who for who, mb in sizes.items() if mb > wide} == set(OFF)
+    called = {**SHORT, "Montreal Forced Aligner": "MFA", "TorchAudio": "", "Fairforth Align": "Fairforth"}
     extra = {"WhisperX": "<span>, TorchAudio</span>"}                  # they share a model and nearly a score
-    dot = lambda who, mb: (f'<li class="{"own" if who == "Ciada" else "" if who in STACK else PLACE.get(who, "")}" style="left:{across(mb)};bottom:{up(score[who])}" title="{esc(who)}: {score[who]:.3f}, {mb:.0f} MB">'
-                           + ("" if who in STACK else f"<b>{esc(called.get(who, who))}{extra.get(who, '')}</b>") + "</li>")
-    names = "".join(f'<b class="{c}" style="bottom:{up(score[who] + move)}">{esc(called.get(who, who))}</b>' for who, (move, c) in STACK.items())
+    dot = lambda who, mb: (f'<li class="{"own" if who == "Ciada" else PLACE.get(who, "")}" style="left:{across(mb)};bottom:{up(score[who])}" title="{esc(who)}: {score[who]:.3f}, {mb:.0f} MB">'
+                           f"<b>{esc(called.get(who, who))}{extra.get(who, '')}</b></li>")
+    off = " and ".join(f"{esc(called.get(w, w))} ({sizes[w] / 1000:.1f} GB, {score[w]:.3f})" for w in OFF)
     return (f'<p class="axis">Word F1 at 20 ms</p><div class="plot">{"".join(f"""<i style="bottom:{up(v)}"><s>{v:.1f}</s></i>""" for v in (0, .2, .4, .6, .8))}'
-            f'{"".join(f"""<u style="left:{across(1000 * n)}">{n}{" GB" if n else ""}</u>""" for n in range(5))}<ul>{"".join(dot(*r) for r in sorted(sizes.items(), key=lambda r: -r[1]))}</ul><div class="stack" aria-hidden="true">{names}</div></div>'
-            f'<p class="under">The size of the English model and dictionary. Ciada is shown as version 0.1.0, which was {sizes["Ciada"]:.0f} MB. It is {SIZE_MB} MB now. <a class="whole" href="benchmarks/#sizes">About the sizes</a></p>')
+            f'{"".join(f"""<u style="left:{across(500 * k)}">{f"{k / 2:g} GB" if k else 0}</u>""" for k in range(5))}<ul>{"".join(dot(*r) for r in sorted(sizes.items(), key=lambda r: -r[1]) if r[0] not in OFF)}</ul></div>'
+            f'<p class="under">The size of the English model and dictionary. {off} are too large for this chart. Ciada 0.1.0 was {sizes["Ciada"]:.0f} MB, and the current version is {SIZE_MB} MB. <a class="whole" href="benchmarks/#sizes">About the sizes</a></p>')
 
 
 def standing() -> str:
