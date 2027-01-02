@@ -417,9 +417,9 @@ def languages() -> None:
     seen = {"en", *HAND, *MARKED}
     items = "".join(f'<li{" class=ok" if c in seen else ""}><b>{esc(n[0])}</b><span lang="{c}">{esc(n[1]) if n[1] != n[0] else ""}</span><code>{c}</code></li>' for c, n in sorted(NAMES.items(), key=lambda kv: kv[1][0]))
     body = f"""
-<section><h1>One model, every language</h1>
+<section><h1>1,000+ languages, one&nbsp;model</h1>
 <p class="lead">Traditional aligners need a separate model and dictionary for each language. Ciada uses one {SIZE_MB} MB model for all of them.</p>
-<div class="intro"><p>Of more than 1,000 languages, {len(NAMES)} have their own spelling rules. The rest are read letter by letter, like Yucatec Maya:</p>
+<div class="intro"><p>{len(NAMES)} languages have their own spelling rules. Every other written language is read letter by letter and needs only a language code, as here for Yucatec Maya:</p>
 <pre>ciada recording.mp3 script.txt yua</pre></div></section>
 
 <section id="untrained"><div class="intro"><h2>Untrained languages</h2>
@@ -427,12 +427,12 @@ def languages() -> None:
 {dots([{**r, "set": r["where"], "what": ""} for r in u["rows"]], {"ciada": u["ciada"], "mms": u["mms"]}, ("mms", "Meta MMS", "Meta MMS aligner"), 20)}
 <p class="note" style="margin-top:22px">{u["clips"]} field recordings from <a href="https://doreco.info/">DoReCo</a>, with word times corrected by hand. Some settings were chosen with these recordings in view, so results on a new language may be slightly lower. <a class="whole" href="../benchmarks/#unseen">How it was tested</a></p></section>
 
-<section style="margin-bottom:96px"><div class="intro"><h2>{len(NAMES)} supported languages</h2>
-<p>A black dot marks the {len(seen)} languages tested against word edges that people placed or corrected. For the others, only the fit between the reading and real recordings was checked. <a href="{GITHUB}/blob/main/docs/LANGUAGES.md">Details by language</a></p></div>
+<section style="margin-bottom:96px"><div class="intro"><h2>{len(NAMES)} with spelling rules</h2>
+<p>A black dot marks the {len(seen)} tested against word edges that people placed or corrected. For the others here, only the fit between the reading and real recordings was checked. <a href="{GITHUB}/blob/main/docs/LANGUAGES.md">Details by language</a></p></div>
 <ul class="all">{items}</ul>
 <div class="intro" style="margin:56px 0 0"><p>{", ".join(f"{esc(NAMES[c][0])} (<code>{more[c]}</code>)" for c in list(more)[:3])} and {esc(NAMES["th"][0])} (<code>{more["th"]}</code>) need an additional package. So do unlisted languages in other scripts (<code>ciada[any]</code>).</p>
 <p>Arabic, Urdu, Persian, Pashto, Sindhi and Hebrew are written without short vowels, so Ciada infers them from the recording. Accuracy is lower where spelling is far from sound, as in Danish, Irish, Welsh and Norwegian.</p></div></section>"""
-    page("languages/", "Ciada languages: one model for every language", f"Ciada aligns any written language with one {SIZE_MB} MB model and no dictionary: {u['ciada']}% of word edges within 25 ms on seven languages outside its training data, and {len(NAMES)} supported languages.", body)
+    page("languages/", "1,000+ languages, one model | Ciada", f"Ciada aligns more than 1,000 languages with one {SIZE_MB} MB model and no dictionary. {len(NAMES)} have their own spelling rules, and any other written language is read letter by letter.", body)
 
 
 def text(t: str) -> str:
