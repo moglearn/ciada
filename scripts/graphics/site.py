@@ -14,7 +14,7 @@ import sys
 
 import ciada
 from ciada import formats
-from cards import cards, scripts, files, speed
+from cards import cards, scripts, files, slope, speed
 from common import ROOT
 from kin import kin
 from logo import branch, pronunciada, wordmark
@@ -206,12 +206,6 @@ def noise_twice() -> bool:
     return r["ciada"] >= 2 * r["mms"]
 
 
-def tests() -> str:
-    """The noise test: one column for each kind of recording, one bar for each aligner, all from 0 to 100%"""
-    who = (("ciada", "Ciada"), ("mfa", "Montreal Forced Aligner"), ("mms", "Meta MMS aligner"))
-    return '<div class="tests">' + "".join(f'<div><h3>{esc(r["name"])}</h3><ul class="rates">' + "".join(f'<li><p><b>{r[k]:.1f}%</b>{name}</p><i style="width:{r[k]}%"></i></li>' for k, name in who) + "</ul></div>" for r in B["noise"]["rows"]) + "</div>"
-
-
 def versus() -> str:
     """What changes from MFA to Ciada, in figures that are measured or can be looked up"""
     c, m = (next(r for r in SPEED["rows"] if r["key"] == k) for k in ("many", "mfa"))
@@ -257,7 +251,7 @@ def home() -> None:
 
 <section class="band"><div class="in">
 <h2>Accurate across languages</h2>
-<p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner (MFA), the field’s standard. In <a href="languages/#untrained">untrained languages</a>, Ciada is <b>nearly as accurate</b>: {B["unseen"]["ciada"]}%, against {B["unseen"]["mms"]}% for Meta’s aligner.</p>
+<p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard. In <a href="languages/#untrained">untrained languages</a>, Ciada is <b>nearly as accurate</b>: {B["unseen"]["ciada"]}%, against {B["unseen"]["mms"]}% for Meta’s aligner.</p>
 {dots(sources=False)}
 <p class="note">The untrained figures are the average of seven languages. Some settings were chosen with those recordings in view. <a class="whole" href="benchmarks/#method">How it was measured</a></p>
 </div></section>
@@ -265,7 +259,7 @@ def home() -> None:
 <section class="band"><div class="in">
 <h2>Resilient to noise</h2>
 <p class="big">With people talking in the background, Ciada is still more accurate than MFA is on clean recordings.</p>
-{tests()}
+{slope()}{slope(True)}
 <p class="note">Word edges within {B["within_ms"]} ms, on {B["noise"]["clips"]} recordings in ten languages, with noise 10 dB below the speaker. Ciada was trained with these kinds of noise, and the other two were used as released. <a class="whole" href="benchmarks/#noise">Results by language</a></p>
 </div></section>
 
