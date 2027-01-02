@@ -127,7 +127,7 @@ def through(page: str) -> str:
     return f'<img class="through" src="assets/peek-{page}.jpg" alt="" loading="lazy">'
 
 
-BRIDGE = ("Add pronunciation scoring", "Pronunciada is a 20 MB add-on model for Ciada that grades pronunciation in 35 languages. It picks up from what Ciada heard, and scores every sound, every word and the whole sentence.")
+BRIDGE = ("Add pronunciation scoring", "Pronunciada is a 20 MB add-on model for Ciada that grades pronunciation in 35 languages.")
 A = json.loads((ROOT / "docs/abilities.json").read_text(encoding="utf-8"))
 SIZE_MB = 15
 BEST = "The most accurate open-source forced aligner"
@@ -189,7 +189,7 @@ def weigh() -> str:
     names = "".join(f'<b class="{c}" style="bottom:{up(score[who] + move)}">{esc(called.get(who, who))}</b>' for who, (move, c) in STACK.items())
     return (f'<p class="axis">Word F1 at 20 ms</p><div class="plot">{"".join(f"""<i style="bottom:{up(v)}"><s>{v:.1f}</s></i>""" for v in (0, .2, .4, .6, .8))}'
             f'{"".join(f"""<u style="left:{across(1000 * n)}">{n}{" GB" if n else ""}</u>""" for n in range(5))}<ul>{"".join(dot(*r) for r in sorted(sizes.items(), key=lambda r: -r[1]))}</ul><div class="stack" aria-hidden="true">{names}</div></div>'
-            f'<p class="under">The size of the English model and dictionary. Ciada is shown as version 0.1.0, which was {sizes["Ciada"]:.0f} MB. It is {SIZE_MB} MB now. <a class="whole" href="benchmarks/#fa-bench">About the sizes</a></p>')
+            f'<p class="under">The size of the English model and dictionary. Ciada is shown as version 0.1.0, which was {sizes["Ciada"]:.0f} MB. It is {SIZE_MB} MB now. <a class="whole" href="benchmarks/#sizes">About the sizes</a></p>')
 
 
 def standing() -> str:
@@ -244,51 +244,45 @@ def home() -> None:
 
 <section class="band"><div class="in">
 <h2>#1 on FA-Bench</h2>
-<div class="split"><p class="big">FA-Bench is a public leaderboard for word timestamps in English, with {ranked} systems. Ciada came first in all four of its tests.</p>
-<p>Olewave runs the board and tested Ciada itself, on read sentences and on conversations, clean and noisy. These are the scores of December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. <a class="whole" href="benchmarks/#fa-bench">The full table and a note on tuning</a></p></div>
+<p class="big">FA-Bench is a public leaderboard for word timestamps in English. Of {ranked} systems, Ciada came first in all four tests.</p>
 {standing()}
+<p class="note">Scores of December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. <a class="whole" href="benchmarks/#fa-bench">Full table and a note on tuning</a></p>
 </div></section>
 
 <section class="band"><div class="in">
 <h2>{BEST.replace('open-source', '<span class="whole">open-source</span>')}</h2>
-<div class="split"><p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard, and puts <b>twice as many</b> in place as Meta’s.</p>
-<p>The test covers ten languages, using recordings that don’t name MFA as the source of their marks. Ciada placed {AVG["ciada"]}% of word edges within 25 milliseconds of the marks, and MFA {AVG["mfa"]}%. Ciada was ahead in all ten. Meta’s aligner was run on a sample of {B["noise"]["clips"]} of the recordings. On the English ones, WhisperX’s alignment step placed {B["whisperx"]["rows"][0][2][0]}%, against {B["whisperx"]["rows"][0][1][0]}% for Ciada. In French, Ciada agreed with a trained phonologist on {B["people"]["rows"][0][1][1]}% of word edges, and a second person on {B["people"]["rows"][2][1][1]}%. <a class="whole" href="benchmarks/#method">How it was measured</a></p></div>
+<p class="big">Ciada misplaces <b>{fewer}% fewer</b> word edges than the Montreal Forced Aligner, the field’s standard. In <a href="languages/#untrained">untrained languages</a>, Ciada is <b>nearly as accurate</b>: {B["unseen"]["ciada"]}%, against {B["unseen"]["mms"]}% for Meta’s aligner.</p>
 {dots(sources=False)}
+<p class="note">The untrained figures are the average of seven languages. Some settings were chosen with those recordings in view. <a class="whole" href="benchmarks/#method">How it was measured</a></p>
 </div></section>
 
 <section class="band"><div class="in">
 <h2>Resilient to noise</h2>
-<div class="split"><p class="big">With people talking in the background, Ciada is still more accurate than MFA is on clean recordings.</p>
-<p>MFA loses {noise["clean"]["mfa"] - noise["chatter"]["mfa"]:.0f} points there, and Ciada {noise["clean"]["ciada"] - noise["chatter"]["ciada"]:.0f}. The test has {B["noise"]["clips"]} recordings in ten languages, with noise 10 dB below the speaker. The figures are the share of word edges within 25 milliseconds. Ciada was trained with these kinds of noise added, and the other two were used as released. <a href="benchmarks/#noise">Results by language</a></p></div>
+<p class="big">With people talking in the background, Ciada is still more accurate than MFA is on clean recordings.</p>
 {slope()}{slope(True)}
+<p class="note">Word edges within {B["within_ms"]} ms, on {B["noise"]["clips"]} recordings in ten languages, with noise 10 dB below the speaker. Ciada was trained with these kinds of noise, and the other two were used as released. <a class="whole" href="benchmarks/#noise">Results by language</a></p>
 </div></section>
 
 <section class="band"><div class="in">
 <h2>Fast, without a GPU</h2>
-<div class="split"><p class="big">Half an hour of speech takes {SPEED["rows"][0]["seconds"]}&nbsp;seconds on a laptop.</p>
-<p>The figures are times real time on the processor of an Apple M3 Pro laptop. Ciada ran several recordings at once here. One at a time, it reaches {SPEED["rows"][1]["times"]}×. MFA spends most of this short test starting up, so on a large collection the gap to it is about double. <a class="whole" href="benchmarks/#speed">How it was timed</a></p></div>
-{speed()}</div></section>
-
-<section class="band"><div class="in">
-<h2>Any language, without a dictionary</h2>
-<div class="split"><p class="big">Traditional aligners need a dictionary that spells out how every word sounds. Most of the world’s languages don’t have one.</p>
-<p>Ciada works from the spelling instead. It has rules for 102 languages and reads any other written language letter by letter, more than 1,000 in all. Where a word can be pronounced in several ways, it uses the one that fits the recording. Chinese, Cantonese, Japanese and Thai need one more small package to read their script. <a href="languages/">All languages, and how each was checked</a></p></div>
-<ul class="names">{names}<li class="more">and any other that is written down</li></ul>
-{scripts()}
+<p class="big">Half an hour of speech takes {SPEED["rows"][0]["seconds"]}&nbsp;seconds on a laptop.</p>
+{speed()}
+<p class="note">Times real time on an Apple M3 Pro, with several recordings at once. MFA spends most of this short test starting up. On a large collection, Ciada is about twice as fast as MFA. <a class="whole" href="benchmarks/#speed">How it was timed</a></p>
 </div></section>
 
 <section class="band"><div class="in">
-<h2>Accurate in untrained languages</h2>
-<div class="split"><p class="big">Ciada is <b>nearly as accurate</b> in languages missing from the training data, with {B["unseen"]["ciada"]}% of word edges in place, against {AVG["ciada"]}% in ten major ones.</p>
-<p>These are field recordings of seven small languages, with word times corrected by hand. Ciada has no spelling rules for them and reads the words letter by letter, though some settings were chosen with the recordings in view. Meta’s aligner was used as released. MFA is not shown, since every language would need a model and a dictionary. <a class="whole" href="benchmarks/#unseen">How it was measured</a></p></div>
-{dots([{**r, "set": r["where"], "what": ""} for r in B["unseen"]["rows"]], B["unseen"], ("mms", "Meta", "Meta’s aligner"), 20, 100)}
+<h2>Any language, without a dictionary</h2>
+<p class="big">Traditional aligners need a dictionary that spells out how every word sounds. Ciada works from the spelling.</p>
+<ul class="names">{names}<li class="more">and any other that is written down</li></ul>
+{scripts()}
+<p class="note">102 languages have spelling rules, and the rest are read letter by letter. Chinese, Cantonese, Japanese and Thai need one more small package. <a class="whole" href="languages/">All languages</a></p>
 </div></section>
 
 <section class="band sun"><div class="in">
 <h2>One {SIZE_MB} MB package, 1,000+ languages</h2>
-<div class="split"><p class="big">Every model is inside the package. It runs offline on an ordinary CPU, without PyTorch.</p>
-<p>Size of the models. MFA and WhisperX need another one for each language.</p></div>
+<p class="big">Every model is inside the package. It runs offline on an ordinary CPU, without PyTorch.</p>
 {files()}
+<p class="note">Size of the models. MFA and WhisperX need another one for each language.</p>
 </div></section>
 
 <section class="band"><div class="in">
@@ -366,7 +360,7 @@ def demo() -> None:
 
 
 def benchmarks() -> None:
-    fast = f"""<section id="speed"><div class="intro"><h2>Speed</h2><p>{esc(SPEED["how"])}</p></div>
+    fast = f"""<section id="speed"><div class="intro"><h2>Speed</h2><p>{SPEED["minutes"]} minutes of English speech on an Apple M3 Pro laptop, without the GPU.</p><details><summary>How it was timed</summary><p>{esc(SPEED["how"])}</p></details></div>
 <div class="scroll"><table><thead><tr><th>System</th><th class="n">Time for {SPEED["minutes"]} minutes of speech</th><th class="n">RTFx</th><th class="n">Peak memory of one process</th></tr></thead><tbody>
 {"".join(f'<tr><td>{esc(r["name"])}</td><td class="n">{r["seconds"]} s{r.get("of", "")}</td><td class="n">{r["times"]}×</td><td class="n">{r["memory"]}</td></tr>' for r in SPEED["rows"])}</tbody></table></div></section>"""
     u, by = B["unseen"], {r["key"]: r for r in B["noise"]["rows"]}
@@ -374,20 +368,20 @@ def benchmarks() -> None:
     q, own = B["noise"], (("ciada", "Ciada"), ("mfa", "MFA"), ("mms", "Meta"))
     heads = "".join(f'<th class="n">{esc(r["name"]) + ", " if k == "ciada" else ""}{n}</th>' for r in q["rows"] for k, n in own)
     limits = "".join(f'<tr><td>{n}, {r["name"][0].lower() + r["name"][1:]}</td>{"".join(f'<td class="n">{v}</td>' for v in r["within"][k])}</tr>' for r in q["rows"] for k, n in own)
-    loud = f"""<section id="noise"><div class="intro"><h2>Resilient to noise</h2><p>In noise, Ciada loses {lost("ciada", "hiss")} to {lost("ciada", "chatter")} points and MFA loses {lost("mfa", "chatter")} to {lost("mfa", "hiss")}. Meta’s aligner is stable, from a clean score of {by["clean"]["mms"]}%. Over both kinds of noise, Ciada misplaces {fewer_in_noise()}% fewer word edges than MFA.</p><p>{esc(q["how"])}</p><p>{esc(q["mms"])}</p></div>
+    loud = f"""<section id="noise"><div class="intro"><h2>Resilient to noise</h2><p>Over both kinds of noise, Ciada misplaces {fewer_in_noise()}% fewer word edges than MFA. Ciada was trained with these kinds of noise, and the other two were used as released.</p><details><summary>How it was tested</summary><p>In noise, Ciada loses {lost("ciada", "hiss")} to {lost("ciada", "chatter")} points and MFA loses {lost("mfa", "chatter")} to {lost("mfa", "hiss")}. Meta’s aligner is stable, from a clean score of {by["clean"]["mms"]}%.</p><p>{esc(q["how"])}</p><p>{esc(q["mms"])}</p></details></div>
 <div class="scroll"><table><thead><tr><th>Language</th>{heads}</tr></thead><tbody>
 {"".join(f'<tr><td>{esc(k)}</td>{"".join(f'<td class="n">{v}</td>' for v in vs)}</tr>' for k, vs in q["sets"])}
 <tr><td><b>Average of {q["languages"]}</b></td>{"".join(f'<td class="n"><b>{r[k]}</b></td>' for r in q["rows"] for k, _ in own)}</tr></tbody></table></div>
 <div class="scroll" style="margin-top:56px"><table><thead><tr><th>Average of {q["languages"]}</th><th class="n">Within 25 ms</th><th class="n">50 ms</th><th class="n">100 ms</th></tr></thead><tbody>{limits}</tbody></table></div></section>"""
-    new = f"""<section id="unseen"><div class="intro"><h2>Untrained languages</h2><p>{esc(u["how"])}</p><p>MFA is not included because it needs a model and a dictionary for each language. <a href="../languages/">Results by language</a></p></div>
+    new = f"""<section id="unseen"><div class="intro"><h2>Untrained languages</h2><p>Seven languages that were not in the training data. Some settings were chosen with these recordings in view. <a href="../languages/#untrained">Results by language</a></p><details><summary>How it was tested</summary><p>{esc(u["how"])}</p><p>MFA is not included because it needs a model and a dictionary for each language.</p></details></div>
 <div class="scroll"><table><thead><tr><th></th><th class="n">Within 25 ms</th><th class="n">50 ms</th><th class="n">100 ms</th></tr></thead><tbody>
 {"".join(f'<tr><td>{n}</td>{"".join(f'<td class="n">{v}</td>' for v in u["within"][k])}</tr>' for k, n in (("ciada", "Ciada, from spelling"), ("sounds", "Ciada, from linguists’ transcriptions"), ("mms", "Meta MMS")))}</tbody></table></div></section>"""
     h = B["people"]
-    people = f"""<section id="people"><div class="intro"><h2>Against people</h2><p>{text(h["how"])}</p></div>
+    people = f"""<section id="people"><div class="intro"><h2>Against people</h2><p>Two people marked the same French recordings. Ciada agreed with the trained phonologist on {h["rows"][0][1][1]}% of word edges within 25 ms, and the other person on {h["rows"][2][1][1]}%.</p><details><summary>How it was tested</summary><p>{text(h["how"])}</p></details></div>
 <div class="scroll"><table><thead><tr><th></th>{"".join(f'<th class="n">{t}</th>' for t in ("Within 10 ms", "25 ms", "50 ms", "100 ms"))}</tr></thead><tbody>
 {"".join(f'<tr><td>{esc(n)}</td>{"".join(f'<td class="n">{v}</td>' for v in r)}</tr>' for n, r in h["rows"])}</tbody></table></div></section>"""
     x = B["whisperx"]
-    wx = f"""<section id="whisperx"><div class="intro"><h2>WhisperX</h2><p>{esc(x["how"])}</p></div>
+    wx = f"""<section id="whisperx"><div class="intro"><h2>WhisperX</h2><p>WhisperX transcribes with Whisper and then places the words with its own alignment step. That step is compared here.</p><details><summary>How it was tested</summary><p>{esc(x["how"])}</p></details></div>
 <div class="scroll"><table><thead><tr><th>Recordings</th>{"".join(f'<th class="n">{t}, Ciada</th><th class="n">WhisperX</th>' for t in ("Within 25 ms", "50 ms", "100 ms"))}</tr></thead><tbody>
 {"".join(f'<tr><td>{esc(n)}</td>{"".join(f'<td class="n">{a}</td><td class="n">{b}</td>' for a, b in zip(c, w))}</tr>' for n, c, w in x["rows"])}</tbody></table></div></section>"""
     f = B["fa_bench"]
@@ -396,7 +390,7 @@ def benchmarks() -> None:
 <div class="scroll" style="margin-top:56px"><table><thead><tr><th>By recordings</th><th class="n">Ciada 0.1.0</th><th class="n">Quebec, second place</th></tr></thead><tbody>
 {"".join(f'<tr><td>{esc(n)}</td><td class="n">{c:.3f}</td><td class="n">{q:.3f}</td></tr>' for n, c, q in f["rows"])}
 <tr><td><b>Average</b></td>{"".join(f'<td class="n"><b>{v:.3f}</b></td>' for v in f["mean"])}</tr></tbody></table></div>
-<div class="intro" style="margin:32px 0 0"><p>{esc(f["score"])} {esc(f["note"])}</p><p>{esc(f["sizes_how"])}</p></div></section>"""
+<div class="intro" style="margin:32px 0 0"><p>{esc(f["score"])} {esc(f["note"])}</p><details><summary>How the sizes were read</summary><p id="sizes">{esc(f["sizes_how"])}</p></details></div></section>"""
     body = f"""
 <section><h1>Benchmarks</h1>
 <p class="lead">Ciada places {AVG["ciada"]}% of word edges within 25 milliseconds of the reference, averaged over ten languages. The Montreal Forced Aligner (MFA) places {AVG["mfa"]}%.</p>
@@ -408,7 +402,7 @@ def benchmarks() -> None:
 {new}
 {fast}
 <section id="method" style="margin-bottom:96px"><div class="intro"><h2>Method</h2>
-{"".join(f"<p>{esc(t)}</p>" for t in B["method"])}
+<p>{esc(B["method"][0])}</p><details><summary>Settings, recordings and limits</summary>{"".join(f"<p>{esc(t)}</p>" for t in B["method"][1:])}</details>
 <p><a href="{GITHUB}/blob/main/docs/TRAINING-DATA.md">Training data</a> lists the sets that influenced any choices.</p></div></section>"""
     page("benchmarks/", "Ciada benchmarks", f"Ciada places {AVG['ciada']}% of word edges within 25 ms of the reference on ten independently marked sets. The Montreal Forced Aligner places {AVG['mfa']}%.", body)
 
@@ -425,16 +419,16 @@ def languages() -> None:
     body = f"""
 <section><h1>One model, every language</h1>
 <p class="lead">Traditional aligners need a separate model and dictionary for each language. Ciada uses one {SIZE_MB} MB model for all of them.</p>
-<div class="intro"><p>That covers more than 1,000 languages: {len(NAMES)} have their own spelling rules, and the rest are read letter by letter. A new language needs no dictionary, no training and no hand-marked audio. Ciada was never trained on Yucatec Maya, but it can align that too:</p>
+<div class="intro"><p>Of more than 1,000 languages, {len(NAMES)} have their own spelling rules. The rest are read letter by letter, like Yucatec Maya:</p>
 <pre>ciada recording.mp3 script.txt yua</pre></div></section>
 
-<section><div class="intro"><h2>Untrained languages</h2>
-<p>On seven languages outside its training data, Ciada places {u["ciada"]}% of word edges within 25 milliseconds. Meta’s aligner, a 1.26 GB model for over 1,100 languages, places {u["mms"]:.1f}%.</p></div>
+<section id="untrained"><div class="intro"><h2>Untrained languages</h2>
+<p>In seven languages outside the training data, Ciada is nearly as accurate as in <a href="../benchmarks/">ten trained ones</a>, which average {AVG["ciada"]}%.</p></div>
 {dots([{**r, "set": r["where"], "what": ""} for r in u["rows"]], {"ciada": u["ciada"], "mms": u["mms"]}, ("mms", "Meta MMS", "Meta MMS aligner"), 20)}
-<p class="note" style="margin-top:22px">{u["clips"]} field recordings from <a href="https://doreco.info/">DoReCo</a>, with word times corrected by hand. Some settings, such as the sound assigned to each letter, were chosen with these recordings in view, so results on a new language may be slightly lower. Meta’s marks tend to begin late and end early. Within 100 ms, it reaches {u["within"]["mms"][2]}% and Ciada {u["within"]["ciada"][2]:.1f}%.</p></section>
+<p class="note" style="margin-top:22px">{u["clips"]} field recordings from <a href="https://doreco.info/">DoReCo</a>, with word times corrected by hand. Some settings were chosen with these recordings in view, so results on a new language may be slightly lower. <a class="whole" href="../benchmarks/#unseen">How it was tested</a></p></section>
 
 <section style="margin-bottom:96px"><div class="intro"><h2>{len(NAMES)} supported languages</h2>
-<p>Ciada includes spelling rules for these languages. A black dot marks the {len(seen)} tested against word edges that people placed or corrected. For the others, only the fit between the reading and real recordings has been checked. <a href="{GITHUB}/blob/main/docs/LANGUAGES.md">Details by language</a></p></div>
+<p>A black dot marks the {len(seen)} languages tested against word edges that people placed or corrected. For the others, only the fit between the reading and real recordings was checked. <a href="{GITHUB}/blob/main/docs/LANGUAGES.md">Details by language</a></p></div>
 <ul class="all">{items}</ul>
 <div class="intro" style="margin:56px 0 0"><p>{", ".join(f"{esc(NAMES[c][0])} (<code>{more[c]}</code>)" for c in list(more)[:3])} and {esc(NAMES["th"][0])} (<code>{more["th"]}</code>) need an additional package. So do unlisted languages in other scripts (<code>ciada[any]</code>).</p>
 <p>Arabic, Urdu, Persian, Pashto, Sindhi and Hebrew are written without short vowels, so Ciada infers them from the recording. Accuracy is lower where spelling is far from sound, as in Danish, Irish, Welsh and Norwegian.</p></div></section>"""
