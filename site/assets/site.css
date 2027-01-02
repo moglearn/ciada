@@ -176,6 +176,7 @@ p.big b{font-weight:500}
 .tabs button{padding:0 0 12px;margin:0 0 -1px;border:0;border-bottom:2px solid transparent;background:none;font:400 17px/24px var(--sans);color:var(--soft);cursor:pointer}
 .tabs button:hover{color:#000}
 .tabs [aria-selected=true]{color:#000;border-color:#000}
+@media (min-width:1101px){.tabs{width:fit-content;margin:-84px 0 44px auto;border:0}.tabs button{padding-bottom:6px;margin:0}}      /* beside the end of the text above */
 .axis{margin:0 0 20px;font-size:14px;line-height:20px;color:var(--soft)}
 .plot{position:relative;height:560px;margin:0 0 46px 44px}
 .plot>i{position:absolute;left:0;right:0;border-top:1px solid var(--rule)}
@@ -209,10 +210,10 @@ p.big b{font-weight:500}
 .places i{flex:none;width:20px;font-style:normal;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
 .places b{font-weight:400;white-space:nowrap}
 .places span{margin-left:auto;color:var(--soft);font-variant-numeric:tabular-nums}
-.places .own{grid-row:span 2;gap:16px;padding:0 20px;border:0;border-radius:14px;background:var(--sun);font:400 34px/104px var(--display);letter-spacing:-.04em}
-.places .own *{width:auto;font-size:inherit;color:#000}
+.places .own{grid-row:span 2;margin:0 -20px;padding:0 20px;border:0;border-radius:14px;background:var(--sun);font:400 34px/104px var(--display);letter-spacing:-.04em}
+.places .own *{font-size:inherit;color:#000}
 @media (max-width:1000px){.places{grid-template:repeat(12,48px)/repeat(2,minmax(0,1fr));column-gap:36px}.places li{line-height:47px;font-size:16px}.places .own{font-size:30px;line-height:96px}}
-@media (max-width:660px){.places{display:block}.places li{line-height:37px}.places .own{font-size:28px;line-height:72px;padding:0 16px;margin-bottom:4px}}
+@media (max-width:660px){.places{display:block}.places li{line-height:37px}.places .own{font-size:28px;line-height:72px;padding:0 12px;margin:0 -12px 4px}}
 .under{margin:18px 0 0;font-size:14px;line-height:21px;color:var(--soft)}
 
 /* the leaderboard, as it stood on the day it was read */

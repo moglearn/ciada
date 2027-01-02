@@ -245,9 +245,9 @@ def home() -> None:
 
 <section class="band"><div class="in">
 <h2>#1 on FA-Bench</h2>
-<p class="big">FA-Bench is a public leaderboard for word timestamps in English. Of {ranked} systems, Ciada came first in all four tests.</p>
+<p class="big"><a href="https://www.olewave.com/en/leaderboard/fa-bench">FA-Bench</a> is a public leaderboard for word timestamps in English. Of&nbsp;{ranked}&nbsp;systems, Ciada came first in all four tests.</p>
 {standing()}
-<p class="note">Word timestamp F1 at 20 ms, averaged over the four tests, on December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. <a class="whole" href="benchmarks/#fa-bench">Full table and a note on tuning</a></p>
+<p class="note">Word timestamps within 20 ms (F1), averaged over the four tests. Ranking by Olewave on December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. <a class="whole" href="benchmarks/#fa-bench">Full table and a note on tuning</a></p>
 </div></section>
 
 <section class="band"><div class="in">
