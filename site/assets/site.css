@@ -48,7 +48,7 @@ p{margin:0 0 24px;text-wrap:pretty}
 .intro{max-width:680px;margin:0 0 44px}
 .intro p:last-child{margin:0}
 .note{font-size:14px;line-height:21px;color:var(--soft);max-width:940px;text-wrap:pretty}
-.band>.in>.views~.note{margin-top:0}
+.band>.in>.views:has(#panel0[hidden])~.note{margin-top:2px}
 details+p{margin-top:16px}
 details{margin-top:16px}
 summary{width:fit-content;cursor:pointer;color:var(--soft);font-size:16px;line-height:26px}
@@ -202,21 +202,17 @@ p.big b{font-weight:500}
   .plot .high b{left:auto;right:-4px;top:-25px}
 }
 
-/* everyone on the leaderboard, one bar each */
-.field{list-style:none;margin:0;padding:30px 0 0;display:flex;gap:4px;align-items:flex-end}
-.field li{flex:1 1 0;min-width:0;position:relative;height:calc(var(--s)*440px);background:#eceae3}
-.field b{position:absolute;left:50%;bottom:14px;font-weight:400;font-size:15px;line-height:1;white-space:nowrap;writing-mode:vertical-rl;transform:translateX(-50%) rotate(180deg)}
-.field span{position:absolute;bottom:100%;left:-8px;right:-8px;padding-bottom:5px;text-align:center;font-size:13px;line-height:18px;color:var(--soft);font-variant-numeric:tabular-nums}
-.field .own{background:var(--sun)}
-.field .own b,.field .own span{font-weight:500;color:#000}
+/* everyone on the leaderboard: the first is two rows high, so that 23 fill three columns of eight or two of twelve */
+.places{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-template:repeat(8,52px)/repeat(3,minmax(0,1fr));gap:0 48px}
+.places li{display:flex;gap:14px;align-items:baseline;border-bottom:1px solid var(--rule);font-size:17px;line-height:51px}
+.places i{flex:none;width:20px;font-style:normal;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+.places b{font-weight:400;white-space:nowrap}
+.places span{margin-left:auto;color:var(--soft);font-variant-numeric:tabular-nums}
+.places .own{grid-row:span 2;gap:16px;padding:0 20px;border:0;border-radius:14px;background:var(--sun);font:400 34px/104px var(--display);letter-spacing:-.04em}
+.places .own *{width:auto;font-size:inherit;color:#000}
+@media (max-width:1000px){.places{grid-template:repeat(12,48px)/repeat(2,minmax(0,1fr));column-gap:36px}.places li{line-height:47px;font-size:16px}.places .own{font-size:30px;line-height:96px}}
+@media (max-width:660px){.places{display:block}.places li{line-height:37px}.places .own{font-size:28px;line-height:72px;padding:0 16px;margin-bottom:4px}}
 .under{margin:18px 0 0;font-size:14px;line-height:21px;color:var(--soft)}
-@media (max-width:1100px){.field span{font-size:11.5px}}
-@media (max-width:900px){
-  .field{display:block;padding:0}
-  .field li{width:calc(var(--s)*(100% - 52px));height:28px;margin-bottom:3px}
-  .field b{left:10px;bottom:auto;top:0;font-size:14px;line-height:28px;writing-mode:horizontal-tb;transform:none}
-  .field span{left:100%;right:auto;bottom:auto;top:0;padding:0 0 0 9px;line-height:28px;font-size:14px}
-}
 
 /* the leaderboard, as it stood on the day it was read */
 .board .cap{display:flex;justify-content:space-between;gap:20px;font-size:14px;line-height:21px;color:var(--soft);padding:0 20px 10px;border-bottom:1px solid var(--rule)}

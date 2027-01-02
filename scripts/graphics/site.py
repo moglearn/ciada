@@ -157,11 +157,11 @@ def award() -> str:
 SHORT = {"Cohere Transcribe 2.0 Nano": "Cohere Nano", "Cohere Transcribe 2.0": "Cohere", "Zyphra FuseAlign": "Zyphra", "Meta MMS-FA": "Meta MMS", "Qwen3-FA": "Qwen3", "ElevenLabs-FA": "ElevenLabs", "NVIDIA NeMo-FA": "NVIDIA"}
 
 
-def field() -> str:
-    """Every system on FA-Bench as one bar, from the first to the last: columns, or lying down on a phone"""
-    top = FA["board"][0][2]
-    bar = lambda n, who, score: f'<li style="--s:{score / top:.4f}" title="{n}. {esc(who)}"{" class=own" if who == "Ciada" else ""}><b>{esc(SHORT.get(who, who))}</b><span>{score:.3f}</span></li>'
-    return f'<ol class="field">{"".join(bar(*r) for r in FA["board"] if r[0])}</ol><p class="under">Word timestamp F1 at 20 ms, the average of the four tests.</p>'
+def places() -> str:
+    """Every system on FA-Bench in three columns. Ciada's row is two rows high, so 23 systems fill 24 places"""
+    ranked = [r for r in FA["board"] if r[0]]
+    assert len(ranked) == 23 and ranked[0][1] == "Ciada"
+    return '<ol class="places">' + "".join(f'<li{"" if r > 1 else " class=own"}><i>{r}</i><b>{esc(SHORT.get(who, who))}</b><span>{score:.3f}</span></li>' for r, who, score in ranked) + "</ol>"
 
 
 def ranking() -> str:
@@ -194,7 +194,7 @@ def weigh() -> str:
 
 def standing() -> str:
     """FA-Bench in two views"""
-    views = (("Accuracy", field()), ("Accuracy and size", weigh()))
+    views = (("Ranking", places()), ("Accuracy and size", weigh()))
     return ('<div class="views"><div class="tabs" role="tablist">' + "".join(f'<button type="button" role="tab" id="view{i}" aria-controls="panel{i}" aria-selected="{str(not i).lower()}"{" tabindex=-1" if i else ""}>{n}</button>' for i, (n, _) in enumerate(views)) + "</div>"
             + "".join(f'<div role="tabpanel" id="panel{i}" aria-labelledby="view{i}"{" hidden" if i else ""}>{v}</div>' for i, (_, v) in enumerate(views)) + "</div>"
             '<script>(()=>{const t=[...document.querySelectorAll(".views [role=tab]")],go=n=>t.forEach((b,i)=>{b.ariaSelected=i==n;b.tabIndex=i==n?0:-1;document.getElementById("panel"+i).hidden=i!=n});'
@@ -246,7 +246,7 @@ def home() -> None:
 <h2>#1 on FA-Bench</h2>
 <p class="big">FA-Bench is a public leaderboard for word timestamps in English. Of {ranked} systems, Ciada came first in all four tests.</p>
 {standing()}
-<p class="note">Scores of December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. <a class="whole" href="benchmarks/#fa-bench">Full table and a note on tuning</a></p>
+<p class="note">Word timestamp F1 at 20 ms, averaged over the four tests, on December 31, 2026, with version 0.1.0. Newer versions have not been tested there yet. <a class="whole" href="benchmarks/#fa-bench">Full table and a note on tuning</a></p>
 </div></section>
 
 <section class="band"><div class="in">
